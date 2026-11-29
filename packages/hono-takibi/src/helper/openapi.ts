@@ -50,7 +50,8 @@ export function makeRef($ref: string) {
   const rawRef = $ref.split('/').at(-1)
   if (!rawRef) return 'Schema'
   const decodedRef = decodePercent(rawRef)
-  const section = COMPONENT_NAMES.find((name) => $ref.startsWith(COMPONENT_REF_PREFIX[name]))
+  const fragment = $ref.slice(Math.max(0, $ref.indexOf('#')))
+  const section = COMPONENT_NAMES.find((name) => fragment.startsWith(COMPONENT_REF_PREFIX[name]))
   const suffix = section === undefined ? 'Schema' : COMPONENT_SUFFIXES[section]
   return toIdentifierPascalCase(ensureSuffix(decodedRef, suffix))
 }
