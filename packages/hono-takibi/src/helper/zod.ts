@@ -1502,7 +1502,7 @@ export function makeUnevaluatedItemsCheck(
 
 // The statement that reports the failure of a combinator checked on the raw input: one
 // `custom` issue, with a fixed text as its message or what an arrow function answers for it.
-function reportSibling(message: string | undefined) {
+export function reportSibling(message: string | undefined) {
   const field =
     message === undefined
       ? ''
