@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { isHttpMethod, isRecord } from '../guard/index.js'
 import {
+  bigintLiteral,
   canonicalJson,
   capitalize,
   cyclicNodes,
@@ -1000,5 +1001,26 @@ export * from './user'
         new Set(Array.from({ length: 10_000 }, (_, i) => `N${i}`)),
       )
     })
+  })
+})
+
+// A number of the document as a bigint literal: the exact value the double holds, kept
+// within the range of an int64 / uint64.
+// ドキュメントの数値を bigint リテラルにする。double が保持する正確な値を、int64 / uint64 の
+// 範囲に収めて書く。
+describe('bigintLiteral (#600)', () => {
+  it.concurrent.each([
+    [5, 'int64', '5n'],
+    [-5, 'int64', '-5n'],
+    [2 ** 63, 'int64', '9223372036854775807n'],
+    [-(2 ** 63), 'int64', '-9223372036854775808n'],
+    [1e30, 'int64', '9223372036854775807n'],
+    [2 ** 64, 'uint64', '18446744073709551615n'],
+    [-1, 'uint64', '0n'],
+    [2 ** 63, 'bigint', '9223372036854775808n'],
+    [1e21, 'bigint', '1000000000000000000000n'],
+    [5, undefined, '5n'],
+  ])('bigintLiteral(%d, %s) is %s', (value, format, expected) => {
+    expect(bigintLiteral(value, format)).toBe(expected)
   })
 })

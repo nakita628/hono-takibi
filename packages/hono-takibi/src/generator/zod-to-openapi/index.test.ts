@@ -18305,3 +18305,105 @@ describe('a typed array beside not sees the undeclared keys of its items (#676)'
     expect(evaluated(code).safeParse([{ a: 'x' }]).success).toBe(true)
   })
 })
+
+// A number an int64 reads is written as the exact bigint it holds, wherever it stands, and a
+// default is a bigint when the schema it is read by is an int64 behind a `$ref` or an `allOf`.
+// int64 が読む数値は、どこに書かれていても正確な bigint として書く。default は、それを読む
+// スキーマが `$ref` や `allOf` の先の int64 であるときも bigint にする。
+describe('an int64 literal is the exact value, and a default follows a reference (#600)', () => {
+  // The document's 9223372036854775807 is 2^63 once parsed.
+  const MAX = 2 ** 63
+  const int64: Schema = { type: 'integer', format: 'int64' }
+  const schemas = { Id: int64 }
+
+  it.concurrent('a const at 2^63-1', () => {
+    const code = zodToOpenAPI({ ...int64, const: MAX })
+    expect(code).toBe(
+      `z.preprocess(${JSON_BIGINT},z.literal(9223372036854775807n)).openapi({type:"integer",format:"int64",enum:[9223372036854776000]})`,
+    )
+    expect(evaluated(code).safeParse(9_223_372_036_854_775_807n).success).toBe(true)
+  })
+
+  it.concurrent('an enum with 2^63-1', () => {
+    const code = zodToOpenAPI({ ...int64, enum: [0, MAX] })
+    expect(code).toBe(
+      `z.preprocess(${JSON_BIGINT},z.union([z.literal(0n),z.literal(9223372036854775807n)])).openapi({type:"integer",format:"int64",enum:[0,9223372036854776000]})`,
+    )
+    expect(evaluated(code).safeParse(9_223_372_036_854_775_807n).success).toBe(true)
+  })
+
+  it.concurrent('a not that excludes 2^63-1', () => {
+    const code = zodToOpenAPI({ ...int64, not: { const: MAX } })
+    expect(code).toBe(
+      `z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 9223372036854775807n).openapi({type:"integer",format:"int64","not":{"const":9223372036854776000}})`,
+    )
+    expect(evaluated(code).safeParse(9_223_372_036_854_775_807n).success).toBe(false)
+    expect(evaluated(code).safeParse(1n).success).toBe(true)
+  })
+
+  it.concurrent('a default at 2^63-1', () => {
+    const code = zodToOpenAPI({ ...int64, default: MAX })
+    expect(code).toBe(
+      `z.preprocess(${JSON_BIGINT},z.int64()).default(9223372036854775807n).openapi({type:"integer",format:"int64",default:9223372036854776000})`,
+    )
+    expect(evaluated(code).safeParse(undefined)).toStrictEqual({
+      success: true,
+      data: 9_223_372_036_854_775_807n,
+    })
+  })
+
+  it.concurrent('a default in an object is exact at every level', () => {
+    const code = zodToOpenAPI({
+      type: 'object',
+      properties: { id: int64 },
+      default: { id: MAX },
+    })
+    expect(code).toBe(
+      `z.object({id:z.preprocess(${JSON_BIGINT},z.int64()).exactOptional().openapi({type:"integer",format:"int64"})}).default({"id":9223372036854775807n}).openapi({"required":[],"default":{"id":9223372036854776000}})`,
+    )
+  })
+
+  it.concurrent('a default on a reference to an int64 is a bigint', () => {
+    const code = zodToOpenAPI(
+      { type: 'object', properties: { id: { $ref: '#/components/schemas/Id', default: 5 } } },
+      undefined,
+      { schemas },
+    )
+    expect(code).toBe(
+      'z.object({id:IdSchema.default(5n).exactOptional().openapi({"default":5})}).openapi({"required":[]})',
+    )
+    expect(evaluated(code, { IdSchema: z.int64() }).safeParse({})).toStrictEqual({
+      success: true,
+      data: { id: 5n },
+    })
+  })
+
+  it.concurrent('a default on an allOf of an int64 is a bigint', () => {
+    const code = zodToOpenAPI(
+      { allOf: [{ $ref: '#/components/schemas/Id' }], default: 5 },
+      undefined,
+      {
+        schemas,
+      },
+    )
+    expect(code).toBe('IdSchema.default(5n).openapi({"default":5})')
+  })
+
+  it.concurrent('x-prefault and x-catch on a reference to an int64 are bigints', () => {
+    const code = zodToOpenAPI(
+      { $ref: '#/components/schemas/Id', 'x-prefault': 5, 'x-catch': 6 },
+      undefined,
+      { schemas },
+    )
+    expect(code).toBe(
+      'IdSchema.prefault(5n).catch(6n).openapi({"type":"integer","format":"int64"})',
+    )
+  })
+
+  it.concurrent('a default on a reference to a number stays a number', () => {
+    const code = zodToOpenAPI({ $ref: '#/components/schemas/N', default: 5 }, undefined, {
+      schemas: { N: { type: 'number', format: 'int64' } },
+    })
+    expect(code).toBe('NSchema.default(5)')
+  })
+})
