@@ -42,6 +42,76 @@ describe('parseOpenAPI', () => {
     }
   })
 
+  it('rewrites a $ref that still names the root document to a local pointer', async () => {
+    const bundle = vi.spyOn(SwaggerParser, 'bundle').mockResolvedValueOnce({
+      openapi: '3.1.0',
+      info: { title: 'header-ref-repro', version: '1.0.0' },
+      paths: {
+        '/a': {
+          get: {
+            parameters: [{ $ref: '../openapi.yaml#/components/parameters/Limit' }],
+            responses: {
+              '200': {
+                description: 'ok',
+                headers: { 'X-Version': { $ref: '../openapi.yaml#/components/headers/X-Version' } },
+                content: {
+                  'application/json': {
+                    schema: { $ref: './openapi.yaml#/components/schemas/Version' },
+                  },
+                },
+              },
+              '404': { $ref: 'openapi.yaml#/components/responses/NotFound' },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: { Version: { type: 'string', enum: ['v1', 'v2'] } },
+        parameters: { Limit: { name: 'limit', in: 'query', schema: { type: 'integer' } } },
+        responses: { NotFound: { description: 'not found' } },
+        headers: {
+          'X-Version': { required: true, schema: { $ref: '#/components/schemas/Version' } },
+        },
+      },
+    })
+    try {
+      const result = await Effect.runPromise(
+        Effect.provide(parseOpenAPI('openapi.yaml'), NodeFileSystem.layer),
+      )
+      expect(result).toStrictEqual({
+        openapi: '3.1.0',
+        info: { title: 'header-ref-repro', version: '1.0.0' },
+        paths: {
+          '/a': {
+            get: {
+              parameters: [{ $ref: '#/components/parameters/Limit' }],
+              responses: {
+                '200': {
+                  description: 'ok',
+                  headers: { 'X-Version': { $ref: '#/components/headers/X-Version' } },
+                  content: {
+                    'application/json': { schema: { $ref: '#/components/schemas/Version' } },
+                  },
+                },
+                '404': { $ref: '#/components/responses/NotFound' },
+              },
+            },
+          },
+        },
+        components: {
+          schemas: { Version: { type: 'string', enum: ['v1', 'v2'] } },
+          parameters: { Limit: { name: 'limit', in: 'query', schema: { type: 'integer' } } },
+          responses: { NotFound: { description: 'not found' } },
+          headers: {
+            'X-Version': { required: true, schema: { $ref: '#/components/schemas/Version' } },
+          },
+        },
+      })
+    } finally {
+      bundle.mockRestore()
+    }
+  })
+
   it.concurrent('should return ok for a valid OpenAPI JSON file', async () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
     const input = `${directory}/openapi.json` as const

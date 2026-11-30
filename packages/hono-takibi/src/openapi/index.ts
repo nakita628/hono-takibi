@@ -14,6 +14,27 @@ class OpenAPIError extends Data.TaggedError('OpenAPIError')<{
   readonly message: string
 }> {}
 
+/**
+ * Rewrites a `$ref` that still names the root document's file to the pointer inside it:
+ * `../openapi.yaml#/components/headers/X-Version` becomes `#/components/headers/X-Version`.
+ *
+ * `bundle()` inlines every other file, so a file part left on a `$ref` names the root
+ * document. `@apidevtools/json-schema-ref-parser` before 16.0.8 leaves it there, and the
+ * generators only read a `$ref` that starts with `#/` (#500).
+ */
+function localizeRefs(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(localizeRefs)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      key === '$ref' && typeof child === 'string' && child.indexOf('#/') > 0
+        ? child.slice(child.indexOf('#/'))
+        : localizeRefs(child),
+    ]),
+  )
+}
+
 export function parseOpenAPI(
   input:
     | `${string}.yaml`
@@ -26,7 +47,7 @@ export function parseOpenAPI(
   return Effect.tryPromise({
     try: async () => {
       if (!input.endsWith('.tsp')) {
-        return (await SwaggerParser.bundle(input)) as OpenAPI
+        return localizeRefs(await SwaggerParser.bundle(input)) as OpenAPI
       }
       // The TypeSpec compiler and emitter are loaded only for a `.tsp` document: together
       // they take longer to import than the whole generation of a yaml or json one.
