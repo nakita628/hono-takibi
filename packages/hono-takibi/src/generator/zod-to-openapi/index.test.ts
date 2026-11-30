@@ -5669,7 +5669,7 @@ describe('zodToOpenAPI', () => {
             },
           })
           expect(generated).toBe(
-            'z.object({creditCard:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"creditCard")){return}const Schema=z.object({billingAddress:z.string()}).openapi({"required":["billingAddress"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
+            'z.looseObject({creditCard:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"creditCard")){return}const Schema=z.object({billingAddress:z.string()}).openapi({"required":["billingAddress"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
           )
           // runtime skipped: generated code uses .openapi(...) (zod-openapi extension), not callable on bare z
         })
@@ -6109,7 +6109,7 @@ describe('zodToOpenAPI', () => {
             },
           })
           expect(generated).toBe(
-            'z.object({a:z.string().exactOptional(),b:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a")){return}const Schema=z.object({b:z.string()}).openapi({"required":["b"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"b")){return}const Schema=z.object({a:z.string()}).openapi({"required":["a"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
+            'z.looseObject({a:z.string().exactOptional(),b:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a")){return}const Schema=z.object({b:z.string()}).openapi({"required":["b"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"b")){return}const Schema=z.object({a:z.string()}).openapi({"required":["a"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
           )
           // runtime skipped: generated code uses .openapi(...) (zod-openapi extension), not callable on bare z
         })
@@ -6124,7 +6124,7 @@ describe('zodToOpenAPI', () => {
             then: { type: 'object', required: ['x'], properties: { x: { type: 'string' } } },
           })
           expect(generated).toBe(
-            'z.object({kind:z.string().exactOptional(),x:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.object({kind:z.literal("a")}).openapi({"required":["kind"]});const ifOk=If.safeParse(o).success;const Branch=ifOk?z.object({x:z.string()}).openapi({"required":["x"]}):undefined;if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
+            'z.looseObject({kind:z.string().exactOptional(),x:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.object({kind:z.literal("a")}).openapi({"required":["kind"]});const ifOk=If.safeParse(o).success;const Branch=ifOk?z.object({x:z.string()}).openapi({"required":["x"]}):undefined;if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
           )
           // runtime skipped: generated code uses .openapi(...) (zod-openapi extension), not callable on bare z
         })
@@ -6137,7 +6137,7 @@ describe('zodToOpenAPI', () => {
             else: { type: 'object', required: ['x'], properties: { x: { type: 'string' } } },
           })
           expect(generated).toBe(
-            'z.object({kind:z.string().exactOptional(),x:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.object({kind:z.literal("a")}).openapi({"required":["kind"]});const ifOk=If.safeParse(o).success;const Branch=ifOk?undefined:z.object({x:z.string()}).openapi({"required":["x"]});if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
+            'z.looseObject({kind:z.string().exactOptional(),x:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.object({kind:z.literal("a")}).openapi({"required":["kind"]});const ifOk=If.safeParse(o).success;const Branch=ifOk?undefined:z.object({x:z.string()}).openapi({"required":["x"]});if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
           )
           // runtime skipped: generated code uses .openapi(...) (zod-openapi extension), not callable on bare z
         })
@@ -13145,7 +13145,7 @@ describe('zodToOpenAPI', () => {
           },
         }),
       ).toBe(
-        'z.object({name:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"name")){return}const Schema=z.object({age:z.int()}).openapi({"required":["age"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
+        'z.looseObject({name:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"name")){return}const Schema=z.object({age:z.int()}).openapi({"required":["age"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})',
       )
     })
     it.concurrent('runtime: {} PASSES (no name → dep skipped)', () => {
@@ -13222,7 +13222,7 @@ describe('zodToOpenAPI', () => {
           else: { properties: { postalCode: { type: 'string', minLength: 1 } } },
         }),
       ).toBe(
-        'z.object({country:z.string(),postalCode:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.object({country:z.literal("JP").exactOptional()}).openapi({"required":[]});const ifOk=If.safeParse(o).success;const Branch=ifOk?z.object({postalCode:z.string().regex(/^\\d{3}-\\d{4}$/).exactOptional()}).openapi({"required":[]}):z.object({postalCode:z.string().min(1).exactOptional()}).openapi({"required":[]});if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":["country"]})',
+        'z.looseObject({country:z.string(),postalCode:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.object({country:z.literal("JP").exactOptional()}).openapi({"required":[]});const ifOk=If.safeParse(o).success;const Branch=ifOk?z.object({postalCode:z.string().regex(/^\\d{3}-\\d{4}$/).exactOptional()}).openapi({"required":[]}):z.object({postalCode:z.string().min(1).exactOptional()}).openapi({"required":[]});if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":["country"]})',
       )
     })
     it.concurrent('runtime: {country:"JP", postalCode:"123-4567"} PASSES', () => {
@@ -17682,7 +17682,7 @@ describe('a boolean schema as then / else / if', () => {
       else: false,
     })
     expect(code).toBe(
-      `z.object({a:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(!Object.hasOwn(val,"a")){ctx.addIssue({code:'custom'})}}}).openapi({"required":["a"]});const ifOk=If.safeParse(o).success;const Branch=ifOk?undefined:z.never();if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})`,
+      `z.looseObject({a:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(!Object.hasOwn(val,"a")){ctx.addIssue({code:'custom'})}}}).openapi({"required":["a"]});const ifOk=If.safeParse(o).success;const Branch=ifOk?undefined:z.never();if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})`,
     )
     expect(evaluated(code).safeParse({ a: 'x' }).success).toBe(true)
     expect(evaluated(code).safeParse({}).success).toBe(false)
@@ -18084,5 +18084,56 @@ describe('a schema with an awaited check, tried synchronously by a check around 
       contains: { anyOf: [asyncString, { type: 'number' }], 'x-catch': 'fallback' },
     })
     await expect(parsedQuietly(code, ['ab'])).resolves.toStrictEqual([true, 0])
+  })
+})
+
+describe('dependentSchemas and if / then / else see the keys the object does not declare (#651)', () => {
+  it.concurrent('a dependent schema that requires an undeclared key holds when it is sent', () => {
+    const code = zodToOpenAPI({
+      type: 'object',
+      properties: { a: { type: 'string' } },
+      dependentSchemas: {
+        a: { type: 'object', properties: { b: { type: 'string' } }, required: ['b'] },
+      },
+    })
+    expect(code).toBe(
+      `z.looseObject({a:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a")){return}const Schema=z.object({b:z.string()}).openapi({"required":["b"]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})`,
+    )
+    expect(evaluated(code).safeParse({ a: 'x', b: 'y' })).toStrictEqual({
+      success: true,
+      data: { a: 'x', b: 'y' },
+    })
+    expect(evaluated(code).safeParse({ a: 'x' }).success).toBe(false)
+    expect(evaluated(code).safeParse({ b: 1 }).success).toBe(true)
+  })
+
+  it.concurrent('a dependent schema that constrains an undeclared key is held to it', () => {
+    const code = zodToOpenAPI({
+      type: 'object',
+      properties: { a: { type: 'string' } },
+      dependentSchemas: { a: { type: 'object', properties: { b: { type: 'string' } } } },
+    })
+    expect(code).toBe(
+      `z.looseObject({a:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a")){return}const Schema=z.object({b:z.string().exactOptional()}).openapi({"required":[]});const result=Schema.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})`,
+    )
+    expect(evaluated(code).safeParse({ a: 'x', b: 'y' }).success).toBe(true)
+    expect(evaluated(code).safeParse({ a: 'x', b: 1 }).success).toBe(false)
+    expect(evaluated(code).safeParse({ a: 'x' }).success).toBe(true)
+  })
+
+  it.concurrent('a then that constrains an undeclared key is held to it', () => {
+    const code = zodToOpenAPI({
+      type: 'object',
+      properties: { a: { type: 'string' } },
+      if: { required: ['a'] },
+      // oxlint-disable-next-line no-thenable -- JSON Schema `then` keyword as property name (essential)
+      then: { type: 'object', properties: { b: { type: 'string' } } },
+    })
+    expect(code).toBe(
+      `z.looseObject({a:z.string().exactOptional()}).superRefine((o,ctx)=>{const If=z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(!Object.hasOwn(val,"a")){ctx.addIssue({code:'custom'})}}}).openapi({"required":["a"]});const ifOk=If.safeParse(o).success;const Branch=ifOk?z.object({b:z.string().exactOptional()}).openapi({"required":[]}):undefined;if(!Branch){return}const result=Branch.safeParse(o);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path})}}}).openapi({"required":[]})`,
+    )
+    expect(evaluated(code).safeParse({ a: 'x', b: 'y' }).success).toBe(true)
+    expect(evaluated(code).safeParse({ a: 'x', b: 1 }).success).toBe(false)
+    expect(evaluated(code).safeParse({ b: 1 }).success).toBe(true)
   })
 })

@@ -68,11 +68,15 @@ export function object(
   // keys — z.object strips them before the refine runs, masking violations (silent bug).
   // A free-form object, `type: object` declaring no property at all, takes any key in
   // OpenAPI; `z.object({})` would strip every one of them (#411), so it is loose as well.
+  // dependentSchemas and if / then / else are asked about the whole instance: a subschema
+  // that requires or constrains a key the object does not declare has to see it (#651).
   const needsLoose =
     schema.additionalProperties === undefined &&
     (schema.patternProperties !== undefined ||
       schema.propertyNames !== undefined ||
       schema.unevaluatedProperties !== undefined ||
+      schema.dependentSchemas !== undefined ||
+      schema.if !== undefined ||
       Object.keys(schema.properties ?? {}).length === 0)
   const hasPatternProperties =
     schema.patternProperties !== undefined && Object.keys(schema.patternProperties).length > 0
