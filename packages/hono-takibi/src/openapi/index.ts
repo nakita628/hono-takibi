@@ -11,6 +11,7 @@ import SwaggerParser from '@apidevtools/swagger-parser'
 import { Data, Effect } from 'effect'
 
 import { isPathItemEntry, isPathItemRef, isRecord } from '../guard/index.js'
+import { withTemplateParameters } from '../helper/document.js'
 
 class OpenAPIError extends Data.TaggedError('OpenAPIError')<{
   readonly message: string
@@ -28,7 +29,7 @@ export function parseOpenAPI(
   return Effect.tryPromise({
     try: async () => {
       if (!input.endsWith('.tsp')) {
-        return withPathItems((await SwaggerParser.bundle(input)) as OpenAPI)
+        return asRead((await SwaggerParser.bundle(input)) as OpenAPI)
       }
       // The TypeSpec compiler and emitter are loaded only for a `.tsp` document: together
       // they take longer to import than the whole generation of a yaml or json one.
@@ -46,7 +47,7 @@ export function parseOpenAPI(
       const document =
         record && ('document' in record ? record.document : record.versions[0]?.document)
       if (!document) throw new Error(`TypeSpec emitted no OpenAPI document: ${input}`)
-      return withPathItems(document as OpenAPI)
+      return asRead(document as OpenAPI)
     },
     catch: (error) => {
       if (!(error instanceof Error)) return new OpenAPIError({ message: String(error) })
@@ -60,6 +61,16 @@ export function parseOpenAPI(
       })
     },
   })
+}
+
+/**
+ * The document every generator is given: the path items written out, then the parameters a
+ * path template names without declaring them declared (#683). Only the routes declared such
+ * a parameter, so the rpc client and the hooks passed `undefined` to a route that takes
+ * `param` and did not compile, and the type, the mock and the docs left it out.
+ */
+function asRead(document: OpenAPI): OpenAPI {
+  return withTemplateParameters(withPathItems(document))
 }
 
 /**
