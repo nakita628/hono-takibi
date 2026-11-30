@@ -689,24 +689,149 @@ export default defineConfig({
     // `zod/v4/core` never collide with a banned directory name.
     overrides: [
       {
-        files: [
-          'src/utils/**',
-          'src/error/**',
-          'src/file/**',
-          'src/merge/**',
-          'src/openapi/**',
-          'src/config/**',
-          'src/constants/**',
-        ],
+        // Purpose: a leaf reads nothing of the project but `constants`, which is plain data.
+        // NG:      import { isRecord } from '../guard/index.js'
+        // OK:      import { IDENTIFIER_PATTERN } from '../constants/index.js'
+        // The lists below are globs, not a regex: the regex engine behind this rule has no
+        // lookahead, and a pattern it cannot compile is dropped without a message (#587).
+        files: ['src/constants/**', 'src/error/**', 'src/utils/**'],
         rules: {
           'no-restricted-imports': [
             'error',
             {
               patterns: [
                 {
-                  // `constants` is plain data with no imports of its own, so a leaf may read it.
-                  regex: '^\\.\\./(?!constants(/|$))',
-                  message: 'leaf module: no project-internal imports allowed but constants',
+                  group: ['../**', '!../constants/**'],
+                  message: 'leaf module: may only import constants',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Purpose: `config` validates an input path with the guard the reader uses, nothing more.
+        // NG:      import { parseOpenAPI } from '../openapi/index.js'
+        // OK:      import { isInputPath } from '../guard/index.js'
+        files: ['src/config/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: ['../**', '!../constants/**', '!../guard/**'],
+                  message: 'config may only import constants, guard',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Purpose: `file` rewrites specifiers as it writes; `helper` imports `file`, so only
+        //          the one helper module that imports nothing back may be read.
+        // NG:      import { makeImports } from '../helper/code.js'
+        // OK:      import { fullySpecify } from '../helper/specifier.js'
+        files: ['src/file/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '../**',
+                    '!../constants/**',
+                    '!../helper',
+                    '../helper/**',
+                    '!../helper/specifier.js',
+                  ],
+                  message: 'file may only import constants, helper/specifier',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Purpose: `merge` reads syntax; `helper` imports `merge`, so only the two helper
+        //          modules that import nothing back may be read.
+        // NG:      import { makeImports } from '../helper/code.js'
+        // OK:      import { parseSource } from '../helper/syntax.js'
+        files: ['src/merge/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '../**',
+                    '!../constants/**',
+                    '!../utils/**',
+                    '!../helper',
+                    '../helper/**',
+                    '!../helper/specifier.js',
+                    '!../helper/syntax.js',
+                  ],
+                  message:
+                    'merge may only import constants, utils, helper/specifier, helper/syntax',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Purpose: `openapi` reads a document and declares what it leaves undeclared; `guard`
+        //          and `helper/document` name its types only, so no value flows back.
+        // NG:      import { makeImports } from '../helper/code.js'
+        // OK:      import { withTemplateParameters } from '../helper/document.js'
+        files: ['src/openapi/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '../**',
+                    '!../constants/**',
+                    '!../guard/**',
+                    '!../helper',
+                    '../helper/**',
+                    '!../helper/document.js',
+                  ],
+                  message: 'openapi may only import constants, guard, helper/document',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Purpose: `generate` is the programmatic entry; it composes the same layers the CLI does.
+        // NG:      import { honoTakibi } from '../cli/index.js'
+        // OK:      import { makeJob } from '../shared/index.js'
+        files: ['src/generate/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '../**',
+                    '!../config/**',
+                    '!../constants/**',
+                    '!../error/**',
+                    '!../format/**',
+                    '!../openapi/**',
+                    '!../shared/**',
+                  ],
+                  message:
+                    'generate may only import config, constants, error, format, openapi, shared',
                 },
               ],
             },
@@ -797,7 +922,7 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  // `config` is a leaf that imports nothing of the project, so naming its
+                  // `config` imports only `constants` and `guard`, so naming its
                   // type here closes no cycle.
                   regex: '^(\\.\\./)+(cli|core|shared|vite-plugin)(/.*)?$',
                   message:
@@ -807,6 +932,26 @@ export default defineConfig({
                   regex: '^\\./index(\\.js)?$',
                   message:
                     'import helper modules directly, not via the helper/index.ts barrel (cycle risk)',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Purpose: `file` and `merge` sit below `helper` and read these two modules, so the
+        //          two read nothing of the project but each other.
+        // NG:      import { isRecord } from '../guard/index.js'
+        // OK:      import { parseSource } from './syntax.js'
+        files: ['src/helper/specifier.ts', 'src/helper/syntax.ts'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: ['../**', './**', '!./specifier.js', '!./syntax.js'],
+                  message: 'helper/specifier and helper/syntax may only import each other',
                 },
               ],
             },
