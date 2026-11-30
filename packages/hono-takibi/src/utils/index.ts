@@ -180,10 +180,6 @@ export function makeSafeKey(key: string) {
   return makeStringLiteral(key)
 }
 
-/** What a 64-bit integer holds, signed and unsigned. */
-const INT64_RANGE = [-(2n ** 63n), 2n ** 63n - 1n] as const
-const UINT64_RANGE = [0n, 2n ** 64n - 1n] as const
-
 /**
  * An integer of the document as the bigint literal an `int64` / `uint64` / `bigint`
  * schema takes.
@@ -203,7 +199,8 @@ const UINT64_RANGE = [0n, 2n ** 64n - 1n] as const
 export function bigintLiteral(value: number, format: string | undefined) {
   const exact = BigInt(value)
   if (format !== 'int64' && format !== 'uint64') return `${exact}n`
-  const [min, max] = format === 'uint64' ? UINT64_RANGE : INT64_RANGE
+  // What a 64-bit integer holds, unsigned and signed.
+  const [min, max] = format === 'uint64' ? [0n, 2n ** 64n - 1n] : [-(2n ** 63n), 2n ** 63n - 1n]
   return `${exact < min ? min : exact > max ? max : exact}n`
 }
 
