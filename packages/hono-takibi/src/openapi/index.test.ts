@@ -97,6 +97,53 @@ describe('parseOpenAPI', () => {
     }
   })
 
+  it.concurrent('writes out a path and a webhook that are a $ref into components.pathItems (#597)', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
+    const input = `${directory}/openapi.json` as const
+    const users = {
+      summary: 'Users',
+      get: { responses: { '200': { description: 'ok' } } },
+    }
+    const info = { title: 'Test API', version: '1.0.0' }
+    const components = { pathItems: { Users: users } }
+    const parameters = [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }]
+    fs.writeFileSync(
+      input,
+      JSON.stringify({
+        openapi: '3.1.0',
+        info,
+        paths: {
+          '/users': { $ref: '#/components/pathItems/Users' },
+          '/users/{id}': {
+            $ref: '#/components/pathItems/Users',
+            summary: 'One user',
+            parameters,
+          },
+          '/inline': { get: { responses: { '204': { description: 'none' } } } },
+        },
+        webhooks: { userCreated: { $ref: '#/components/pathItems/Users' } },
+        components,
+      }),
+    )
+    try {
+      await expect(
+        Effect.runPromise(Effect.provide(parseOpenAPI(input), NodeFileSystem.layer)),
+      ).resolves.toStrictEqual({
+        openapi: '3.1.0',
+        info,
+        paths: {
+          '/users': users,
+          '/users/{id}': { ...users, summary: 'One user', parameters },
+          '/inline': { get: { responses: { '204': { description: 'none' } } } },
+        },
+        webhooks: { userCreated: users },
+        components,
+      })
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
   it.concurrent('should return err for a YAML file that will not parse', async () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
     const input = `${directory}/broken.yaml` as const

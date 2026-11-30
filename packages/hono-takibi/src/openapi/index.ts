@@ -10,6 +10,8 @@ import path from 'node:path'
 import SwaggerParser from '@apidevtools/swagger-parser'
 import { Data, Effect } from 'effect'
 
+import { isPathItemEntry, isPathItemRef, isRecord } from '../guard/index.js'
+
 class OpenAPIError extends Data.TaggedError('OpenAPIError')<{
   readonly message: string
 }> {}
@@ -26,7 +28,7 @@ export function parseOpenAPI(
   return Effect.tryPromise({
     try: async () => {
       if (!input.endsWith('.tsp')) {
-        return (await SwaggerParser.bundle(input)) as OpenAPI
+        return withPathItems((await SwaggerParser.bundle(input)) as OpenAPI)
       }
       // The TypeSpec compiler and emitter are loaded only for a `.tsp` document: together
       // they take longer to import than the whole generation of a yaml or json one.
@@ -44,7 +46,7 @@ export function parseOpenAPI(
       const document =
         record && ('document' in record ? record.document : record.versions[0]?.document)
       if (!document) throw new Error(`TypeSpec emitted no OpenAPI document: ${input}`)
-      return document as OpenAPI
+      return withPathItems(document as OpenAPI)
     },
     catch: (error) => {
       if (!(error instanceof Error)) return new OpenAPIError({ message: String(error) })
@@ -58,6 +60,34 @@ export function parseOpenAPI(
       })
     },
   })
+}
+
+/**
+ * The document with every path and webhook that is a `$ref` into `components.pathItems`
+ * written out: the component it names, under what the item says beside the `$ref` (#597).
+ * Only the routes resolved such a reference, so the route was declared and nothing else was
+ * generated for it: no handler, rpc function, hook or type entry. Resolved once where the
+ * document is read, every generator is given the operations themselves. A reference that
+ * names no component stays as it is.
+ */
+function withPathItems(document: OpenAPI): OpenAPI {
+  const components = document.components?.pathItems
+  if (!components) return document
+  const resolveItem = <T>(item: T): T | PathItem => {
+    if (!isPathItemEntry(item) || !item.$ref || !isPathItemRef(item.$ref)) return item
+    const component = components[item.$ref.slice(item.$ref.lastIndexOf('/') + 1)]
+    if (!component) return item
+    const { $ref: _, ...siblings } = item
+    return { ...component, ...siblings }
+  }
+  const resolve = <T>(items: { readonly [k: string]: T }) =>
+    Object.fromEntries(Object.entries(items).map(([key, item]) => [key, resolveItem(item)]))
+  return {
+    ...document,
+    // A 3.1 document may have webhooks and no `paths`, whatever the type says.
+    ...(isRecord(document.paths) ? { paths: resolve(document.paths) } : {}),
+    ...(document.webhooks ? { webhooks: resolve(document.webhooks) } : {}),
+  }
 }
 
 export type OpenAPI = {
