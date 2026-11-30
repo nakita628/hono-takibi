@@ -1242,8 +1242,9 @@ export function zodToOpenAPI(
     })()
     // An object hands out its value without the keys it does not declare, the very keys a
     // `not` may be about (#650). Beside one, a `not` that looks into the value is asked
-    // about the raw input, as the `not` beside a combinator is.
-    const notOnRawInput = notTypes.includes('object')
+    // about the raw input, as the `not` beside a combinator is. An array hands out its
+    // items the same way, so it is asked the same way (#676).
+    const notOnRawInput = notTypes.some((type) => type === 'object' || type === 'array')
       ? () => {
           const check = makeSiblingCombinatorCheck(schema, ['not'], (s) =>
             zodToOpenAPI(s, undefined, childOptions),

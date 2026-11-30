@@ -18219,6 +18219,93 @@ describe('a typed object beside not keeps required, and the not sees the undecla
   })
 })
 
+// A typed array beside `not` is asked about the array as it arrives: its items are
+// `z.object`, which hands out its value without the keys it does not declare.
+// `not` と並ぶ `type: array` は、届いたままの配列に対して判定する。items の `z.object` は
+// 宣言していないキーを落とした値を返すためである。
+describe('a typed array beside not sees the undeclared keys of its items (#676)', () => {
+  const array: Schema = {
+    type: 'array',
+    items: { type: 'object', properties: { a: { type: 'string' } } },
+  }
+  const base = 'z.array(z.object({a:z.string().exactOptional()}).openapi({"required":[]}))'
+  const sorted =
+    "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"
+  const containsZ = `z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){{const m=val.filter((i)=>z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(!Object.hasOwn(val,"z")){ctx.addIssue({code:'custom'})}}}).openapi({"required":["z"]}).safeParse(i).success).length;if(m<1){ctx.addIssue({code:'custom'})}}}})`
+
+  it.concurrent('a not about an undeclared key of an item excludes the array that has it', () => {
+    const code = zodToOpenAPI({ ...array, not: { contains: { required: ['z'] } } })
+    expect(code).toBe(
+      `${withCheck(base, `(ctx)=>{const val=ctx.value;if(${containsZ}.safeParse(val).success){ctx.issues.push({code:"custom",input:val})}}`)}.openapi({"not":{}})`,
+    )
+    expect(evaluated(code).safeParse([{ a: 'x' }])).toStrictEqual({
+      success: true,
+      data: [{ a: 'x' }],
+    })
+    expect(evaluated(code).safeParse([]).success).toBe(true)
+    expect(evaluated(code).safeParse([{ a: 'x', z: 1 }]).success).toBe(false)
+    expect(evaluated(code).safeParse([{ a: 1 }]).success).toBe(false)
+  })
+
+  it.concurrent('a not that is a reference is asked about the undeclared keys', () => {
+    const code = zodToOpenAPI(
+      { ...array, not: { $ref: '#/components/schemas/Forbidden' } },
+      undefined,
+      { schemas: { Forbidden: { contains: { required: ['z'] } } } },
+    )
+    expect(code).toBe(
+      `${withCheck(base, '(ctx)=>{const val=ctx.value;if(ForbiddenSchema.safeParse(val).success){ctx.issues.push({code:"custom",input:val})}}')}.openapi({"not":{}})`,
+    )
+    const scope = {
+      ForbiddenSchema: z
+        .array(z.unknown())
+        .refine((val) =>
+          val.some((item) => z.looseObject({ z: z.unknown() }).safeParse(item).success),
+        ),
+    }
+    expect(evaluated(code, scope).safeParse([{ a: 'x' }]).success).toBe(true)
+    expect(evaluated(code, scope).safeParse([{ a: 'x', z: 1 }]).success).toBe(false)
+  })
+
+  it.concurrent('a not that is a const array is compared with the array as it arrives', () => {
+    const code = zodToOpenAPI({
+      ...array,
+      not: { const: [{ a: 'x', z: 1 }] },
+      'x-not-message': 'excluded',
+    })
+    expect(code).toBe(
+      `${withCheck(base, `(ctx)=>{const val=ctx.value;if(JSON.stringify(val,${sorted}) === "[{\\"a\\":\\"x\\",\\"z\\":1}]"){ctx.issues.push({code:"custom",input:val,message:"excluded"})}}`)}.openapi({"not":{"const":[{"a":"x","z":1}]}})`,
+    )
+    expect(evaluated(code).safeParse([{ a: 'x' }]).success).toBe(true)
+    expect(evaluated(code).safeParse([{ z: 1, a: 'x' }]).success).toBe(false)
+    expect(
+      evaluated(code)
+        .safeParse([{ a: 'x', z: 1 }])
+        .error?.issues.map((issue) => issue.message),
+    ).toStrictEqual(['excluded'])
+  })
+
+  it.concurrent('a not that is an enum of arrays is compared the same way', () => {
+    const code = zodToOpenAPI({
+      ...array,
+      not: { enum: [[{ a: 'x', z: 1 }]] },
+    } as unknown as Schema)
+    expect(code).toBe(
+      `${withCheck(base, `(ctx)=>{const val=ctx.value;if(["[{\\"a\\":\\"x\\",\\"z\\":1}]"].includes(JSON.stringify(val,${sorted}))){ctx.issues.push({code:"custom",input:val})}}`)}.openapi({"not":{"enum":[[{"a":"x","z":1}]]}})`,
+    )
+    expect(evaluated(code).safeParse([{ a: 'x' }]).success).toBe(true)
+    expect(evaluated(code).safeParse([{ a: 'x', z: 1 }]).success).toBe(false)
+  })
+
+  it.concurrent('a not that excludes a type stays a refinement', () => {
+    const code = zodToOpenAPI({ ...array, not: { type: 'string' } })
+    expect(code).toBe(
+      `${base}.refine((val) => typeof val !== 'string').openapi({"not":{"type":"string"}})`,
+    )
+    expect(evaluated(code).safeParse([{ a: 'x' }]).success).toBe(true)
+  })
+})
+
 // A number an int64 reads is written as the exact bigint it holds, wherever it stands, and a
 // default is a bigint when the schema it is read by is an int64 behind a `$ref` or an `allOf`.
 // int64 が読む数値は、どこに書かれていても正確な bigint として書く。default は、それを読む
