@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.20](https://github.com/nakita628/hono-takibi/compare/v0.35.19...v0.35.20) (2026-11-30)
+
+
+### Bug Fixes
+
+* **openapi:** write out a path or webhook that is a `$ref` into `components.pathItems` where the document is read ([#682](https://github.com/nakita628/hono-takibi/issues/682)) ([a1092b9](https://github.com/nakita628/hono-takibi/commit/a1092b960b4957fb56eede97f3f5a47c5e100eed))
+
 ## [0.35.19](https://github.com/nakita628/hono-takibi/compare/v0.35.18...v0.35.19) (2026-11-30)
 
 
