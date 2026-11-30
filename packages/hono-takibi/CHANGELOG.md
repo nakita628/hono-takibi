@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.15](https://github.com/nakita628/hono-takibi/compare/v0.35.14...v0.35.15) (2026-11-30)
+
+
+### Bug Fixes
+
+* **docs:** escape a pipe after a backslash, link brackets and scheme names in the aside ([#670](https://github.com/nakita628/hono-takibi/issues/670)) ([940a941](https://github.com/nakita628/hono-takibi/commit/940a941cb68082937967a5b6656157075dabf2f1))
+
 ## [0.35.14](https://github.com/nakita628/hono-takibi/compare/v0.35.13...v0.35.14) (2026-11-29)
 
 
