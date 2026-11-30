@@ -138,7 +138,9 @@ function libraryValueImports(config: {
 
 // The part of a query operation's hook names after the prefix and the variant (`Suspense`,
 // `Infinite`, `SuspenseInfinite`). A GET leaves its method out, unless a hook would then take
-// the name of a library import.
+// the name of a library import, or the path has no name: `GET /` would be the bare prefix, and
+// `use` and `inject` are exports of React and `@angular/core`. A numbered `GET /` is a number
+// alone, and keeps its method the same way (`useGet2`).
 function queryHookStem(
   method: string,
   pathFuncName: string,
@@ -146,6 +148,7 @@ function queryHookStem(
 ) {
   const stem = capitalize(pathFuncName)
   if (method !== 'get') return stem
+  if (/^\d*$/u.test(pathFuncName)) return `Get${stem}` as const
   const reserved = libraryValueImports(config)
   const collides = ['', 'Suspense', 'Infinite', 'SuspenseInfinite'].some((variant) =>
     reserved.has(`${config.hookPrefix}${variant}${stem}`),
@@ -1133,7 +1136,8 @@ function makeHookCode(
     const pathFuncName = numbered(routeName(queryNameMethod(method), pathStr, paths))
     // The hook names, unless one of them would be a name the file imports from the library
     // (`GET /query` → `useQuery`, `useSuspenseQuery`): then all of them keep the method, the way
-    // mutation hooks do (`useGetQuery`, `useSuspenseGetQuery`).
+    // mutation hooks do (`useGetQuery`, `useSuspenseGetQuery`). So do the hooks of `GET /`, whose
+    // path gives no name (`useGet`, `useSuspenseGet`).
     const hookStem = queryHookStem(method, pathFuncName, config)
     const queryHookName = `${config.hookPrefix}${hookStem}` as const
     const keyGetterName = `get${capitalize(pathFuncName)}QueryKey` as const
