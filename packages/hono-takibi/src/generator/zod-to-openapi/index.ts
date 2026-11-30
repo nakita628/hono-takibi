@@ -62,6 +62,7 @@ import type { Header, Parameter, Schema } from '../../openapi/index.js'
 import {
   CANONICAL_JSON_REPLACER,
   baseError,
+  bigintLiteral,
   canonicalJson,
   error,
   issueMessage,
@@ -1274,7 +1275,7 @@ export function zodToOpenAPI(
       typeof value === 'number' && notIsBigint && Number.isInteger(value)
         ? schema.format === 'bigint'
           ? `BigInt(${value})`
-          : `${value}n`
+          : bigintLiteral(value, schema.format)
         : JSON.stringify(value)
     const typePredicates: { readonly [k: string]: string } = {
       string: `(val) => typeof val !== 'string'`,
@@ -1398,7 +1399,7 @@ export function zodToOpenAPI(
     }
     const literal =
       typeof value === 'number' && isBigintFormat && Number.isInteger(value)
-        ? `z.literal(${value}n${errorArg})`
+        ? `z.literal(${bigintLiteral(value, schema.format)}${errorArg})`
         : `z.literal(${JSON.stringify(value)}${errorArg})`
     return done(
       isJson && isBigintFormat && typeof value === 'number'

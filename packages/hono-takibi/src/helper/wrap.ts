@@ -9,7 +9,7 @@ import {
   isUntypedObject,
 } from '../guard/index.js'
 import type { Header, Parameter, Schema, Type } from '../openapi/index.js'
-import { normalizeTypes, regexLiteral } from '../utils/index.js'
+import { bigintLiteral, normalizeTypes, regexLiteral } from '../utils/index.js'
 // oxlint-disable-next-line import/no-cycle -- zodToOpenAPI and the openapi code helpers compose in both directions
 import { makeExamples } from './openapi.js'
 import { WIRE_EMPTY, WIRE_INHERITED, WIRE_NULL, resolveSchemaRef, wireStyle } from './wire.js'
@@ -864,7 +864,10 @@ export function valueLiteral(
         )?.format
       : undefined
     if (format === undefined) return { code: `${value}`, bigint: false }
-    return { code: format === 'bigint' ? `BigInt(${value})` : `${value}n`, bigint: true }
+    return {
+      code: format === 'bigint' ? `BigInt(${value})` : bigintLiteral(value, format),
+      bigint: true,
+    }
   }
   if (typeof value === 'string') {
     return {
@@ -950,17 +953,9 @@ export function wrap(
       return `${v}`
     }
     if (typeof v === 'number') {
-      // Only an integer of a 64-bit format is emitted as a bigint (`z.int64()`); a
-      // `type: number` with `format: int64` is `z.number()`, and takes a number (#412).
-      if (typeList.includes('integer')) {
-        if (schema.format === 'int64' || schema.format === 'uint64') {
-          return `${v}n`
-        }
-        if (schema.format === 'bigint') {
-          return `BigInt(${v})`
-        }
-      }
-      return `${v}`
+      // A bigint where the schema that reads the number is an integer of a 64-bit format,
+      // be it this one, the target of its `$ref` or a member of its `allOf` (#600).
+      return valueLiteral(schema, v, options?.schemas).code
     }
     if (schema.type === 'date' && typeof v === 'string') {
       return `new Date(${JSON.stringify(v)})`

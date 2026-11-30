@@ -997,3 +997,19 @@ describe('makeTypeString: not without a type (#632)', () => {
     expect(makeTypeString({ not: { const: 1 }, required: ['a'] }, 'Test')).toBe('any')
   })
 })
+
+// The literal type of an int64 enum / const is the literal the schema is written with.
+// int64 の enum / const のリテラル型は、スキーマに書かれるリテラルと同じである。
+describe('the enum and the const of an int64 at 2^63-1 are the exact literal (#600)', () => {
+  it.concurrent('const', () => {
+    expect(makeTypeString({ type: 'integer', format: 'int64', const: 2 ** 63 }, 'Test')).toBe(
+      '9223372036854775807n',
+    )
+  })
+
+  it.concurrent('enum', () => {
+    expect(makeTypeString({ type: 'integer', format: 'int64', enum: [0, 2 ** 63] }, 'Test')).toBe(
+      '0n|9223372036854775807n',
+    )
+  })
+})

@@ -1,5 +1,6 @@
 import type { Schema } from '../../../openapi/index.js'
 import {
+  bigintLiteral,
   CANONICAL_JSON_REPLACER,
   canonicalJson,
   error,
@@ -44,7 +45,9 @@ export function _enum(schema: Schema) {
     if (v === null) return `z.literal(null${arg})`
     if (typeof v === 'string') return `z.literal(${makeStringLiteral(v)}${arg})`
     // An int64 is a bigint in the generated schema, and so are the members of its enum.
-    if (typeof v === 'number' && isBigint && Number.isInteger(v)) return `z.literal(${v}n${arg})`
+    if (typeof v === 'number' && isBigint && Number.isInteger(v)) {
+      return `z.literal(${bigintLiteral(v, schema.format)}${arg})`
+    }
     if (typeof v === 'number' || typeof v === 'boolean') return `z.literal(${String(v)}${arg})`
     // An object or an array is the value it is written as, compared as JSON whatever the
     // order of its keys: `z.custom<T>()` alone accepts anything (#604).

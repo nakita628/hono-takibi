@@ -180,6 +180,33 @@ export function makeSafeKey(key: string) {
   return makeStringLiteral(key)
 }
 
+/** What a 64-bit integer holds, signed and unsigned. */
+const INT64_RANGE = [-(2n ** 63n), 2n ** 63n - 1n] as const
+const UINT64_RANGE = [0n, 2n ** 64n - 1n] as const
+
+/**
+ * An integer of the document as the bigint literal an `int64` / `uint64` / `bigint`
+ * schema takes.
+ *
+ * `9223372036854775807` (the int64 maximum, common in Java-generated documents) was
+ * already rounded to 2^63 when the document was parsed, and `${value}n` would spell that
+ * double's shortest form, `9223372036854776000n` (#412, #600): the literal is the exact
+ * value the double holds, kept within the range of an `int64` / `uint64`.
+ *
+ * @example
+ * ```ts
+ * bigintLiteral(5, 'int64')                    // → '5n'
+ * bigintLiteral(9223372036854775807, 'int64')  // → '9223372036854775807n'
+ * bigintLiteral(9223372036854775807, 'bigint') // → '9223372036854775808n'
+ * ```
+ */
+export function bigintLiteral(value: number, format: string | undefined) {
+  const exact = BigInt(value)
+  if (format !== 'int64' && format !== 'uint64') return `${exact}n`
+  const [min, max] = format === 'uint64' ? UINT64_RANGE : INT64_RANGE
+  return `${exact < min ? min : exact > max ? max : exact}n`
+}
+
 /**
  * Converts a string to a single-quoted TypeScript string literal.
  *

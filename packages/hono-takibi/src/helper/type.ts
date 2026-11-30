@@ -8,6 +8,7 @@ import {
 } from '../guard/index.js'
 import type { Schema } from '../openapi/index.js'
 import {
+  bigintLiteral,
   decodePercent,
   makeSafeKey,
   makeStringLiteral,
@@ -132,7 +133,7 @@ function makeNonNullTypeString(
         typeof v === 'string'
           ? makeStringLiteral(v)
           : isBigintLiteral(v)
-            ? `${v}n`
+            ? bigintLiteral(v, schema.format)
             : typeof v === 'object'
               ? JSON.stringify(v)
               : String(v),
@@ -143,7 +144,7 @@ function makeNonNullTypeString(
     if (typeof schema.const === 'string') {
       return makeStringLiteral(schema.const)
     }
-    if (isBigintLiteral(schema.const)) return `${schema.const}n`
+    if (isBigintLiteral(schema.const)) return bigintLiteral(schema.const, schema.format)
     if (typeof schema.const === 'number' || typeof schema.const === 'boolean') {
       return String(schema.const)
     }
