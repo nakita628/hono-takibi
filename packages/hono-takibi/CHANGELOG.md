@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.19](https://github.com/nakita628/hono-takibi/compare/v0.35.18...v0.35.19) (2026-11-30)
+
+
+### Bug Fixes
+
+* **zod:** write an int64 const / enum / default as the exact bigint, and a default on a `$ref` to an int64 as a bigint ([#680](https://github.com/nakita628/hono-takibi/issues/680)) ([e7a5823](https://github.com/nakita628/hono-takibi/commit/e7a58231b5eab2057c9d78eb09760ce3c1da17a8))
+
 ## [0.35.18](https://github.com/nakita628/hono-takibi/compare/v0.35.17...v0.35.18) (2026-11-30)
 
 
