@@ -301,8 +301,12 @@ function pickMedia(content: unknown, doc: OpenAPI) {
  * line break would end the row.
  */
 function escapeCell(value: unknown) {
+  // A `|` after an odd run of backslashes is escaped already; one more backslash
+  // would escape that backslash and leave the `|` to close the cell (#653).
   // The document may hand a value the type says is a string and is not (#414).
-  return String(value).replaceAll('|', '\\|').replaceAll(/\r?\n/gu, '<br>')
+  return String(value)
+    .replaceAll(/(?<!\\)((?:\\\\)*)\|/gu, '$1\\|')
+    .replaceAll(/\r?\n/gu, '<br>')
 }
 
 /**
@@ -730,7 +734,11 @@ function httpSchemeOf(scheme: { readonly [k: string]: unknown }) {
 }
 
 function makeLinkLine(label: string, url: unknown): readonly string[] {
-  return typeof url === 'string' && url !== '' ? [`    - ${label} = [${url}](${url})`] : []
+  if (typeof url !== 'string' || url === '') return []
+  // A `]` would end the link text and a `)` the destination (#653).
+  const text = url.replaceAll(/[\\[\]]/gu, '\\$&')
+  const destination = url.replaceAll(/[\\()]/gu, '\\$&')
+  return [`    - ${label} = [${text}](${destination})`]
 }
 
 function describeSecurityScheme(
@@ -824,9 +832,10 @@ function makeAsideAuth(operation: Operation, doc: OpenAPI): readonly string[] {
       .map(([name, scopes]) => {
         const scheme = securitySchemeOf(name, doc)
         const scopeArr = Array.isArray(scopes) ? scopes : []
+        // The names are written inside the `<aside>` HTML block (#653).
         return scheme?.type === 'oauth2' && scopeArr.length > 0
-          ? `${name} ( Scopes: ${scopeArr.join(' ')} )`
-          : name
+          ? `${escapeHtml(name)} ( Scopes: ${escapeHtml(scopeArr.join(' '))} )`
+          : escapeHtml(name)
       })
       .join(' & '),
   )
