@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.18](https://github.com/nakita628/hono-takibi/compare/v0.35.17...v0.35.18) (2026-11-30)
+
+
+### Bug Fixes
+
+* **zod:** ask the `not` beside `type: array` about the raw input ([#678](https://github.com/nakita628/hono-takibi/issues/678)) ([0e32ca1](https://github.com/nakita628/hono-takibi/commit/0e32ca1a2e745387547de724b149e73e7a94e993))
+
 ## [0.35.17](https://github.com/nakita628/hono-takibi/compare/v0.35.16...v0.35.17) (2026-11-30)
 
 
