@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.35.16](https://github.com/nakita628/hono-takibi/compare/v0.35.15...v0.35.16) (2026-11-30)
+
+
+### Bug Fixes
+
+* **mock:** check `Authorization` for every http scheme and openIdConnect ([#672](https://github.com/nakita628/hono-takibi/issues/672)) ([cad4206](https://github.com/nakita628/hono-takibi/commit/cad4206161bf51952af6cc73c42013ac07b10490))
+* **zod:** let `dependentSchemas` and `if` / `then` / `else` see the keys the object does not declare ([#673](https://github.com/nakita628/hono-takibi/issues/673)) ([8bfbee2](https://github.com/nakita628/hono-takibi/commit/8bfbee29a2fd994d80f4a0f72eb163cd52c337f4))
+
 ## [0.35.15](https://github.com/nakita628/hono-takibi/compare/v0.35.14...v0.35.15) (2026-11-30)
 
 
