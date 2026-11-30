@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.22](https://github.com/nakita628/hono-takibi/compare/v0.35.21...v0.35.22) (2026-11-30)
+
+
+### Bug Fixes
+
+* **hooks:** number an operation whose hook names an earlier operation declares ([#687](https://github.com/nakita628/hono-takibi/issues/687)) ([2dfc20b](https://github.com/nakita628/hono-takibi/commit/2dfc20b7fbdea88ab3373719445976b07ad2309b))
+
 ## [0.35.21](https://github.com/nakita628/hono-takibi/compare/v0.35.20...v0.35.21) (2026-11-30)
 
 
