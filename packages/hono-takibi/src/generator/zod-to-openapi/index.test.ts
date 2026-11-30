@@ -16936,10 +16936,12 @@ describe('a statement that copies too much out of the components (#510)', () => 
 
   it.concurrent('states a not of shallow components, and not one of 40 levels', () => {
     expect(zodToOpenAPI({ type: 'object', not: M0 }, undefined, { schemas: chain(1) })).toBe(
-      'z.looseObject({}).refine((val) => !M0Schema.safeParse(val).success).openapi({"not":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}}}})',
+      '(()=>{const Schema=z.looseObject({});return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const val=ctx.value;if(M0Schema.safeParse(val).success){ctx.issues.push({code:"custom",input:val})}})(ctx);return val},Schema)})().openapi({"not":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}}}})',
     )
     const code = zodToOpenAPI({ type: 'object', not: M0 }, undefined, { schemas: chain(40) })
-    expect(code).toBe('z.looseObject({}).refine((val) => !M0Schema.safeParse(val).success)')
+    expect(code).toBe(
+      '(()=>{const Schema=z.looseObject({});return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const val=ctx.value;if(M0Schema.safeParse(val).success){ctx.issues.push({code:"custom",input:val})}})(ctx);return val},Schema)})()',
+    )
     expect(code.length).toBeLessThan(2000)
   })
 
@@ -18135,5 +18137,84 @@ describe('dependentSchemas and if / then / else see the keys the object does not
     expect(evaluated(code).safeParse({ a: 'x', b: 'y' }).success).toBe(true)
     expect(evaluated(code).safeParse({ a: 'x', b: 1 }).success).toBe(false)
     expect(evaluated(code).safeParse({ b: 1 }).success).toBe(true)
+  })
+})
+
+// A typed object beside `not` keeps its `required`, and the `not` is asked about the object
+// as it arrives: `z.object` hands out its value without the keys it does not declare.
+// `not` と並ぶ `type: object` は `required` を保ち、`not` は届いたままのオブジェクトに
+// 対して判定する。`z.object` は宣言していないキーを落とした値を返すためである。
+describe('a typed object beside not keeps required, and the not sees the undeclared keys (#650)', () => {
+  const object: Schema = {
+    type: 'object',
+    properties: { a: { type: 'string' } },
+    required: ['a'],
+  }
+  const base = 'z.object({a:z.string()}).openapi({"required":["a"]})'
+  const sorted =
+    "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"
+
+  it.concurrent('a not that requires an undeclared key excludes the object that has it', () => {
+    const code = zodToOpenAPI({ ...object, not: { required: ['z'] } })
+    expect(code).toBe(
+      `${withCheck(base, `(ctx)=>{const val=ctx.value;if(z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(!Object.hasOwn(val,"z")){ctx.addIssue({code:'custom'})}}}).openapi({"required":["z"]}).safeParse(val).success){ctx.issues.push({code:"custom",input:val})}}`)}.openapi({"required":["a"],"not":{"required":["z"]}})`,
+    )
+    expect(evaluated(code).safeParse({ a: 'x' })).toStrictEqual({ success: true, data: { a: 'x' } })
+    expect(evaluated(code).safeParse({}).success).toBe(false)
+    expect(evaluated(code).safeParse({ a: 'x', z: 1 }).success).toBe(false)
+  })
+
+  it.concurrent('a not that is a reference is asked about the undeclared keys', () => {
+    const code = zodToOpenAPI(
+      { ...object, not: { $ref: '#/components/schemas/Forbidden' } },
+      undefined,
+      { schemas: { Forbidden: { required: ['z'] } } },
+    )
+    expect(code).toBe(
+      `${withCheck(base, '(ctx)=>{const val=ctx.value;if(ForbiddenSchema.safeParse(val).success){ctx.issues.push({code:"custom",input:val})}}')}.openapi({"required":["a"],"not":{"required":["z"]}})`,
+    )
+    const scope = { ForbiddenSchema: z.looseObject({ z: z.unknown() }) }
+    expect(evaluated(code, scope).safeParse({ a: 'x' }).success).toBe(true)
+    expect(evaluated(code, scope).safeParse({}).success).toBe(false)
+    expect(evaluated(code, scope).safeParse({ a: 'x', z: 1 }).success).toBe(false)
+  })
+
+  it.concurrent('a not that is a const object is compared with the object as it arrives', () => {
+    const code = zodToOpenAPI({
+      ...object,
+      not: { const: { a: 'x', z: 1 } },
+      'x-not-message': 'excluded',
+    })
+    expect(code).toBe(
+      `${withCheck(base, `(ctx)=>{const val=ctx.value;if(JSON.stringify(val,${sorted}) === "{\\"a\\":\\"x\\",\\"z\\":1}"){ctx.issues.push({code:"custom",input:val,message:"excluded"})}}`)}.openapi({"required":["a"],"not":{"const":{"a":"x","z":1}}})`,
+    )
+    expect(evaluated(code).safeParse({ a: 'x' }).success).toBe(true)
+    expect(evaluated(code).safeParse({ z: 1, a: 'x' }).success).toBe(false)
+    expect(
+      evaluated(code)
+        .safeParse({ a: 'x', z: 1 })
+        .error?.issues.map((issue) => issue.message),
+    ).toStrictEqual(['excluded'])
+  })
+
+  it.concurrent('a not that is an enum of objects is compared the same way', () => {
+    const code = zodToOpenAPI({
+      ...object,
+      not: { enum: [{ a: 'x', z: 1 }] },
+    } as unknown as Schema)
+    expect(code).toBe(
+      `${withCheck(base, `(ctx)=>{const val=ctx.value;if(["{\\"a\\":\\"x\\",\\"z\\":1}"].includes(JSON.stringify(val,${sorted}))){ctx.issues.push({code:"custom",input:val})}}`)}.openapi({"required":["a"],"not":{"enum":[{"a":"x","z":1}]}})`,
+    )
+    expect(evaluated(code).safeParse({ a: 'x' }).success).toBe(true)
+    expect(evaluated(code).safeParse({ a: 'x', z: 1 }).success).toBe(false)
+  })
+
+  it.concurrent('a not that excludes a type stays a refinement, and required is kept', () => {
+    const code = zodToOpenAPI({ ...object, not: { type: 'string' } })
+    expect(code).toBe(
+      `${base}.refine((val) => typeof val !== 'string').openapi({"required":["a"],"not":{"type":"string"}})`,
+    )
+    expect(evaluated(code).safeParse({ a: 'x' }).success).toBe(true)
+    expect(evaluated(code).safeParse({}).success).toBe(false)
   })
 })

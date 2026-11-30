@@ -47,6 +47,7 @@ import {
   makeSiblingKeywordCheck,
   makeParentStrictCheck,
   makeSiblingCombinatorCheck,
+  reportSibling,
   makeStrictOperandCheck,
   makeUnevaluatedItemsCheck,
   makeUnevaluatedPropertiesCheck,
@@ -1221,17 +1222,47 @@ export function zodToOpenAPI(
     // `not` excludes values from what the rest of the schema accepts, so the keywords
     // beside it still apply: `type: integer, not: { const: 0 }` is an integer other than 0,
     // not anything other than 0. What `wrap` adds around a schema is left to the outer one.
+    // `required` is handed to the base as well: `undecorated` drops it, and without it an
+    // object would read a required key as optional (#650).
+    const notTypes = normalizeTypes(schema.type).filter((type) => type !== 'null')
     const notBase = (() => {
-      const types = normalizeTypes(schema.type).filter((type) => type !== 'null')
-      const [first, ...others] = types
+      const [first, ...others] = notTypes
       if (first === undefined) return 'z.any()'
       const { not: _not, ...rest } = undecorated(schema)
       return zodToOpenAPI(
-        { ...rest, type: others.length === 0 ? first : [first, ...others] },
+        {
+          ...rest,
+          ...(schema.required === undefined ? {} : { required: schema.required }),
+          type: others.length === 0 ? first : [first, ...others],
+        },
         undefined,
         childOptions,
       )
     })()
+    // An object hands out its value without the keys it does not declare, the very keys a
+    // `not` may be about (#650). Beside one, a `not` that looks into the value is asked
+    // about the raw input, as the `not` beside a combinator is.
+    const notOnRawInput = notTypes.includes('object')
+      ? () => {
+          const check = makeSiblingCombinatorCheck(schema, ['not'], (s) =>
+            zodToOpenAPI(s, undefined, childOptions),
+          )
+          const isAsync = schema.not !== undefined && mayBeAsync(schema.not, childOptions?.schemas)
+          return done(withRawCheck(notBase, isAsync ? check : check?.sync), schema)
+        }
+      : undefined
+    // A `not` that compares the value as JSON: `excluded` holds for the values it excludes,
+    // `kept` for the others. Both are conditions on `val`.
+    const notCompared = (excluded: string, kept: string) =>
+      done(
+        notOnRawInput === undefined
+          ? `${notBase}.refine((val) => ${kept}${notErrorArg})`
+          : withRawCheck(
+              notBase,
+              `(ctx)=>{const val=ctx.value;if(${excluded}){${reportSibling(notMessage)}}}`,
+            ),
+        schema,
+      )
     // The refine sees what the base schema hands out. An int64 / uint64 / bigint integer
     // hands out a bigint (with or without `x-coerce`), so the values `not` excludes are
     // written as bigint literals: `[0].includes(val)` is a type error on a bigint, and
@@ -1255,6 +1286,7 @@ export function zodToOpenAPI(
       null: '(val) => val !== null',
     }
     if (typeof schema.not === 'object' && schema.not.$ref !== undefined) {
+      if (notOnRawInput !== undefined) return notOnRawInput()
       const refName = makeRef(schema.not.$ref)
       return done(
         `${notBase}.refine(${makeNotPredicate(refName, mayBeAsync(schema.not, childOptions?.schemas))}${notErrorArg})`,
@@ -1300,10 +1332,8 @@ export function zodToOpenAPI(
         // object or an array the members are compared as JSON (#604).
         if (members.some(isStructured)) {
           const jsons = JSON.stringify(members.map(canonicalJson))
-          return done(
-            `${notBase}.refine((val) => !${jsons}.includes(JSON.stringify(val,${CANONICAL_JSON_REPLACER}))${notErrorArg})`,
-            schema,
-          )
+          const included = `${jsons}.includes(JSON.stringify(val,${CANONICAL_JSON_REPLACER}))`
+          return notCompared(included, `!${included}`)
         }
         const list = `[${members.map(notLiteral).join(',')}]`
         const predicate = `(val) => !${list}.includes(val)`
@@ -1321,12 +1351,10 @@ export function zodToOpenAPI(
         // A bigint is never one, so there the `not` excludes nothing.
         if (isStructured(not.const)) {
           const json = JSON.stringify(canonicalJson(not.const))
-          return done(
-            notIsBigint
-              ? notBase
-              : `${notBase}.refine((val) => JSON.stringify(val,${CANONICAL_JSON_REPLACER}) !== ${json}${notErrorArg})`,
-            schema,
-          )
+          const asJson = `JSON.stringify(val,${CANONICAL_JSON_REPLACER})`
+          return notIsBigint && notOnRawInput === undefined
+            ? done(notBase, schema)
+            : notCompared(`${asJson} === ${json}`, `${asJson} !== ${json}`)
         }
         const value = notLiteral(not.const)
         const predicate = `(val) => val !== ${value}`
@@ -1337,6 +1365,7 @@ export function zodToOpenAPI(
         return done(`z.never(${notErrorArg.slice(1)})`, schema)
       }
       // Complex sub-schema: full safeParse-based check
+      if (notOnRawInput !== undefined) return notOnRawInput()
       const zod = zodToOpenAPI(not, undefined, childOptions)
       return done(
         `${notBase}.refine(${makeNotPredicate(zod, mayBeAsync(not, childOptions?.schemas))}${notErrorArg})`,
