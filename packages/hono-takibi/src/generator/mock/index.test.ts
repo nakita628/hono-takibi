@@ -795,6 +795,140 @@ export default app
     })
   })
 
+  describe('schemes other than bearer, basic, apiKey and oauth2 with 401 (#652)', () => {
+    it('checks Authorization for every http scheme and openIdConnect, nothing for mutualTLS', async () => {
+      const responses = {
+        '204': { description: 'No Content' },
+        '401': { description: 'Unauthorized' },
+      }
+      const spec = {
+        openapi: '3.1.0',
+        info: { title: 'T', version: '1.0.0' },
+        components: {
+          securitySchemes: {
+            upperBearer: { type: 'http', scheme: 'Bearer' },
+            oidc: {
+              type: 'openIdConnect',
+              openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
+            },
+            digest: { type: 'http', scheme: 'digest' },
+            mtls: { type: 'mutualTLS' },
+          },
+        },
+        paths: {
+          '/upper-bearer': {
+            get: { operationId: 'getUpperBearer', security: [{ upperBearer: [] }], responses },
+          },
+          '/oidc': { get: { operationId: 'getOidc', security: [{ oidc: [] }], responses } },
+          '/digest': { get: { operationId: 'getDigest', security: [{ digest: [] }], responses } },
+          '/mtls': { get: { operationId: 'getMtls', security: [{ mtls: [] }], responses } },
+        },
+      } as OpenAPI
+      await expect(format(spec, '/')).resolves
+        .toBe(`import { OpenAPIHono, createRoute, z, type RouteHandler } from '@hono/zod-openapi'
+import { faker } from '@faker-js/faker'
+import { HTTPException } from 'hono/http-exception'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+
+const UpperBearerSecurityScheme = { type: 'http', scheme: 'Bearer' }
+
+const OidcSecurityScheme = {
+  type: 'openIdConnect',
+  openIdConnectUrl: 'https://example.com/.well-known/openid-configuration',
+}
+
+const DigestSecurityScheme = { type: 'http', scheme: 'digest' }
+
+const MtlsSecurityScheme = { type: 'mutualTLS' }
+
+export const getUpperBearerRoute = createRoute({
+  method: 'get',
+  path: '/upper-bearer',
+  operationId: 'getUpperBearer',
+  responses: { 204: { description: 'No Content' }, 401: { description: 'Unauthorized' } },
+  security: [{ upperBearer: [] }],
+})
+
+export const getOidcRoute = createRoute({
+  method: 'get',
+  path: '/oidc',
+  operationId: 'getOidc',
+  responses: { 204: { description: 'No Content' }, 401: { description: 'Unauthorized' } },
+  security: [{ oidc: [] }],
+})
+
+export const getDigestRoute = createRoute({
+  method: 'get',
+  path: '/digest',
+  operationId: 'getDigest',
+  responses: { 204: { description: 'No Content' }, 401: { description: 'Unauthorized' } },
+  security: [{ digest: [] }],
+})
+
+export const getMtlsRoute = createRoute({
+  method: 'get',
+  path: '/mtls',
+  operationId: 'getMtls',
+  responses: { 204: { description: 'No Content' }, 401: { description: 'Unauthorized' } },
+  security: [{ mtls: [] }],
+})
+
+/* resolvePrefer, preferResponse, preferProblem */
+
+const getUpperBearerRouteHandler: RouteHandler<typeof getUpperBearerRoute> = async (c) => {
+  if (!c.req.header('Authorization')) {
+    return c.json({ message: 'Unauthorized' }, 401)
+  }
+  const prefer = resolvePrefer(c.req, { '204': [], '401': [] }, '204')
+  if (prefer.key === '401') {
+    return c.body(null, 401)
+  }
+  return new Response(null, { status: 204 })
+}
+
+const getOidcRouteHandler: RouteHandler<typeof getOidcRoute> = async (c) => {
+  if (!c.req.header('Authorization')) {
+    return c.json({ message: 'Unauthorized' }, 401)
+  }
+  const prefer = resolvePrefer(c.req, { '204': [], '401': [] }, '204')
+  if (prefer.key === '401') {
+    return c.body(null, 401)
+  }
+  return new Response(null, { status: 204 })
+}
+
+const getDigestRouteHandler: RouteHandler<typeof getDigestRoute> = async (c) => {
+  if (!c.req.header('Authorization')) {
+    return c.json({ message: 'Unauthorized' }, 401)
+  }
+  const prefer = resolvePrefer(c.req, { '204': [], '401': [] }, '204')
+  if (prefer.key === '401') {
+    return c.body(null, 401)
+  }
+  return new Response(null, { status: 204 })
+}
+
+const getMtlsRouteHandler: RouteHandler<typeof getMtlsRoute> = async (c) => {
+  const prefer = resolvePrefer(c.req, { '204': [], '401': [] }, '204')
+  if (prefer.key === '401') {
+    return c.body(null, 401)
+  }
+  return new Response(null, { status: 204 })
+}
+
+const app = new OpenAPIHono()
+
+export const api = app
+  .openapi(getUpperBearerRoute, getUpperBearerRouteHandler)
+  .openapi(getOidcRoute, getOidcRouteHandler)
+  .openapi(getDigestRoute, getDigestRouteHandler)
+  .openapi(getMtlsRoute, getMtlsRouteHandler)
+
+export default app
+`)
+    })
+  })
+
   describe('security defined but no 401 response', () => {
     it('omits auth check entirely (has401 = false)', async () => {
       const spec = {
