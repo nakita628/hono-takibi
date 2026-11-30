@@ -32,11 +32,6 @@ export type TypeWriter = {
   readonly schemas: { readonly [k: string]: Schema } | undefined
   /** `readonly` on every property, index signature, array and tuple. */
   readonly readonly: boolean
-  /**
-   * `| undefined` on an optional property. Hono's `JSONParsed` adds it to what a route
-   * outputs; `z.infer` of an `.exactOptional()` property does not have it.
-   */
-  readonly optionalUndefined: boolean
 }
 
 /**
@@ -57,7 +52,6 @@ export function makeTypeString(
       return refName === selfTypeName ? `${refName}Type` : `z.infer<typeof ${refName}Schema>`
     },
     readonly: readonly === true,
-    optionalUndefined: false,
   })
 }
 
@@ -291,12 +285,11 @@ function makeObjectTypeString(schema: Schema, writer: TypeWriter): string {
     return `{${readonlyPrefix}[key:string]:unknown}`
   }
   const requiredSet = new Set(Array.isArray(required) ? required : [])
-  const optional = writer.optionalUndefined ? '|undefined' : ''
   const propertyStrings = Object.entries(properties).map(([key, propSchema]) => {
     const propType = makeSchemaTypeString(propSchema, writer, false)
     return requiredSet.has(key)
       ? `${readonlyPrefix}${makeSafeKey(key)}:${propType}`
-      : `${readonlyPrefix}${makeSafeKey(key)}?:${propType}${optional}`
+      : `${readonlyPrefix}${makeSafeKey(key)}?:${propType}`
   })
   return `{${propertyStrings.join(';')}}`
 }

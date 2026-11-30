@@ -25,7 +25,7 @@
     "@typespec/http": "catalog:",
     "@typespec/openapi": "catalog:",
     "happy-dom": "^21.0.4",
-    "hono": "^4.13.17",
+    "hono": "^4.13.23",
     "hono-takibi": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

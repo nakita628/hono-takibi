@@ -52,7 +52,7 @@ export function assertions() {
   // #634: `allOf` の横の properties は、Zod の出力と同じく型にも含まれる。
   type BesideOut = Typed['/beside']['$get']['output']
   assertType<NotAny<BesideOut>>(true)
-  assertType<Equal<BesideOut, { p: string; a?: string | undefined }>>(true)
+  assertType<Equal<BesideOut, { p: string; a?: string }>>(true)
   assertType<Equal<BesideOut, App['/beside']['$get']['output']>>(true)
 
   // The same in a schema that refers to itself.
@@ -126,12 +126,15 @@ export function assertions() {
   assertType<Equal<InputTyped['form'], { n?: string }>>(true)
   assertType<Equal<InputTyped['form'], InputApp['form']>>(true)
 
-  // The same component is `| undefined` where it is handed out and not where it is taken in.
-  // 同じコンポーネントでも、返すときは `| undefined` が付き、受け取るときは付かない。
+  // The same component is the same type where it is taken in and where it is handed out:
+  // Hono's `JSONParsed` keeps an optional property of a response without `| undefined`
+  // (since hono 4.13.20).
+  // 同じコンポーネントは、受け取るときも返すときも同じ型である。Hono の `JSONParsed` は、
+  // レスポンスのオプショナルなプロパティに `| undefined` を付けない(hono 4.13.20 以降)。
   type PatchTyped = Typed['/patch']['$post']
   type PatchApp = App['/patch']['$post']
   assertType<Equal<PatchTyped['input']['json'], { id: string; note?: string }>>(true)
   assertType<Equal<PatchTyped['input']['json'], PatchApp['input']['json']>>(true)
-  assertType<Equal<PatchTyped['output'], { id: string; note?: string | undefined }>>(true)
+  assertType<Equal<PatchTyped['output'], { id: string; note?: string }>>(true)
   assertType<Equal<PatchTyped['output'], PatchApp['output']>>(true)
 }

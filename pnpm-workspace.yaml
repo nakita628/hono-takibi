@@ -36,7 +36,7 @@ catalog:
   '@faker-js/faker': ^10.6.0
   '@hono/zod-openapi': ^1.6.3
   '@scalar/api-reference': ^1.77.0
-  hono: ^4.13.17
+  hono: ^4.13.23
   zod: ^4.6.7
 overrides:
   # @oxc-parser/binding-wasm32-wasip1 0.157 pins @emnapi/core and @emnapi/runtime at

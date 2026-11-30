@@ -75,8 +75,6 @@ const HONO_STATUS_CODES: ReadonlySet<number> = new Set([
 type Aliases = {
   readonly components: Components | undefined
   readonly names: Map<string, string>
-  /** The aliases of what a route takes in, which differ from what it hands out (#631). */
-  readonly inputNames: Map<string, string>
   readonly bodies: Map<string, string>
   readonly taken: Set<string>
 }
@@ -88,7 +86,6 @@ export function type(openAPI: OpenAPI, output: `${string}.ts`, readonly?: boolea
   const aliases: Aliases = {
     components: openAPI.components,
     names: new Map(),
-    inputNames: new Map(),
     bodies: new Map(),
     taken: new Set(RESERVED_TYPE_NAMES),
   }
@@ -108,11 +105,10 @@ export function type(openAPI: OpenAPI, output: `${string}.ts`, readonly?: boolea
  * yet. The name is claimed before the body is written, so that a schema reaching
  * itself finds its own name.
  */
-function aliasOf(schemaName: string, schema: Schema, aliases: Aliases, input: boolean) {
-  const names = input ? aliases.inputNames : aliases.names
-  const known = names.get(schemaName)
+function aliasOf(schemaName: string, schema: Schema, aliases: Aliases) {
+  const known = aliases.names.get(schemaName)
   if (known !== undefined) return known
-  const base = `${toIdentifierPascalCase(schemaName)}${input ? 'Input' : ''}`
+  const base = toIdentifierPascalCase(schemaName)
   const name = aliases.taken.has(base)
     ? (() => {
         let index = 2
@@ -121,8 +117,8 @@ function aliasOf(schemaName: string, schema: Schema, aliases: Aliases, input: bo
       })()
     : base
   aliases.taken.add(name)
-  names.set(schemaName, name)
-  aliases.bodies.set(name, makeTypeOf(schema, aliases, input, schemaName))
+  aliases.names.set(schemaName, name)
+  aliases.bodies.set(name, makeTypeOf(schema, aliases, schemaName))
   return name
 }
 
@@ -166,13 +162,13 @@ function reachesDirectly(
 
 /**
  * The type of a schema in the route map, from the writer the Zod output is typed with
- * (#608): a `$ref` is the name of its alias, and an optional property may be `undefined`,
- * as it is in what Hono's `JSONParsed` makes of a response.
+ * (#608): a `$ref` is the name of its alias.
  *
- * What a route takes in (`input`) is what the schema reads, where an optional property is
- * `.exactOptional()`: it may be left out, and is not `undefined` (#631).
+ * An optional property may be left out, and is not `undefined`, in what a route takes in
+ * and in what it hands out alike: the schema reads it as `.exactOptional()` (#631), and
+ * Hono's `JSONParsed` keeps an optional property of a response as it is (since hono 4.13.20).
  */
-function makeTypeOf(schema: Schema, aliases: Aliases, input: boolean, self?: string) {
+function makeTypeOf(schema: Schema, aliases: Aliases, self?: string) {
   const schemas = aliases.components?.schemas
   return makeSchemaTypeString(schema, {
     // A direct reference that leads back to the alias being written cannot be written as
@@ -184,10 +180,9 @@ function makeTypeOf(schema: Schema, aliases: Aliases, input: boolean, self?: str
       schemas !== undefined &&
       reachesDirectly(ref.split('/').at(-1) ?? '', self, schemas)
         ? 'unknown'
-        : makeRefTypeString(ref, aliases, input),
+        : makeRefTypeString(ref, aliases),
     schemas,
     readonly: false,
-    optionalUndefined: !input,
   })
 }
 
@@ -330,14 +325,14 @@ function makeBodyParts(requestBody: Operation['requestBody'], aliases: Aliases):
     ...new Set(
       mediaEntries
         .filter(([mediaType]) => isJsonMediaType(mediaType))
-        .map(([, media]) => makeTypeOf(media.schema, aliases, true)),
+        .map(([, media]) => makeTypeOf(media.schema, aliases)),
     ),
   ]
   const formTypes = [
     ...new Set(
       mediaEntries
         .filter(([mediaType]) => isFormMediaType(mediaType))
-        .map(([, media]) => makeTypeOf(media.schema, aliases, true)),
+        .map(([, media]) => makeTypeOf(media.schema, aliases)),
     ),
   ]
   const classified = { jsonTypes, formTypes }
@@ -383,7 +378,7 @@ function makeOutputTypes(
           : undefined
       return outputFormat === undefined
         ? `{input:${inputType};output:{};outputFormat:string;status:${status}}`
-        : `{input:${inputType};output:${makeTypeOf(media.schema, aliases, false)};outputFormat:${outputFormat};status:${status}}`
+        : `{input:${inputType};output:${makeTypeOf(media.schema, aliases)};outputFormat:${outputFormat};status:${status}}`
     })
     // Two media types that are not typed say the same of one status: once is enough.
     return outputs.filter((output, index) => outputs.indexOf(output) === index)
@@ -448,7 +443,7 @@ function makeParameterType(parameter: Parameter, aliases: Aliases) {
     statement?.type === 'VariableDeclaration' ? statement.declarations[0]?.init : undefined
   return (
     readerInput(source, declared ?? undefined) ??
-    makeTypeOf(makeParameterSchema(parameter), aliases, true)
+    makeTypeOf(makeParameterSchema(parameter), aliases)
   )
 }
 
@@ -471,7 +466,7 @@ function readerInput(source: string, expression: Node | undefined): string | und
  * A `$ref` into `components.schemas` is the name of the alias that stands for the
  * schema; any other reference, or one to a schema that is not there, is `unknown`.
  */
-function makeRefTypeString(ref: string, aliases: Aliases, input: boolean) {
+function makeRefTypeString(ref: string, aliases: Aliases) {
   const { components } = aliases
   if (!components) return 'unknown'
   const parts = ref.split('/')
@@ -480,7 +475,7 @@ function makeRefTypeString(ref: string, aliases: Aliases, input: boolean) {
   if (!refName) return 'unknown'
   if (componentType === 'schemas' && components.schemas) {
     const schema = components.schemas[refName]
-    return schema ? aliasOf(refName, schema, aliases, input) : 'unknown'
+    return schema ? aliasOf(refName, schema, aliases) : 'unknown'
   }
   return 'unknown'
 }

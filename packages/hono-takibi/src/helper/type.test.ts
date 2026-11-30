@@ -772,23 +772,22 @@ describe('makeSchemaTypeString', () => {
     expect(
       makeSchemaTypeString(
         { type: 'array', items: { $ref: '#/components/schemas/User', nullable: true } },
-        { ...alias, optionalUndefined: false },
+        alias,
       ),
     ).toBe('(User|null)[]')
   })
 
-  it('adds | undefined to an optional property when asked to', () => {
-    const schema = {
-      type: 'object',
-      required: ['a'],
-      properties: { a: { type: 'string' }, b: { type: 'number' } },
-    } as const
-    expect(makeSchemaTypeString(schema, { ...alias, optionalUndefined: true })).toBe(
-      '{a:string;b?:number|undefined}',
-    )
-    expect(makeSchemaTypeString(schema, { ...alias, optionalUndefined: false })).toBe(
-      '{a:string;b?:number}',
-    )
+  it('writes an optional property without | undefined', () => {
+    expect(
+      makeSchemaTypeString(
+        {
+          type: 'object',
+          required: ['a'],
+          properties: { a: { type: 'string' }, b: { type: 'number' } },
+        },
+        alias,
+      ),
+    ).toBe('{a:string;b?:number}')
   })
 
   it('writes readonly on properties, arrays and tuples', () => {
@@ -802,7 +801,7 @@ describe('makeSchemaTypeString', () => {
             b: { type: 'array', items: [{ type: 'string' }, { type: 'number' }] },
           },
         },
-        { ...alias, readonly: true, optionalUndefined: false },
+        { ...alias, readonly: true },
       ),
     ).toBe('{readonly a:readonly string[];readonly b:readonly [string,number]}')
   })
@@ -832,7 +831,6 @@ describe('makeSchemaTypeString: a reference nothing defers (#635)', () => {
     ref: (ref: string, direct: boolean) =>
       `${direct ? 'Direct' : ''}${ref.split('/').at(-1) ?? ''}`,
     readonly: false,
-    optionalUndefined: false,
     schemas: undefined,
   }
   it('tells the writer that a $ref is the schema itself or a member of its combinator', () => {
