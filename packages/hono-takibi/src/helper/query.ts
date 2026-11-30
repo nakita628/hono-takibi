@@ -71,11 +71,6 @@ function makeOmitInjectedKeys(optionsType: string, keys: string, vueMember?: str
   return `Omit<${objectType},${keys}>` as const
 }
 
-function makeHookName(method: string, pathStr: string, prefix: string, paths: OpenAPIPaths) {
-  const funcName = routeName(method, pathStr, paths)
-  return `${prefix}${capitalize(funcName)}` as const
-}
-
 // e.g. ('client','get','/users/{id}') → "client.users[':id'].$get"
 function makeRuntimeAccess(
   clientName: string,
@@ -158,33 +153,6 @@ function queryHookStem(
   return collides ? (`Get${stem}` as const) : stem
 }
 
-function makeQueryKeyGetterName(
-  method: string,
-  pathStr: string,
-  paths: OpenAPIPaths,
-  isSWR?: boolean,
-) {
-  if (isSWR) {
-    return `get${capitalize(routeName(method, pathStr, paths))}Key` as const
-  }
-  return `get${capitalize(routeName(queryNameMethod(method), pathStr, paths))}QueryKey` as const
-}
-
-// Mutations keep the method in their key — several methods share a path — and, like the query
-// side, expose the key through a getter so `useIsMutating` / `setMutationDefaults` callers do not
-// have to reach into the options factory for it.
-function makeMutationKeyGetterName(
-  method: string,
-  pathStr: string,
-  paths: OpenAPIPaths,
-  isSWR?: boolean,
-) {
-  if (isSWR) {
-    return `get${capitalize(routeName(method, pathStr, paths))}Key`
-  }
-  return `get${capitalize(routeName(method, pathStr, paths))}MutationKey`
-}
-
 // The head every key shares: the first path segment, e.g. '/pet/findByStatus' → 'pet', then
 // the path. Both come from the document, and an OData path such as
 // `/messages/getDetails(address='{address}')` carries a `'`, so they are written as escaped
@@ -194,20 +162,11 @@ function makeKeyHead(honoPath: string) {
   return `${makeStringLiteral(prefix)},${makeStringLiteral(honoPath)}` as const
 }
 
+// Mutations keep the method in their key — several methods share a path — and, like the query
+// side, expose the key through a getter so `useIsMutating` / `setMutationDefaults` callers do not
+// have to reach into the options factory for it.
 function makeMutationKeyGetterCode(keyGetterName: string, method: string, honoPath: string) {
   return `export function ${keyGetterName}(){return[${makeKeyHead(honoPath)},'${method.toUpperCase()}']as const}`
-}
-
-function makeInfiniteQueryKeyGetterName(
-  method: string,
-  pathStr: string,
-  paths: OpenAPIPaths,
-  isSWR?: boolean,
-) {
-  if (isSWR) {
-    return `get${capitalize(routeName(method, pathStr, paths))}InfiniteKey`
-  }
-  return `get${capitalize(routeName(queryNameMethod(method), pathStr, paths))}InfiniteQueryKey`
 }
 
 // Vue hooks take `args` as `MaybeRefOrGetter`, so the key has to follow it: a plain getter call
@@ -867,15 +826,6 @@ function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): re
   })
 }
 
-// The names the operations' hooks and key getters declare at the top level of the file.
-function declaredNames(codes: readonly string[]) {
-  return new Set(
-    codes.flatMap((code) =>
-      [...code.matchAll(/\bexport (?:function|const) ([\w$]+)/gu)].map((match) => match[1] ?? ''),
-    ),
-  )
-}
-
 /**
  * Generates the import header for SWR hook files.
  */
@@ -1045,11 +995,18 @@ function makeHookCode(
   clientName: string,
   // Under a base path the client is handed out from below it, where the root of the
   // application is the client itself and not its `index`.
-  hasBasePath = false,
+  hasBasePath: boolean,
+  // The operation's place among those whose names it would share, 0 for the first: see
+  // `makeHookCodes`.
+  ordinal: number,
 ) {
   const op = item[method]
   if (!isOperationLike(op)) return null
-  const hookName = makeHookName(method, pathStr, config.hookPrefix, paths)
+  // Every name the operation declares is built on one of these, so a numbered operation is
+  // numbered in all of them: `usePostUsers2`, `getPostUsers2QueryKey`.
+  const numbered = (name: string) => (ordinal === 0 ? name : (`${name}${ordinal + 1}` as const))
+  const methodName = capitalize(numbered(routeName(method, pathStr, paths)))
+  const hookName = `${config.hookPrefix}${methodName}` as const
   const hasArgs = operationHasArgs(item, op, deps)
   // QUERY is safe and idempotent like GET (a read that carries its parameters in the body),
   // so it yields query hooks, not mutations; everything else mutates.
@@ -1063,9 +1020,6 @@ function makeHookCode(
     ...deps.toParameterLikes(op.parameters),
   ]
   const excludedArgs = KEY_EXCLUDED_ARGS.filter((kind) => params.some((p) => p.in === kind))
-  // Operation file naming uses methodPath (e.g. `getHealth`) — same convention as before
-  // even though the corresponding fetcher function is no longer emitted.
-  const operationFileName = routeName(method, pathStr, paths)
   const argsType = makeArgsType(clientName, method, pathStr, hasBasePath)
   const runtimeAccess = makeRuntimeAccess(clientName, method, pathStr, hasBasePath)
   const responseType = makeResponseTypeFromClient(clientName, method, pathStr, hasBasePath)
@@ -1076,7 +1030,7 @@ function makeHookCode(
   // SWR: simpler pattern without options getter
   if (config.isSWR) {
     if (isQuery) {
-      const keyGetterName = makeQueryKeyGetterName(method, pathStr, paths, true)
+      const keyGetterName = `get${methodName}Key` as const
       const keyGetterCode = makeQueryKeyGetterCode(
         keyGetterName,
         hasArgs,
@@ -1097,8 +1051,7 @@ function makeHookCode(
         config.errorType,
       )
       // Immutable hook (useSWRImmutable) - generated by default as best practice
-      const immutableHookName =
-        `${config.hookPrefix}Immutable${capitalize(operationFileName)}` as const
+      const immutableHookName = `${config.hookPrefix}Immutable${methodName}` as const
       const immutableHookCode = config.immutableQueryFn
         ? makeSWRQueryHookCode(
             immutableHookName,
@@ -1112,7 +1065,7 @@ function makeHookCode(
           )
         : null
       // Infinite query support (only when x-pagination: true)
-      const infiniteKeyGetterName = makeInfiniteQueryKeyGetterName(method, pathStr, paths, true)
+      const infiniteKeyGetterName = `get${methodName}InfiniteKey` as const
       const infiniteKeyGetterCode = hasPagination
         ? makeInfiniteQueryKeyGetterCode(
             infiniteKeyGetterName,
@@ -1124,8 +1077,7 @@ function makeHookCode(
             method,
           )
         : null
-      const infiniteHookName =
-        `${config.hookPrefix}Infinite${capitalize(operationFileName)}` as const
+      const infiniteHookName = `${config.hookPrefix}Infinite${methodName}` as const
       const infiniteHookCode = hasPagination
         ? makeSWRInfiniteHookCode(
             infiniteHookName,
@@ -1140,22 +1092,22 @@ function makeHookCode(
         : null
       // Order: key → hook → immutableHook → infiniteKey → infiniteHook
       const parts = [
-        keyGetterCode,
-        hookCode,
-        immutableHookCode,
-        infiniteKeyGetterCode,
-        infiniteHookCode,
-      ].filter(Boolean)
+        { name: keyGetterName, code: keyGetterCode },
+        { name: hookName, code: hookCode },
+        { name: immutableHookName, code: immutableHookCode },
+        { name: infiniteKeyGetterName, code: infiniteKeyGetterCode },
+        { name: infiniteHookName, code: infiniteHookCode },
+      ].filter(({ code }) => code !== null)
       return {
-        code: parts.join('\n\n'),
+        names: parts.map(({ name }) => name),
+        code: parts.map(({ code }) => code).join('\n\n'),
         isQuery: true,
         hasArgs,
         hasInfinite: hasPagination,
-        operationFileName,
       } as const
     }
     // SWR mutation
-    const mutationKeyGetterName = makeMutationKeyGetterName(method, pathStr, paths, true)
+    const mutationKeyGetterName = `get${methodName}Key` as const
     const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, honoPath)
     const hookCode = makeSWRMutationHookCode(
       hookName,
@@ -1168,23 +1120,23 @@ function makeHookCode(
       config.errorType,
     )
     return {
+      names: [mutationKeyGetterName, hookName],
       code: `${mutationKeyGetterCode}\n\n${hookCode}` as const,
       isQuery: false,
       hasArgs,
       hasInfinite: false,
-      operationFileName,
     } as const
   }
   // TanStack Query / Vue Query / Svelte Query
   if (isQuery) {
     // For queries, use path-only naming (no HTTP method prefix)
-    const pathFuncName = routeName(queryNameMethod(method), pathStr, paths)
+    const pathFuncName = numbered(routeName(queryNameMethod(method), pathStr, paths))
     // The hook names, unless one of them would be a name the file imports from the library
     // (`GET /query` → `useQuery`, `useSuspenseQuery`): then all of them keep the method, the way
     // mutation hooks do (`useGetQuery`, `useSuspenseGetQuery`).
     const hookStem = queryHookStem(method, pathFuncName, config)
     const queryHookName = `${config.hookPrefix}${hookStem}` as const
-    const keyGetterName = makeQueryKeyGetterName(method, pathStr, paths)
+    const keyGetterName = `get${capitalize(pathFuncName)}QueryKey` as const
     const optionsGetterName = `get${capitalize(pathFuncName)}QueryOptions`
     const keyGetterCode = makeQueryKeyGetterCode(
       keyGetterName,
@@ -1216,7 +1168,7 @@ function makeHookCode(
     )
     // Generate infinite query key getter (only when infinite query hooks are enabled
     // AND endpoint declares `x-pagination: true`)
-    const infiniteKeyGetterName = makeInfiniteQueryKeyGetterName(method, pathStr, paths)
+    const infiniteKeyGetterName = `get${capitalize(pathFuncName)}InfiniteQueryKey` as const
     const infiniteOptionsGetterName = `get${capitalize(pathFuncName)}InfiniteQueryOptions` as const
     const { infiniteQueryFn, useInfiniteQueryOptionsType } = config
     const hasInfinite = !!(infiniteQueryFn && useInfiniteQueryOptionsType) && hasPagination
@@ -1330,27 +1282,26 @@ function makeHookCode(
         : null
     // Order: key → factory → hook → suspenseHook → infiniteKey → infiniteFactory → infiniteHook → suspenseInfiniteHook
     const parts = [
-      keyGetterCode,
-      optionsGetterCode,
-      hookCode,
-      suspenseHookCode,
-      infiniteKeyGetterCode,
-      infiniteOptionsGetterCode,
-      infiniteHookCode,
-      suspenseInfiniteHookCode,
-    ].filter(Boolean)
+      { name: keyGetterName, code: keyGetterCode },
+      { name: optionsGetterName, code: optionsGetterCode },
+      { name: queryHookName, code: hookCode },
+      { name: suspenseHookName, code: suspenseHookCode },
+      { name: infiniteKeyGetterName, code: infiniteKeyGetterCode },
+      { name: infiniteOptionsGetterName, code: infiniteOptionsGetterCode },
+      { name: infiniteHookName, code: infiniteHookCode },
+      { name: suspenseInfiniteHookName, code: suspenseInfiniteHookCode },
+    ].filter(({ code }) => code !== null)
     return {
-      code: parts.join('\n\n'),
+      names: parts.map(({ name }) => name),
+      code: parts.map(({ code }) => code).join('\n\n'),
       isQuery: true,
       hasArgs,
       hasInfinite,
-      operationFileName,
     } as const
   }
   // Mutation: emit factory + hook
-  const optionsGetterName =
-    `get${capitalize(routeName(method, pathStr, paths))}MutationOptions` as const
-  const mutationKeyGetterName = makeMutationKeyGetterName(method, pathStr, paths)
+  const optionsGetterName = `get${methodName}MutationOptions` as const
+  const mutationKeyGetterName = `get${methodName}MutationKey` as const
   const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, honoPath)
   const optionsGetterCode = makeMutationOptionsGetterCode(
     optionsGetterName,
@@ -1372,14 +1323,26 @@ function makeHookCode(
     hasNoContent,
   )
   return {
+    names: [mutationKeyGetterName, optionsGetterName, hookName],
     code: `${mutationKeyGetterCode}\n\n${optionsGetterCode}\n\n${hookCode}`,
     isQuery: false,
     hasArgs,
     hasInfinite: false,
-    operationFileName,
   } as const
 }
 
+/**
+ * Generates the hooks of every operation, each under names no earlier operation declares.
+ *
+ * A GET leaves its method out of its names and a mutation keeps it, and a variant puts a word
+ * before or after the path, so two operations can read as the same name: `GET /post/users`
+ * and `POST /users` both give `usePostUsers`, `GET /suspense/users` gives the
+ * `useSuspenseUsers` that is the suspense hook of `GET /users`, and `GET /users/infinite`
+ * gives the `getUsersInfiniteQueryKey` that is the infinite key of a paginated `GET /users`.
+ * The operations are read in document order and the first keeps its names; one that would
+ * declare a name already taken is numbered in all of its names (`usePostUsers2`,
+ * `getPostUsers2QueryKey`), as `routeName` numbers a path whose name is taken.
+ */
 function makeHookCodes(
   paths: OpenAPIPaths,
   deps: ReturnType<typeof makeOperationDeps>,
@@ -1408,54 +1371,46 @@ function makeHookCodes(
   },
   clientOf: (path: string, tags: readonly string[] | undefined, method: string) => string,
   hasBasePath = false,
-): readonly {
-  readonly hookName: string
-  readonly client: string
-  readonly code: string
-  readonly isQuery: boolean
-  readonly hasArgs: boolean
-  readonly hasInfinite: boolean
-  readonly operationFileName: string
-}[] {
+) {
+  const taken = new Set<string>()
   return Object.entries(paths)
     .filter((entry): entry is [string, { [k: string]: unknown }] => isRecord(entry[1]))
     .flatMap(([p, rawItem]) => {
       const pathItem = parsePathItem(rawItem)
-      const methods = HTTP_METHODS
-      return methods
-        .map((method) => {
-          const operation = pathItem[method]
-          const client = clientOf(
-            p,
-            isOperationLike(operation) ? operationTags(operation) : undefined,
-            method,
-          )
-          const result = makeHookCode(paths, p, method, pathItem, deps, config, client, hasBasePath)
-          return result
-            ? {
-                hookName: makeHookName(method, p, config.hookPrefix, paths),
-                client,
-                code: result.code,
-                isQuery: result.isQuery,
-                hasArgs: result.hasArgs,
-                hasInfinite: result.hasInfinite,
-                operationFileName: result.operationFileName,
-              }
-            : null
-        })
-        .filter(
-          (
-            item,
-          ): item is {
-            hookName: string
-            client: string
-            code: string
-            isQuery: boolean
-            hasArgs: boolean
-            hasInfinite: boolean
-            operationFileName: string
-          } => item !== null,
+      return HTTP_METHODS.map((method) => {
+        const operation = pathItem[method]
+        const client = clientOf(
+          p,
+          isOperationLike(operation) ? operationTags(operation) : undefined,
+          method,
         )
+        let ordinal = 0
+        let result = makeHookCode(paths, p, method, pathItem, deps, config, client, hasBasePath, 0)
+        while (result?.names.some((name) => taken.has(name))) {
+          ordinal += 1
+          result = makeHookCode(
+            paths,
+            p,
+            method,
+            pathItem,
+            deps,
+            config,
+            client,
+            hasBasePath,
+            ordinal,
+          )
+        }
+        if (result === null) return null
+        for (const name of result.names) taken.add(name)
+        return {
+          client,
+          names: result.names,
+          code: result.code,
+          isQuery: result.isQuery,
+          hasArgs: result.hasArgs,
+          hasInfinite: result.hasInfinite,
+        }
+      }).filter((item) => item !== null)
     })
 }
 
@@ -1653,7 +1608,7 @@ export function makeQueryHooks(
     const clientNames = [...new Set(hookCodes.map(({ client }) => client))]
     const prefixKeyCodes = makePrefixKeyCodes(
       pathsMaybe,
-      declaredNames(hookCodes.map(({ code }) => code)),
+      new Set(hookCodes.flatMap(({ names }) => names)),
     )
     const hasAnyArgs = hookCodes.some(({ hasArgs }) => hasArgs)
     const prefixBody = prefixKeyCodes.join('\n\n')
