@@ -95,6 +95,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Event'
+  # #596: a GET leaves its method out of its hook names and a mutation keeps it, and a variant
+  # puts a word before or after the path, so the operations below read as names `/users`
+  # already declares: `usePostUsers` (its POST), `useSuspenseUsers` (its suspense hook) and
+  # `getUsersInfiniteQueryKey` (its infinite key). Each of them takes the next number.
+  /users:
+    get:
+      x-pagination: true
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nextCursor:
+                    type: string
+    post:
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: string
+  /post/users:
+    get:
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: string
+  /suspense/users:
+    get:
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: string
+  /users/infinite:
+    get:
+      x-pagination: true
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nextCursor:
+                    type: string
 components:
   schemas:
     # #522: a JSON string with a contentSchema is parsed before the schema validates it.

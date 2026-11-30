@@ -51,6 +51,11 @@ function keyGetters(code: string) {
   )
 }
 
+// Every function the file declares at its top level, in the order it declares them.
+function declaredFunctions(code: string) {
+  return [...code.matchAll(/^export function (\w+)/gmu)].map((match) => match[1])
+}
+
 describe('Query Hook Generation Shared Module', () => {
   describe('makeQueryHooks - error cases', () => {
     it.concurrent('should return error when paths property is missing', async () => {
@@ -252,6 +257,114 @@ describe('Query Hook Generation Shared Module', () => {
         "getGetKey → ['', '/']",
         "getGetQueryAstKey → ['query', '/query/ast']",
         "getGetAliasKey → ['_alias', '/_alias']",
+      ])
+    })
+  })
+
+  // #596: a GET leaves its method out of its names and a mutation keeps it, and a variant puts
+  // a word before or after the path, so two operations can read as the same name. The first in
+  // document order keeps its names; a later one is numbered in all of them.
+  describe('makeQueryHooks - names shared between operations', () => {
+    const testDir = 'test-query-hooks-operation-names'
+    const ok = { responses: { '200': { description: 'ok' } } }
+    const collidingOpenAPI = {
+      openapi: '3.1.0' as const,
+      info: { title: 'Test', version: '1.0.0' },
+      paths: {
+        '/users': { get: { 'x-pagination': true, ...ok }, post: ok },
+        '/post/users': { get: ok },
+        '/suspense/users': { get: ok },
+        '/users/infinite': { get: { 'x-pagination': true, ...ok } },
+      },
+    } as OpenAPI
+
+    beforeEach(() => {
+      fs.mkdirSync(testDir, { recursive: true })
+    })
+
+    afterEach(() => {
+      fs.rmSync(testDir, { recursive: true, force: true })
+    })
+
+    it('numbers every name of an operation that would declare a name already taken', async () => {
+      const output = `${testDir}/hooks.ts`
+      await Effect.runPromise(
+        Effect.provide(
+          makeQueryHooks(collidingOpenAPI, output, './client', {
+            ...defaultConfig,
+            suspenseQueryFn: 'useSuspenseQuery',
+            useSuspenseQueryOptionsType: 'UseSuspenseQueryOptions',
+            infiniteQueryFn: 'useInfiniteQuery',
+            useInfiniteQueryOptionsType: 'UseInfiniteQueryOptions',
+          }),
+          NodeFileSystem.layer,
+        ),
+      )
+      expect(declaredFunctions(fs.readFileSync(output, 'utf8'))).toStrictEqual([
+        'getPostKey',
+        'getSuspenseKey',
+        'getUsersKey',
+        'getUsersQueryKey',
+        'getUsersQueryOptions',
+        'useUsers',
+        'useSuspenseUsers',
+        'getUsersInfiniteQueryKey',
+        'getUsersInfiniteQueryOptions',
+        'useInfiniteUsers',
+        'getPostUsersMutationKey',
+        'getPostUsersMutationOptions',
+        'usePostUsers',
+        'getPostUsers2QueryKey',
+        'getPostUsers2QueryOptions',
+        'usePostUsers2',
+        'useSuspensePostUsers2',
+        'getSuspenseUsers2QueryKey',
+        'getSuspenseUsers2QueryOptions',
+        'useSuspenseUsers2',
+        'useSuspenseSuspenseUsers2',
+        'getUsersInfinite2QueryKey',
+        'getUsersInfinite2QueryOptions',
+        'useUsersInfinite2',
+        'useSuspenseUsersInfinite2',
+        'getUsersInfinite2InfiniteQueryKey',
+        'getUsersInfinite2InfiniteQueryOptions',
+        'useInfiniteUsersInfinite2',
+      ])
+    })
+
+    it('for SWR, whose names all keep the method, numbers the path that reads as an infinite key', async () => {
+      const output = `${testDir}/hooks.ts`
+      await Effect.runPromise(
+        Effect.provide(
+          makeQueryHooks(collidingOpenAPI, output, './client', {
+            ...defaultConfig,
+            packageName: 'swr',
+            frameworkName: 'SWR',
+            queryFn: 'useSWR',
+            mutationFn: 'useSWRMutation',
+            isSWR: true,
+          }),
+          NodeFileSystem.layer,
+        ),
+      )
+      expect(declaredFunctions(fs.readFileSync(output, 'utf8'))).toStrictEqual([
+        'getPostKey',
+        'getSuspenseKey',
+        'getUsersKey',
+        'getGetUsersKey',
+        'useGetUsers',
+        'getGetUsersInfiniteKey',
+        'useInfiniteGetUsers',
+        'getPostUsersKey',
+        'usePostUsers',
+        'getGetPostUsersKey',
+        'useGetPostUsers',
+        'getGetSuspenseUsersKey',
+        'useGetSuspenseUsers',
+        'getGetUsersInfinite2Key',
+        'useGetUsersInfinite2',
+        'getGetUsersInfinite2InfiniteKey',
+        'useInfiniteGetUsersInfinite2',
       ])
     })
   })
