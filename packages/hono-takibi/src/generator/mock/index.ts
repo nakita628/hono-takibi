@@ -227,17 +227,21 @@ function extractSecurityInfo(
         (
           schemeName,
         ): readonly {
-          readonly type: 'bearer' | 'apiKey' | 'basic' | 'oauth2'
+          readonly type: 'authorization' | 'apiKey'
           readonly name: string
           readonly in?: 'header' | 'query' | 'cookie'
         }[] => {
           const scheme = securitySchemes?.[schemeName]
           if (!(isPresent(scheme) && isSecurityScheme(scheme))) return [] as const
-          if (scheme.type === 'http' && scheme.scheme === 'bearer') {
-            return [{ type: 'bearer', name: 'Authorization' }] as const
-          }
-          if (scheme.type === 'http' && scheme.scheme === 'basic') {
-            return [{ type: 'basic', name: 'Authorization' }] as const
+          // Every `http` scheme (`bearer`, `Basic`, `digest`, …) sends its credentials
+          // in `Authorization`, and so does the bearer token of `oauth2` and
+          // `openIdConnect`. `mutualTLS` leaves nothing in the request to check.
+          if (
+            scheme.type === 'http' ||
+            scheme.type === 'oauth2' ||
+            scheme.type === 'openIdConnect'
+          ) {
+            return [{ type: 'authorization', name: 'Authorization' }] as const
           }
           if (scheme.type === 'apiKey') {
             const inLocation =
@@ -251,9 +255,6 @@ function extractSecurityInfo(
                 in: inLocation,
               },
             ] as const
-          }
-          if (scheme.type === 'oauth2') {
-            return [{ type: 'oauth2', name: 'Authorization' }] as const
           }
           return [] as const
         },
@@ -350,7 +351,7 @@ function resolveSuccessResponse(
  */
 function makeAuthCheck(
   security: readonly (readonly {
-    readonly type: 'bearer' | 'apiKey' | 'basic' | 'oauth2'
+    readonly type: 'authorization' | 'apiKey'
     readonly name: string
     readonly in?: 'header' | 'query' | 'cookie'
   }[])[],
@@ -361,7 +362,7 @@ function makeAuthCheck(
     const checks = [
       ...new Set(
         requirement.flatMap((sec) => {
-          if (sec.type === 'bearer' || sec.type === 'oauth2' || sec.type === 'basic') {
+          if (sec.type === 'authorization') {
             return [`c.req.header('Authorization')`]
           }
           // What is left is an API key. `name` comes from the document, so it is emitted
