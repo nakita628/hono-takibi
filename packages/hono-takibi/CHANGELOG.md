@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.21](https://github.com/nakita628/hono-takibi/compare/v0.35.20...v0.35.21) (2026-11-30)
+
+
+### Bug Fixes
+
+* **openapi:** declare a path template parameter the document does not declare where the document is read ([#685](https://github.com/nakita628/hono-takibi/issues/685)) ([ee91760](https://github.com/nakita628/hono-takibi/commit/ee917605f0922360764cbc895855600aa801887f))
+
 ## [0.35.20](https://github.com/nakita628/hono-takibi/compare/v0.35.19...v0.35.20) (2026-11-30)
 
 
