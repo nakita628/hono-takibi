@@ -9,6 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { parseOpenAPI } from './index.js'
 
+/** The path parameter declared for a template name the document does not declare (#683). */
+function added(name: string) {
+  return { name, in: 'path', required: true, schema: { type: 'string' } }
+}
+
 describe('parseOpenAPI', () => {
   it('includes the resolver error code when a download has no reason text', async () => {
     const url = 'https://example.com:81/openapi.yaml'
@@ -137,6 +142,50 @@ describe('parseOpenAPI', () => {
           '/inline': { get: { responses: { '204': { description: 'none' } } } },
         },
         webhooks: { userCreated: users },
+        components,
+      })
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it.concurrent('declares the path parameters a template names without declaring them (#683)', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
+    const input = `${directory}/openapi.json` as const
+    const info = { title: 'Test API', version: '1.0.0' }
+    const ok = { '200': { description: 'ok' } }
+    const userId = { name: 'user_id', in: 'path', required: true, schema: { type: 'integer' } }
+    const components = { pathItems: { Shared: { get: { responses: ok } } } }
+    fs.writeFileSync(
+      input,
+      JSON.stringify({
+        openapi: '3.1.0',
+        info,
+        paths: {
+          '/users/{id}': { get: { responses: ok } },
+          '/users/{user_id}/messages/{message_id}': {
+            get: { parameters: [userId], responses: ok },
+          },
+          '/shared/{id}': { $ref: '#/components/pathItems/Shared' },
+          '/health': { get: { responses: ok } },
+        },
+        components,
+      }),
+    )
+    try {
+      await expect(
+        Effect.runPromise(Effect.provide(parseOpenAPI(input), NodeFileSystem.layer)),
+      ).resolves.toStrictEqual({
+        openapi: '3.1.0',
+        info,
+        paths: {
+          '/users/{id}': { get: { responses: ok, parameters: [added('id')] } },
+          '/users/{user_id}/messages/{message_id}': {
+            get: { parameters: [userId, added('message_id')], responses: ok },
+          },
+          '/shared/{id}': { get: { responses: ok, parameters: [added('id')] } },
+          '/health': { get: { responses: ok } },
+        },
         components,
       })
     } finally {
