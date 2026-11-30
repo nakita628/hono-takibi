@@ -9285,7 +9285,7 @@ export function getQueryOptions<
   })
 }
 
-export function use<
+export function useGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
   TError = DefaultError,
 >(
@@ -9310,7 +9310,7 @@ export function use<
   )
 }
 
-export function useSuspense<
+export function useSuspenseGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
   TError = DefaultError,
 >(
@@ -9634,7 +9634,7 @@ export function getQueryOptions<
   })
 }
 
-export function use<
+export function useGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
   TError = DefaultError,
 >(
@@ -9659,7 +9659,7 @@ export function use<
   )
 }
 
-export function useSuspense<
+export function useSuspenseGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
   TError = DefaultError,
 >(
@@ -10706,7 +10706,7 @@ export function getQueryOptions<
   })
 }
 
-export function use<
+export function useGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
   TError = DefaultError,
 >(
@@ -10731,7 +10731,7 @@ export function use<
   )
 }
 
-export function useSuspense<
+export function useSuspenseGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
   TError = DefaultError,
 >(
@@ -11056,7 +11056,7 @@ export function getQueryOptions<
   })
 }
 
-export function use<
+export function useGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.index.$get>>>>>,
   TError = DefaultError,
 >(
@@ -11081,7 +11081,7 @@ export function use<
   )
 }
 
-export function useSuspense<
+export function useSuspenseGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.index.$get>>>>>,
   TError = DefaultError,
 >(
@@ -11148,7 +11148,7 @@ export function getQueryOptions<
   })
 }
 
-export function use<
+export function useGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.$get>>>>>,
   TError = DefaultError,
 >(
@@ -11173,7 +11173,7 @@ export function use<
   )
 }
 
-export function useSuspense<
+export function useSuspenseGet<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.$get>>>>>,
   TError = DefaultError,
 >(
@@ -12152,6 +12152,178 @@ describe('hooks: a GET hook named like a library import', () => {
       ),
     )
     expect(names.filter((name) => imported.has(name ?? ''))).toStrictEqual([])
+  })
+})
+
+// #688: `/` has no name, so the hook of `GET /` would be the bare prefix: `use` is an export of
+// React and `inject` of `@angular/core`. It keeps its method in every hook name, the way SWR
+// names it (`useGet`). Its key and option getters are unchanged.
+// #688: `/` には名前がないため、`GET /` のフックは接頭辞そのものになる。`use` は React の、
+// `inject` は `@angular/core` の export なので、すべてのフック名にメソッドを残す(SWR と同じ
+// `useGet`)。キーとオプションの getter は変わらない。
+const generateRootNames = async (paths: object, library: Parameters<typeof hooks>[3]) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-root-'))
+  const out = path.join(dir, 'hooks.ts')
+  const spec = { openapi: '3.1.0', info: { title: 'Root', version: '1.0.0' }, paths } as OpenAPI
+  await Effect.runPromise(
+    Effect.provide(hooks(spec, out, './client', library), NodeFileSystem.layer),
+  )
+  return declaredFunctions(fs.readFileSync(out, 'utf8'))
+}
+
+describe('hooks: a GET hook of the root path', () => {
+  const ok = { responses: { '200': { description: 'OK' } } }
+
+  it.concurrent.each([
+    [
+      'tanstack-query',
+      [
+        'getUsersKey',
+        'getQueryKey',
+        'getQueryOptions',
+        'useGet',
+        'useSuspenseGet',
+        'getInfiniteQueryKey',
+        'getInfiniteQueryOptions',
+        'useInfiniteGet',
+        'useSuspenseInfiniteGet',
+        'getUsersQueryKey',
+        'getUsersQueryOptions',
+        'useUsers',
+        'useSuspenseUsers',
+      ],
+    ],
+    [
+      'preact-query',
+      [
+        'getUsersKey',
+        'getQueryKey',
+        'getQueryOptions',
+        'useGet',
+        'useSuspenseGet',
+        'getInfiniteQueryKey',
+        'getInfiniteQueryOptions',
+        'useInfiniteGet',
+        'useSuspenseInfiniteGet',
+        'getUsersQueryKey',
+        'getUsersQueryOptions',
+        'useUsers',
+        'useSuspenseUsers',
+      ],
+    ],
+    [
+      'vue-query',
+      [
+        'getUsersKey',
+        'getQueryKey',
+        'getQueryOptions',
+        'useGet',
+        'getInfiniteQueryKey',
+        'getInfiniteQueryOptions',
+        'useInfiniteGet',
+        'getUsersQueryKey',
+        'getUsersQueryOptions',
+        'useUsers',
+      ],
+    ],
+    [
+      'solid-query',
+      [
+        'getUsersKey',
+        'getQueryKey',
+        'getQueryOptions',
+        'createGet',
+        'getInfiniteQueryKey',
+        'getInfiniteQueryOptions',
+        'createInfiniteGet',
+        'getUsersQueryKey',
+        'getUsersQueryOptions',
+        'createUsers',
+      ],
+    ],
+    [
+      'svelte-query',
+      [
+        'getUsersKey',
+        'getQueryKey',
+        'getQueryOptions',
+        'createGet',
+        'getInfiniteQueryKey',
+        'getInfiniteQueryOptions',
+        'createInfiniteGet',
+        'getUsersQueryKey',
+        'getUsersQueryOptions',
+        'createUsers',
+      ],
+    ],
+    [
+      'angular-query',
+      [
+        'getUsersKey',
+        'getQueryKey',
+        'getQueryOptions',
+        'injectGet',
+        'getInfiniteQueryKey',
+        'getInfiniteQueryOptions',
+        'injectInfiniteGet',
+        'getUsersQueryKey',
+        'getUsersQueryOptions',
+        'injectUsers',
+      ],
+    ],
+    [
+      'swr',
+      [
+        'getUsersKey',
+        'getGetKey',
+        'useGet',
+        'useImmutableGet',
+        'getGetInfiniteKey',
+        'useInfiniteGet',
+        'getGetUsersKey',
+        'useGetUsers',
+        'useImmutableGetUsers',
+      ],
+    ],
+  ] as const)('%s', async (library, hookNames) => {
+    const names = await generateRootNames(
+      { '/': { get: { 'x-pagination': true, ...ok } }, '/users': { get: ok } },
+      library,
+    )
+    expect(names).toStrictEqual(hookNames)
+  })
+
+  // `GET /get` is `useGet` by its path and comes first, so the root is numbered.
+  it.concurrent.each([
+    [
+      'tanstack-query',
+      [
+        'getGetKey',
+        'getGetQueryKey',
+        'getGetQueryOptions',
+        'useGet',
+        'useSuspenseGet',
+        'get2QueryKey',
+        'get2QueryOptions',
+        'useGet2',
+        'useSuspenseGet2',
+      ],
+    ],
+    [
+      'angular-query',
+      [
+        'getGetKey',
+        'getGetQueryKey',
+        'getGetQueryOptions',
+        'injectGet',
+        'get2QueryKey',
+        'get2QueryOptions',
+        'injectGet2',
+      ],
+    ],
+  ] as const)('%s: numbered after `GET /get`', async (library, hookNames) => {
+    const names = await generateRootNames({ '/get': { get: ok }, '/': { get: ok } }, library)
+    expect(names).toStrictEqual(hookNames)
   })
 })
 

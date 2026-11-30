@@ -27,6 +27,7 @@ paths:
   # #536: the hooks file names a getter per first path segment (`getQueryKey` for `/query`)
   # and one per GET operation. `GET /` has no name of its own, so its query key getter is
   # `getQueryKey` too; the prefix getter takes the next number.
+  # #688: its hook would be the bare prefix (`use`, `inject`), so it keeps its method (`useGet`).
   /:
     get:
       responses:
