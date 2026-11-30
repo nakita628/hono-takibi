@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.17](https://github.com/nakita628/hono-takibi/compare/v0.35.16...v0.35.17) (2026-11-30)
+
+
+### Bug Fixes
+
+* **zod:** keep `required` on an object beside `not`, and ask the `not` about the raw input ([#675](https://github.com/nakita628/hono-takibi/issues/675)) ([3786af5](https://github.com/nakita628/hono-takibi/commit/3786af5802309f9af343a27ef6a3010402a96292))
+
 ## [0.35.16](https://github.com/nakita628/hono-takibi/compare/v0.35.15...v0.35.16) (2026-11-30)
 
 
