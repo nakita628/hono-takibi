@@ -45,7 +45,7 @@ describe('type', () => {
       expect(fs.existsSync(out)).toBe(true)
       const content = fs.readFileSync(out, 'utf8')
       expect(content).toBe(
-        "type TestInput = { test: string }\ndeclare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/test': {\n      $post: { input: { json: TestInput }; output: {}; outputFormat: string; status: 200 }\n    }\n  },\n  '/'\n>\nexport default routes\n",
+        "type Test = { test: string }\ndeclare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  { '/test': { $post: { input: { json: Test }; output: {}; outputFormat: string; status: 200 } } },\n  '/'\n>\nexport default routes\n",
       )
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -112,7 +112,7 @@ describe('type', () => {
         Effect.runPromise(Effect.provide(type(openapi, out), NodeFileSystem.layer)),
       ).resolves.toBe(`Generated type code written to ${out}`)
       expect(fs.readFileSync(out, 'utf8')).toBe(
-        "type Node = { value: string; children?: Node[] | undefined }\ntype FileInput = { data: File }\ndeclare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  { '/tree': { $get: { input: {}; output: Node; outputFormat: 'json'; status: 200 } } } & {\n    '/upload': {\n      $post: { input: { form: FileInput }; output: Node; outputFormat: 'json'; status: 200 }\n    }\n  },\n  '/'\n>\nexport default routes\n",
+        "type Node = { value: string; children?: Node[] }\ntype File2 = { data: File }\ndeclare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  { '/tree': { $get: { input: {}; output: Node; outputFormat: 'json'; status: 200 } } } & {\n    '/upload': {\n      $post: { input: { form: File2 }; output: Node; outputFormat: 'json'; status: 200 }\n    }\n  },\n  '/'\n>\nexport default routes\n",
       )
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -329,7 +329,7 @@ export default routes
       ).resolves.toBe(`Generated type code written to ${out}`)
       const content = fs.readFileSync(out, 'utf8')
       expect(content).toBe(
-        "declare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/users': {\n      $get: {\n        input: {}\n        output: { id?: string | undefined; name?: string | undefined }[]\n        outputFormat: 'json'\n        status: 200\n      }\n    }\n  },\n  '/'\n>\nexport default routes\n",
+        "declare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/users': {\n      $get: {\n        input: {}\n        output: { id?: string; name?: string }[]\n        outputFormat: 'json'\n        status: 200\n      }\n    }\n  },\n  '/'\n>\nexport default routes\n",
       )
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -371,7 +371,7 @@ export default routes
       ).resolves.toBe(`Generated type code written to ${out}`)
       const content = fs.readFileSync(out, 'utf8')
       expect(content).toBe(
-        "type DeepReadonly<T> = T extends (infer R)[]\n  ? readonly DeepReadonly<R>[]\n  : T extends object\n    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }\n    : T\ndeclare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  DeepReadonly<{\n    '/users': {\n      $get: {\n        input: {}\n        output: { id?: string | undefined; name?: string | undefined }\n        outputFormat: 'json'\n        status: 200\n      }\n    }\n  }>,\n  '/'\n>\nexport default routes\n",
+        "type DeepReadonly<T> = T extends (infer R)[]\n  ? readonly DeepReadonly<R>[]\n  : T extends object\n    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }\n    : T\ndeclare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  DeepReadonly<{\n    '/users': {\n      $get: { input: {}; output: { id?: string; name?: string }; outputFormat: 'json'; status: 200 }\n    }\n  }>,\n  '/'\n>\nexport default routes\n",
       )
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -445,7 +445,7 @@ export default routes
       ).resolves.toBe(`Generated type code written to ${out}`)
       const content = fs.readFileSync(out, 'utf8')
       expect(content).toBe(
-        "declare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/test': {\n      $get: {\n        input: {}\n        output: {\n          message?:\n            | \"Should have one of the required properties 'contours_minutes' or 'contours_meters'\"\n            | 'contours_minutes must be an integer between 1 and 60'\n            | undefined\n        }\n        outputFormat: 'json'\n        status: 422\n      }\n    }\n  },\n  '/'\n>\nexport default routes\n",
+        "declare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/test': {\n      $get: {\n        input: {}\n        output: {\n          message?:\n            | \"Should have one of the required properties 'contours_minutes' or 'contours_meters'\"\n            | 'contours_minutes must be an integer between 1 and 60'\n        }\n        outputFormat: 'json'\n        status: 422\n      }\n    }\n  },\n  '/'\n>\nexport default routes\n",
       )
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
@@ -796,19 +796,19 @@ export default routes
           }
         | {
             input: { query: { id?: unknown } } & { json: { name?: string } }
-            output: { err?: string | undefined }
+            output: { err?: string }
             outputFormat: 'json'
             status: 500
           }
         | {
             input: { query: { id?: unknown } } & { json: { name?: string } }
-            output: { ok?: boolean | undefined }
+            output: { ok?: boolean }
             outputFormat: 'json'
             status: 200
           }
         | {
             input: { query: { id?: unknown } } & { json: { name?: string } }
-            output: { code?: number | undefined }
+            output: { code?: number }
             outputFormat: 'json'
             status: 400
           }
@@ -872,15 +872,15 @@ export default routes
       $get: {
         input: {}
         output: {
-          oneOfField?: (string | number) | undefined
-          anyOfField?: (boolean | number) | undefined
-          constString?: 'fixed' | undefined
-          constNumber?: 42 | undefined
-          constBool?: true | undefined
-          constObject?: { a: 1 } | undefined
-          nullableStr?: (string | null) | undefined
-          multiType?: (string | null) | undefined
-          enumMixed?: 'a' | 1 | true | undefined
+          oneOfField?: string | number
+          anyOfField?: boolean | number
+          constString?: 'fixed'
+          constNumber?: 42
+          constBool?: true
+          constObject?: { a: 1 }
+          nullableStr?: string | null
+          multiType?: string | null
+          enumMixed?: 'a' | 1 | true
         }
         outputFormat: 'json'
         status: 200
@@ -941,11 +941,11 @@ export default routes
       $get: {
         input: {}
         output: {
-          tuple?: [string, number] | undefined
-          single?: boolean[] | undefined
-          emptyItems?: any[] | undefined
-          anyItems?: any[] | undefined
-          noItems?: any[] | undefined
+          tuple?: [string, number]
+          single?: boolean[]
+          emptyItems?: any[]
+          anyItems?: any[]
+          noItems?: any[]
         }
         outputFormat: 'json'
         status: 200
@@ -1004,9 +1004,9 @@ export default routes
       $get: {
         input: {}
         output: {
-          closed?: {} | undefined
-          record?: { [key: string]: string } | undefined
-          open?: { [key: string]: unknown } | undefined
+          closed?: {}
+          record?: { [key: string]: string }
+          open?: { [key: string]: unknown }
         }
         outputFormat: 'json'
         status: 200
@@ -1067,7 +1067,7 @@ describe('type: what a route map can be written with', () => {
       }),
     )
     expect(content).toBe(
-      "declare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/a': {\n      $get: {\n        input: {}\n        output: { errors: []; warnings?: [] | ['a'] | undefined }\n        outputFormat: 'json'\n        status: 200\n      }\n    }\n  },\n  '/'\n>\nexport default routes\n",
+      "declare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/a': {\n      $get: {\n        input: {}\n        output: { errors: []; warnings?: [] | ['a'] }\n        outputFormat: 'json'\n        status: 200\n      }\n    }\n  },\n  '/'\n>\nexport default routes\n",
     )
   })
 
@@ -1169,7 +1169,7 @@ describe('type: the route map agrees with the routes it types (#608)', () => {
     '/a': {
       $post: {
         input: { form: { n?: string } }
-        output: { e?: ('x' | 'y' | null) | undefined; s?: string | undefined; u?: any | undefined }
+        output: { e?: 'x' | 'y' | null; s?: string; u?: any }
         outputFormat: 'json'
         status: 200
       }
@@ -1264,7 +1264,7 @@ declare const routes: import('@hono/zod-openapi').OpenAPIHono<
           r: P | null
           o: (string | number) | null
           an: (string | number) | null
-          al: (P & { z?: string | undefined }) | null
+          al: (P & { z?: string }) | null
           d: string | null
         }
         outputFormat: 'json'
@@ -1413,19 +1413,14 @@ describe('type: a reference that nothing defers (#635)', () => {
         },
       },
     })
-    expect(content).toBe(`type A = { a?: string | undefined }
-type B = { b?: number | undefined }
-type Node = { value?: string | undefined }
+    expect(content).toBe(`type A = { a?: string }
+type B = { b?: number }
+type Node = { value?: string }
 declare const routes: import('@hono/zod-openapi').OpenAPIHono<
   import('hono/types').Env,
   {
     '/a': {
-      $get: {
-        input: {}
-        output: { a?: A | undefined; b?: B | undefined; node?: Node | undefined }
-        outputFormat: 'json'
-        status: 200
-      }
+      $get: { input: {}; output: { a?: A; b?: B; node?: Node }; outputFormat: 'json'; status: 200 }
     }
   },
   '/'
@@ -1447,7 +1442,7 @@ export default routes
       paths: { '/a': { get: { responses: { '200': jsonResponse(schemaRef('X')) } } } },
     })
     expect(content).toBe(`type Y = unknown
-type X = { p?: Y | undefined }
+type X = { p?: Y }
 declare const routes: import('@hono/zod-openapi').OpenAPIHono<
   import('hono/types').Env,
   { '/a': { $get: { input: {}; output: X; outputFormat: 'json'; status: 200 } } },
@@ -1476,7 +1471,7 @@ export default routes
       paths: { '/a': { get: { responses: { '200': jsonResponse(schemaRef('Tree')) } } } },
     })
     expect(content).toBe(`type P = { p: string }
-type Tree = P & { kids?: Tree[] | undefined; byName?: { [key: string]: Tree } | undefined }
+type Tree = P & { kids?: Tree[]; byName?: { [key: string]: Tree } }
 declare const routes: import('@hono/zod-openapi').OpenAPIHono<
   import('hono/types').Env,
   { '/a': { $get: { input: {}; output: Tree; outputFormat: 'json'; status: 200 } } },
@@ -1512,19 +1507,10 @@ describe('type: which references count as direct (#635)', () => {
       },
     })
     expect(content).toBe(`type A = string
-type B = A & { b?: number | undefined }
+type B = A & { b?: number }
 declare const routes: import('@hono/zod-openapi').OpenAPIHono<
   import('hono/types').Env,
-  {
-    '/a': {
-      $get: {
-        input: {}
-        output: { a?: A | undefined; b?: B | undefined }
-        outputFormat: 'json'
-        status: 200
-      }
-    }
-  },
+  { '/a': { $get: { input: {}; output: { a?: A; b?: B }; outputFormat: 'json'; status: 200 } } },
   '/'
 >
 export default routes
@@ -1611,7 +1597,7 @@ describe('type: properties beside allOf (#634)', () => {
       },
     })
     expect(content).toBe(`type P = { p: string }
-type A = P & { a?: string | undefined }
+type A = P & { a?: string }
 type Untyped = P & { b: number }
 type Req = P
 type Loose = unknown
@@ -1621,12 +1607,7 @@ declare const routes: import('@hono/zod-openapi').OpenAPIHono<
     '/a': {
       $get: {
         input: {}
-        output: {
-          a?: A | undefined
-          untyped?: Untyped | undefined
-          req?: Req | undefined
-          loose?: Loose | undefined
-        }
+        output: { a?: A; untyped?: Untyped; req?: Req; loose?: Loose }
         outputFormat: 'json'
         status: 200
       }
@@ -1720,16 +1701,16 @@ describe('type: a schema that allows anything (#632)', () => {
       $get: {
         input: {}
         output: {
-          u?: any | undefined
-          d?: any | undefined
-          n?: (any | null) | undefined
-          rec?: { [key: string]: any } | undefined
-          arr?: any[] | undefined
-          items?: any[] | undefined
-          m?: unknown | undefined
-          r?: unknown | undefined
-          o?: { [key: string]: unknown } | undefined
-          ap?: { [key: string]: unknown } | undefined
+          u?: any
+          d?: any
+          n?: any | null
+          rec?: { [key: string]: any }
+          arr?: any[]
+          items?: any[]
+          m?: unknown
+          r?: unknown
+          o?: { [key: string]: unknown }
+          ap?: { [key: string]: unknown }
         }
         outputFormat: 'json'
         status: 200
@@ -1785,17 +1766,14 @@ describe('type: patternProperties beside additionalProperties (#629)', () => {
       },
     })
     expect(content).toBe(`type Callback = { [key: string]: unknown }
-type PathItem = {
-  summary?: string | undefined
-  callbacks?: { [key: string]: Callback } | undefined
-}
+type PathItem = { summary?: string; callbacks?: { [key: string]: Callback } }
 declare const routes: import('@hono/zod-openapi').OpenAPIHono<
   import('hono/types').Env,
   {
     '/a': {
       $get: {
         input: {}
-        output: { item?: PathItem | undefined; closed?: { [key: string]: unknown } | undefined }
+        output: { item?: PathItem; closed?: { [key: string]: unknown } }
         outputFormat: 'json'
         status: 200
       }
@@ -1809,7 +1787,7 @@ export default routes
 })
 
 describe('type: what a route takes in is what its schemas read (#631)', () => {
-  it('types a parameter read from text as its schema takes it, and leaves | undefined off an optional input', async () => {
+  it('types a parameter read from text as its schema takes it, and leaves | undefined off an optional property', async () => {
     const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'takibi-type-'))
     const output = nodePath.join(dir, 'type.ts')
     const openapi = {
@@ -1860,19 +1838,18 @@ describe('type: what a route takes in is what its schemas read (#631)', () => {
       await Effect.runPromise(
         Effect.provide(type(openapi as OpenAPI, `${dir}/type.ts`), NodeFileSystem.layer),
       )
-      expect(fs.readFileSync(output, 'utf8')).toBe(`type NameInput = string
-type PatchInput = { id: string; note?: string }
-type Patch = { id: string; note?: string | undefined }
+      expect(fs.readFileSync(output, 'utf8')).toBe(`type Name = string
+type Patch = { id: string; note?: string }
 declare const routes: import('@hono/zod-openapi').OpenAPIHono<
   import('hono/types').Env,
   {
     '/a/:pid': {
       $post: {
         input: { param: { pid: unknown } } & {
-          query: { q: unknown; id?: unknown; flag?: string; tags?: unknown; name?: NameInput }
-        } & { header: { 'x-n'?: unknown } } & { cookie: { sid?: string } } & {
-          json: PatchInput
-        } & { form: { n?: string } }
+          query: { q: unknown; id?: unknown; flag?: string; tags?: unknown; name?: Name }
+        } & { header: { 'x-n'?: unknown } } & { cookie: { sid?: string } } & { json: Patch } & {
+          form: { n?: string }
+        }
         output: Patch
         outputFormat: 'json'
         status: 200

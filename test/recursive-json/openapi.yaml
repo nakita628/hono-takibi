@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info:
+  title: recursive-json
+  version: 1.0.0
+paths:
+  /metadata:
+    get:
+      operationId: getMetadata
+      responses:
+        '200':
+          description: A value of any JSON shape, under a key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [metadata]
+                properties:
+                  metadata:
+                    $ref: '#/components/schemas/Json'
+  /tree:
+    get:
+      operationId: getTree
+      responses:
+        '200':
+          description: A node and the nodes below it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tree'
+components:
+  schemas:
+    # Any JSON value: the arrays and objects hold the schema itself.
+    Json:
+      oneOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: 'null'
+        - type: array
+          items:
+            $ref: '#/components/schemas/Json'
+        - type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Json'
+    # An object whose property holds the schema itself.
+    Tree:
+      type: object
+      required: [name, children]
+      properties:
+        name:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tree'
