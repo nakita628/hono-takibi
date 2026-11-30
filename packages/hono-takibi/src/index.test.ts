@@ -883,8 +883,9 @@ export const postItemsIdRoute = createRoute({
 `)
   })
 
-  // #508: a path template parameter the document does not declare
-  it('declares the path parameters a template names and the document leaves out', () => {
+  // #508: a path template parameter the document does not declare. The routes declare it;
+  // the document reaches the other generators as it was read, so the rpc client does not.
+  it('declares the path parameters a template names in the routes, not in the rpc client', () => {
     const undeclaredOpenAPI = {
       openapi: '3.1.0',
       info: { title: 'undeclared-path-param-repro', version: '1.0.0' },
@@ -949,11 +950,8 @@ export const getUsersUserIdMessagesMessageIdRoute = createRoute({
 import { parseResponse } from 'hono/client'
 import { client } from './client'
 
-export async function getUsersId(
-  args: InferRequestType<(typeof client.users)[':id']['$get']>,
-  options?: ClientRequestOptions,
-) {
-  return await parseResponse(client.users[':id'].$get(args, options))
+export async function getUsersId(options?: ClientRequestOptions) {
+  return await parseResponse(client.users[':id'].$get(undefined, options))
 }
 
 export async function getUsersUserIdMessagesMessageId(

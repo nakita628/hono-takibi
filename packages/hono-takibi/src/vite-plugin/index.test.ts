@@ -241,6 +241,39 @@ describe('honoTakibiVite', () => {
     expect(fs.existsSync(path.join(testState.sandboxDirectory, 'out/route'))).toBe(true)
   })
 
+  // `cleanSplitOutputs` empties every `.ts` in a split directory, so a single-file
+  // output that lives inside one is deleted and has to be rewritten by its own job.
+  // That only holds while every cleanup precedes every write; the plugin sequences them
+  // that way, and this pins it — the previous interleaving happened to win the race in
+  // practice, but nothing made it do so.
+  it('keeps a single-file output that lives inside another job split directory', async () => {
+    const core = await import('../core/index.js')
+    vi.mocked(core.type).mockImplementationOnce((_openAPI: unknown, output: string) =>
+      Effect.promise(async () => {
+        await fsp.mkdir(path.dirname(output), { recursive: true })
+        await fsp.writeFile(output, '// types', 'utf8')
+        return 'type'
+      }),
+    )
+    const routeDirectory = path.join(testState.sandboxDirectory, 'out/route')
+    const { server, reloaded } = createMockViteDevServer({
+      input: 'openapi.yaml',
+      routes: { output: routeDirectory, split: true },
+      type: { output: path.join(routeDirectory, 'types.ts') },
+    })
+
+    honoTakibiVite().configureServer(server)
+    await reloaded
+
+    expect(fs.readdirSync(routeDirectory).sort()).toStrictEqual([
+      'README.md',
+      'getPets.ts',
+      'index.ts',
+      'postUsers.ts',
+      'types.ts',
+    ])
+  })
+
   it('runs routes even without schema outputs', async () => {
     const configuration = {
       input: 'openapi.yaml',
