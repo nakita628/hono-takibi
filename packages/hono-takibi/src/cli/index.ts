@@ -72,7 +72,7 @@ function runJobs(config: Effect.Success<ReturnType<typeof loadConfig>>) {
     const [
       { parseOpenAPI },
       { FormatOptions },
-      { cleanSplitOutputs, makeJob, openAPI3, packageRoots, withImportStyle },
+      { cleanSplitOutputs, makeJob, packageRoots, withImportStyle },
     ] = yield* Effect.promise(() =>
       Promise.all([
         import('../openapi/index.js'),
@@ -80,7 +80,7 @@ function runJobs(config: Effect.Success<ReturnType<typeof loadConfig>>) {
         import('../shared/index.js'),
       ]),
     )
-    const openAPI = yield* openAPI3(yield* parseOpenAPI(config.input), config.input)
+    const openAPI = yield* parseOpenAPI(config.input)
     const jobs = makeJob(openAPI, config, yield* packageRoots(openAPI, config))
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
     const messages = yield* withImportStyle(
@@ -339,14 +339,10 @@ function generate(args: Command.Command.Config.Infer<typeof commandLine>) {
       })
     }
     if (input !== undefined && output !== undefined) {
-      const [{ parseOpenAPI }, { takibi }, { openAPI3 }] = yield* Effect.promise(() =>
-        Promise.all([
-          import('../openapi/index.js'),
-          import('../core/index.js'),
-          import('../shared/index.js'),
-        ]),
+      const [{ parseOpenAPI }, { takibi }] = yield* Effect.promise(() =>
+        Promise.all([import('../openapi/index.js'), import('../core/index.js')]),
       )
-      const document = yield* openAPI3(yield* parseOpenAPI(input), input)
+      const document = yield* parseOpenAPI(input)
       return yield* Console.log(yield* takibi(document, output))
     }
     const resolvedConfig = configPath ?? DEFAULT_CONFIG_FILE

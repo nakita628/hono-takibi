@@ -11,7 +11,6 @@ import type { OpenAPI } from '../openapi/index.js'
 import {
   cleanSplitOutputs,
   makeJob,
-  openAPI3,
   outsideSources,
   packageRoots,
   referencedKinds,
@@ -3177,86 +3176,5 @@ describe('referencedKinds covers every import the generators write', () => {
         [name]: [],
       })
     }
-  })
-})
-
-// #374: a Swagger 2.0 document keeps types, bodies and response schemas where OpenAPI 3 does not
-describe('openAPI3', () => {
-  it.concurrent('fails for a Swagger 2.0 document, naming the file and the way out', async () => {
-    const swagger = { swagger: '2.0', info: { title: 'A', version: '1' }, paths: {} } as OpenAPI
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(openAPI3(swagger, 'openapi.json'), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      'openapi.json is a Swagger 2.0 document; hono-takibi reads OpenAPI 3.x. Convert it first (npx swagger2openapi openapi.json -o openapi3.json).',
-    )
-  })
-
-  it.concurrent('answers an OpenAPI 3 document itself', async () => {
-    const document = { openapi: '3.0.3', info: { title: 'A', version: '1' }, paths: {} } as OpenAPI
-    await expect(
-      Effect.runPromise(Effect.provide(openAPI3(document, 'openapi.yaml'), NodeFileSystem.layer)),
-    ).resolves.toBe(document)
-    // a document that states no version is taken as OpenAPI 3, as before
-    const bare = { paths: {} } as OpenAPI
-    await expect(
-      Effect.runPromise(Effect.provide(openAPI3(bare, 'openapi.yaml'), NodeFileSystem.layer)),
-    ).resolves.toBe(bare)
-  })
-
-  // #416: a component that is not an object is named, not read as a schema
-  it.concurrent('fails for a component that is not an object, naming it', async () => {
-    const document = {
-      openapi: '3.0.0',
-      info: { title: 'A', version: '1' },
-      paths: {},
-      components: {
-        schemas: { 'x-foo': null, Thing: { type: 'object' } },
-        parameters: { 'x-bar': 1 },
-      },
-    } as unknown as OpenAPI
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(openAPI3(document, 'openapi.yaml'), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      'openapi.yaml: components.schemas.x-foo is null, components.parameters.x-bar is 1; a component is an object.',
-    )
-  })
-
-  // #416: an `x-` key of the Paths Object is an extension, not a path
-  it.concurrent('leaves the extensions of paths and responses out', async () => {
-    const document = {
-      openapi: '3.0.0',
-      info: { title: 'A', version: '1' },
-      paths: {
-        'x-vendor-object': { get: { responses: { default: { description: 'not a path' } } } },
-        '/thing': {
-          post: {
-            responses: { '200': { description: 'OK' }, 'x-vendor-object': { description: 'no' } },
-          },
-        },
-      },
-    } as unknown as OpenAPI
-    await expect(
-      Effect.runPromise(Effect.provide(openAPI3(document, 'openapi.yaml'), NodeFileSystem.layer)),
-    ).resolves.toStrictEqual({
-      ...document,
-      paths: { '/thing': { post: { responses: { '200': { description: 'OK' } } } } },
-    })
-  })
-
-  // #384: a 3.1 document of webhooks alone has no `paths`, which every generator iterates
-  it.concurrent('gives a document without paths an empty one', async () => {
-    const webhooks = {
-      openapi: '3.1.1',
-      info: { title: 'A', version: '1' },
-      webhooks: { invoices: { post: { responses: { 200: { description: 'OK' } } } } },
-    } as unknown as OpenAPI
-    await expect(
-      Effect.runPromise(Effect.provide(openAPI3(webhooks, 'openapi.yaml'), NodeFileSystem.layer)),
-    ).resolves.toStrictEqual({
-      ...webhooks,
-      paths: {},
-    })
   })
 })

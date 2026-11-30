@@ -17,7 +17,6 @@ import {
   cleanSplitOutputs,
   makeJob,
   withImportStyle,
-  openAPI3,
   outsideSources,
   packageRoots,
 } from '../shared/index.js'
@@ -286,15 +285,11 @@ function runAllGenerationTasks(config: Config) {
     if (Result.isFailure(parsed)) {
       return { logs: [`❌ parseOpenAPI: ${parsed.failure.message}`], changed: false }
     }
-    const openAPIResult = yield* Effect.result(openAPI3(parsed.success, config.input))
-    if (Result.isFailure(openAPIResult)) {
-      return { logs: [`❌ parseOpenAPI: ${openAPIResult.failure.message}`], changed: false }
-    }
-    const packagesResult = yield* Effect.result(packageRoots(openAPIResult.success, config))
+    const packagesResult = yield* Effect.result(packageRoots(parsed.success, config))
     if (Result.isFailure(packagesResult)) {
       return { logs: [`❌ config: ${packagesResult.failure.message}`], changed: false }
     }
-    const jobs = makeJob(openAPIResult.success, config, packagesResult.success)
+    const jobs = makeJob(parsed.success, config, packagesResult.success)
     const outputPaths = jobs.map((job) => job.output)
     const beforeSnapshot = yield* snapshotOutputs(outputPaths)
     // The same clean the CLI runs, so one config cannot leave two different directories
