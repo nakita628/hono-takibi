@@ -5057,6 +5057,102 @@ This operation does not require authentication
     expect(makeDocs(spec)).toBe(expected)
   })
 
+  // A `|` the description already escapes stays as it is, a `|` after an escaped backslash
+  // is escaped, a link keeps its `)` and `]`, and a scheme name is HTML-escaped in the aside (#653).
+  // 説明がすでにエスケープしている `|` はそのまま、エスケープ済みバックスラッシュの後の `|` は
+  // エスケープし、リンクは `)` と `]` を保ち、スキーム名は aside 内で HTML エスケープされる (#653)。
+  it('escapes a backslash before a pipe, a link with brackets and a scheme name in the aside', () => {
+    const spec = {
+      openapi: '3.1.0',
+      info: {
+        title: 'Escape653',
+        version: '1.0.0',
+      },
+      paths: {
+        '/items': {
+          get: {
+            operationId: 'listItems',
+            security: [
+              {
+                'a<b>&c': ['read<all>'],
+              },
+              {
+                'k<e>y': [],
+              },
+            ],
+            responses: {
+              '200': {
+                description: 'back\\|pipe and two\\\\|pipe',
+              },
+            },
+          },
+        },
+      },
+      components: {
+        securitySchemes: {
+          'a<b>&c': {
+            type: 'oauth2',
+            flows: {
+              implicit: {
+                authorizationUrl: 'https://x.test/a)b(c',
+                scopes: {},
+              },
+            },
+          },
+          'k<e>y': {
+            type: 'openIdConnect',
+            openIdConnectUrl: 'https://x.test/[a]\\b',
+          },
+        },
+      },
+    } as OpenAPI
+    const expected = `<h1 id="escape653">Escape653 v1.0.0</h1>
+
+> Scroll down for code samples, example requests and responses. Select a language for code samples from the tabs above or the mobile navigation menu.
+
+# Authentication
+
+- oAuth2 authentication.
+
+    - Flow: implicit
+    - Authorization URL = [https://x.test/a)b(c](https://x.test/a\\)b\\(c)
+
+- OpenID Connect authentication.
+
+    - OpenID Connect URL = [https://x.test/\\[a\\]\\\\b](https://x.test/[a]\\\\b)
+
+<h1 id="escape653-default">Default</h1>
+
+## listItems
+
+<a id="opIdlistItems"></a>
+
+> Code samples
+
+\`\`\`bash
+hono request \\
+  -X GET \\
+  -P /items \\
+  -H "Authorization: Bearer \${ACCESS_TOKEN}" \\
+  src/index.ts
+\`\`\`
+
+\`GET /items\`
+
+<h3 id="listitems-responses">Responses</h3>
+
+|Status|Meaning|Description|Schema|
+|---|---|---|---|
+|200|OK|back\\|pipe and two\\\\\\|pipe|None|
+
+<aside class="warning">
+To perform this operation, you must be authenticated by means of one of the following methods:
+a&lt;b&gt;&amp;c ( Scopes: read&lt;all&gt; ), k&lt;e&gt;y
+</aside>
+`
+    expect(makeDocs(spec)).toBe(expected)
+  })
+
   // The request body lives in `components.requestBodies`. The sample must still send
   // `Content-Type` and `-d`, and the `body` row must report `required: true`.
   // リクエストボディは `components.requestBodies` にある。その場合もサンプルは `Content-Type` と
