@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.35.24](https://github.com/nakita628/hono-takibi/compare/v0.35.23...v0.35.24) (2026-11-30)
+
+
+### Bug Fixes
+
+* **lint:** make the leaf-module import rule fire ([#692](https://github.com/nakita628/hono-takibi/issues/692)) ([4695dae](https://github.com/nakita628/hono-takibi/commit/4695dae6631041d913cf95b37622c42750bdd082))
+* **type:** write an optional property of a response without `| undefined` ([#695](https://github.com/nakita628/hono-takibi/issues/695)) ([bcd948b](https://github.com/nakita628/hono-takibi/commit/bcd948bab65f9da62a89e402565c54140a86afcd))
+
 ## [0.35.23](https://github.com/nakita628/hono-takibi/compare/v0.35.22...v0.35.23) (2026-11-30)
 
 
