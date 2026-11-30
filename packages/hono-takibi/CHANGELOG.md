@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.23](https://github.com/nakita628/hono-takibi/compare/v0.35.22...v0.35.23) (2026-11-30)
+
+
+### Bug Fixes
+
+* **hooks:** keep the method in the hook names of `GET /` ([#690](https://github.com/nakita628/hono-takibi/issues/690)) ([bcbaa2a](https://github.com/nakita628/hono-takibi/commit/bcbaa2a7e6125abedcc18eecedc8dbd2ad0bf417))
+
 ## [0.35.22](https://github.com/nakita628/hono-takibi/compare/v0.35.21...v0.35.22) (2026-11-30)
 
 
