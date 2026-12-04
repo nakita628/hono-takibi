@@ -66,6 +66,24 @@ export const client = hcWithType('http://localhost:3000').api
 `)
   })
 
+  // A same-origin path is a literal as well: the app the framework mounts on it has no base path.
+  // 同一オリジンのパスも、リテラルになる。フレームワークがそこにマウントするアプリにはベースパスがない。
+  it('writes a same-origin path into the file', async () => {
+    const file = path.join(makeDir(), 'client.ts')
+    await Effect.runPromise(
+      Effect.provide(client(spec, file, './index', '/api', '/', undefined), NodeFileSystem.layer),
+    )
+    expect(fs.readFileSync(file, 'utf8')).toBe(`import { hc } from 'hono/client'
+import type { api } from './index'
+
+type Client = ReturnType<typeof hc<typeof api>>
+
+const hcWithType = (...args: Parameters<typeof hc>): Client => hc<typeof api>(...args)
+
+export const client = hcWithType('/api')
+`)
+  })
+
   // The variable is read once and asserted present: no fallback stands in for it.
   // 変数は1回だけ読み取られ、存在するものとして扱われる。代わりの値はない。
   it('reads a variable from process.env', async () => {

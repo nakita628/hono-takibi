@@ -43,7 +43,7 @@ export const client = hcWithType('/').api
 | Option               | Sets                        | Meaning                                                  |
 | -------------------- | --------------------------- | -------------------------------------------------------- |
 | `client.output`      | the file                    | `rpc` and the hooks import it from there.                |
-| `client.baseUrl`     | `hcWithType('/')`           | `'/'` (default) or an environment variable, see below.   |
+| `client.baseUrl`     | `hcWithType('/')`           | A path (`'/'` by default) or an environment variable.    |
 | `basePath`           | `.api`                      | Calls are `client.users.$get()`, not `client.api.users`. |
 | `client.import`      | `from '../index'`           | Where the app's type comes from. Only across packages.   |
 | `client.package`     | imports elsewhere           | What other packages import the client by.                |
@@ -61,7 +61,7 @@ useUsers({ options: { headers: { Authorization: `Bearer ${token}` } } }) // hook
 
 ### Base URL
 
-`'/'` by default: same-origin requests. Anything else comes from the environment at startup; there is no fallback.
+`'/'` by default: same-origin requests. Another path such as `'/api'` is written in as well, for an API the framework mounts on a sub-path (a HonoX file route `app/routes/api/index.ts`): `hcWithType('/api')`. A URL of another origin (`http://...`, `//host`) comes from the environment at startup; there is no fallback.
 
 | `baseUrl`                                   | Generated                       |
 | ------------------------------------------- | ------------------------------- |

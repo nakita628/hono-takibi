@@ -2037,7 +2037,47 @@ describe('parseConfig()', () => {
         ),
       )
       expect(result.message).toBe(
-        "Invalid config: client.baseUrl: a fixed URL was removed: leave baseUrl out (or set '/') for the same origin, or read it from the environment with { env } or { env, import }",
+        "Invalid config: client.baseUrl: a fixed URL was removed: leave baseUrl out (or set a path such as '/' or '/api') for the same origin, or read it from the environment with { env } or { env, import }",
+      )
+    })
+
+    // A path resolves against the page's origin in every environment, as `/` does: it is
+    // written in, for an API the framework mounts on a sub-path (HonoX).
+    // パスは `/` と同じく、どの環境でもページのオリジンを基準に解決されるので、そのまま書き込む。
+    // フレームワークがサブパスにマウントする API（HonoX）のためである。
+    it.concurrent('accepts a same-origin path as client.baseUrl', async () => {
+      const result = await Effect.runPromise(
+        Effect.provide(
+          parseConfig({
+            input: 'openapi.yaml',
+            output: 'src/routes.ts',
+            template: {},
+            client: { output: 'src/client.ts', baseUrl: '/api' },
+          }),
+          NodeFileSystem.layer,
+        ),
+      )
+      expect(result.client).toStrictEqual({ output: 'src/client.ts', baseUrl: '/api' })
+    })
+
+    // `//host` names another origin, so it is a fixed URL as well.
+    // `//host` は別のオリジンを指すので、これも固定 URL である。
+    it.concurrent('refuses a protocol-relative URL as client.baseUrl', async () => {
+      const result = await Effect.runPromise(
+        Effect.flip(
+          Effect.provide(
+            parseConfig({
+              input: 'openapi.yaml',
+              output: 'src/routes.ts',
+              template: {},
+              client: { output: 'src/client.ts', baseUrl: '//api.example.com' },
+            }),
+            NodeFileSystem.layer,
+          ),
+        ),
+      )
+      expect(result.message).toBe(
+        "Invalid config: client.baseUrl: a fixed URL was removed: leave baseUrl out (or set a path such as '/' or '/api') for the same origin, or read it from the environment with { env } or { env, import }",
       )
     })
 
@@ -2165,7 +2205,7 @@ describe('parseConfig()', () => {
         ),
       )
       expect(result.message).toBe(
-        "Invalid config: client.baseUrl: a fixed URL was removed: leave baseUrl out (or set '/') for the same origin, or read it from the environment with { env } or { env, import }",
+        "Invalid config: client.baseUrl: a fixed URL was removed: leave baseUrl out (or set a path such as '/' or '/api') for the same origin, or read it from the environment with { env } or { env, import }",
       )
     })
 
@@ -3208,6 +3248,18 @@ describe('defineConfig', () => {
         fixedUrl,
       ].map((c) => c.input),
     ).toHaveLength(9)
+  })
+
+  // A same-origin path compiles, as `/` does.
+  // 同一オリジンのパスは、`/` と同じくコンパイルできる。
+  it('takes a same-origin path as client.baseUrl', () => {
+    const config = defineConfig({
+      input: 'openapi.yaml',
+      output: 'src/routes.ts',
+      template: {},
+      client: { output: 'src/client.ts', baseUrl: '/api' },
+    })
+    expect(config.client).toStrictEqual({ output: 'src/client.ts', baseUrl: '/api' })
   })
 
   // An option that does not exist does not compile.
