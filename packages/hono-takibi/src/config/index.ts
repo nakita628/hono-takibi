@@ -873,12 +873,14 @@ const ConfigSchema = Schema.Struct({
         { message: 'must be .ts file' },
       ).annotate({ title: 'Client output file', examples: ['./src/client.ts'] }),
       baseUrl: Schema.Union([
-        // `/` is the default and the only URL written into the file: a fixed URL differs
-        // between environments, so it is read from the environment instead.
+        // A same-origin path (`/`, the default, or `/api`) is the only URL written into the
+        // file: it resolves against the page's origin in every environment. A fixed URL (and
+        // `//host`, which names another origin) differs between environments, so it is read
+        // from the environment instead.
         Schema.String.check(
-          Schema.isPattern(/^\/$/u, {
+          Schema.isPattern(/^\/(?![/\\])[^\s'"`\\]*$/u, {
             message:
-              "a fixed URL was removed: leave baseUrl out (or set '/') for the same origin, or read it from the environment with { env } or { env, import }",
+              "a fixed URL was removed: leave baseUrl out (or set a path such as '/' or '/api') for the same origin, or read it from the environment with { env } or { env, import }",
           }),
         ),
         // An object that names a module is read as one: the member that takes `import` stands
@@ -942,9 +944,10 @@ const ConfigSchema = Schema.Struct({
         .annotate({
           title: 'Base URL',
           description:
-            'What the client is created with, `hc(baseUrl)`. `/` (the default) is written into the file for same-origin requests; a fixed URL is not taken, since it differs between environments. `{ env }` reads an environment variable when the client is created, `import.meta.env.VITE_API_URL!` for a Vite build or `process.env.API_URL!` with `source: "process.env"`; it is asserted present, with no fallback. `{ env, import }` reads a property of an environment object a module of yours exports, `env.API_URL` from `@/env`, with no fallback: the module answers for the value.',
+            'What the client is created with, `hc(baseUrl)`. `/` (the default) or another path such as `/api` is written into the file for same-origin requests, for an API the framework mounts on a sub-path (HonoX); a fixed URL, or `//host`, is not taken, since it differs between environments. `{ env }` reads an environment variable when the client is created, `import.meta.env.VITE_API_URL!` for a Vite build or `process.env.API_URL!` with `source: "process.env"`; it is asserted present, with no fallback. `{ env, import }` reads a property of an environment object a module of yours exports, `env.API_URL` from `@/env`, with no fallback: the module answers for the value.',
           examples: [
             '/',
+            '/api',
             { env: 'VITE_API_URL', source: 'import.meta.env' },
             { env: 'API_URL', import: '@/env', name: 'env' },
           ],
@@ -1708,9 +1711,9 @@ type Template = NonNullable<Encoded['template']>
 
 type ClientEncoded = NonNullable<Encoded['client']>
 
-// `/` is the only string the schema takes; the type says so, where the schema says `string`.
+// A path is the only string the schema takes; the type says so, where the schema says `string`.
 type Client = Omit<ClientEncoded, 'baseUrl'> & {
-  readonly baseUrl?: '/' | Exclude<ClientEncoded['baseUrl'], string>
+  readonly baseUrl?: `/${string}` | Exclude<ClientEncoded['baseUrl'], string>
 }
 
 /**

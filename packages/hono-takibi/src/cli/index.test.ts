@@ -949,7 +949,7 @@ export default {}`,
     [
       'client.baseUrl',
       `output: './routes.ts', template: {}, client: { output: './lib/client.ts', baseUrl: 'http://localhost:3000' }`,
-      "Invalid config: client.baseUrl: a fixed URL was removed: leave baseUrl out (or set '/') for the same origin, or read it from the environment with { env } or { env, import }",
+      "Invalid config: client.baseUrl: a fixed URL was removed: leave baseUrl out (or set a path such as '/' or '/api') for the same origin, or read it from the environment with { env } or { env, import }",
     ],
     [
       'client.credentials',
