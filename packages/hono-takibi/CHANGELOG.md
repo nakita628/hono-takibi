@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.25](https://github.com/nakita628/hono-takibi/compare/v0.35.24...v0.35.25) (2026-12-04)
+
+
+### Bug Fixes
+
+* **config:** accept a same-origin path such as `/api` as `client.baseUrl` ([#700](https://github.com/nakita628/hono-takibi/issues/700)) ([c753e89](https://github.com/nakita628/hono-takibi/commit/c753e8910f66d6fbd9a3886c5222796b86e6773e))
+
 ## [0.35.24](https://github.com/nakita628/hono-takibi/compare/v0.35.23...v0.35.24) (2026-11-30)
 
 
