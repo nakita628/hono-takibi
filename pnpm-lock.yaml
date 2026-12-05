@@ -281,7 +281,7 @@ importers:
   .:
     devDependencies:
       knip:
-        specifier: ^6.47.0
+        specifier: ^6.48.0
         version: 6.48.0
       vite-plus:
         specifier: 1.5.1
