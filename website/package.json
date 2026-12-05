@@ -38,7 +38,7 @@
     "hono": "catalog:",
     "hono-takibi": "workspace:*",
     "js-yaml": "^5.5.0",
-    "monaco-editor": "0.57.0",
+    "monaco-editor": "0.58.0",
     "oxc-parser": "catalog:",
     "oxc-transform": "catalog:",
     "pathe": "^2.0.3",
