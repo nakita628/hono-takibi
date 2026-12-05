@@ -15,7 +15,7 @@
     "test": "vp run --filter ./packages/hono-takibi --filter ./test test"
   },
   "devDependencies": {
-    "knip": "^6.47.0",
+    "knip": "6.48.0",
     "vite-plus": "1.5.1"
   },
   "packageManager": "pnpm@12.21.0"
