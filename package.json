@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "knip": "^6.47.0",
-    "vite-plus": "1.5.1"
+    "vite-plus": "1.8.0"
   },
   "packageManager": "pnpm@12.21.0"
 }
