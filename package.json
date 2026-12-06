@@ -18,5 +18,5 @@
     "knip": "^6.48.0",
     "vite-plus": "1.5.1"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.24.0"
 }
