@@ -9,11 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { parseOpenAPI } from './index.js'
 
-/** The path parameter declared for a template name the document does not declare (#683). */
-function added(name: string) {
-  return { name, in: 'path', required: true, schema: { type: 'string' } }
-}
-
 describe('parseOpenAPI', () => {
   it('includes the resolver error code when a download has no reason text', async () => {
     const url = 'https://example.com:81/openapi.yaml'
@@ -102,92 +97,38 @@ describe('parseOpenAPI', () => {
     }
   })
 
-  it.concurrent('writes out a path and a webhook that are a $ref into components.pathItems (#597)', async () => {
+  it.concurrent('returns the document as it was read, with nothing resolved or declared', async () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
     const input = `${directory}/openapi.json` as const
-    const users = {
-      summary: 'Users',
-      get: { responses: { '200': { description: 'ok' } } },
-    }
-    const info = { title: 'Test API', version: '1.0.0' }
-    const components = { pathItems: { Users: users } }
-    const parameters = [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }]
-    fs.writeFileSync(
-      input,
-      JSON.stringify({
-        openapi: '3.1.0',
-        info,
-        paths: {
-          '/users': { $ref: '#/components/pathItems/Users' },
-          '/users/{id}': {
-            $ref: '#/components/pathItems/Users',
-            summary: 'One user',
-            parameters,
-          },
-          '/inline': { get: { responses: { '204': { description: 'none' } } } },
-        },
-        webhooks: { userCreated: { $ref: '#/components/pathItems/Users' } },
-        components,
-      }),
-    )
-    try {
-      await expect(
-        Effect.runPromise(Effect.provide(parseOpenAPI(input), NodeFileSystem.layer)),
-      ).resolves.toStrictEqual({
-        openapi: '3.1.0',
-        info,
-        paths: {
-          '/users': users,
-          '/users/{id}': { ...users, summary: 'One user', parameters },
-          '/inline': { get: { responses: { '204': { description: 'none' } } } },
-        },
-        webhooks: { userCreated: users },
-        components,
-      })
-    } finally {
-      fs.rmSync(directory, { recursive: true, force: true })
-    }
-  })
-
-  it.concurrent('declares the path parameters a template names without declaring them (#683)', async () => {
-    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
-    const input = `${directory}/openapi.json` as const
-    const info = { title: 'Test API', version: '1.0.0' }
     const ok = { '200': { description: 'ok' } }
-    const userId = { name: 'user_id', in: 'path', required: true, schema: { type: 'integer' } }
-    const components = { pathItems: { Shared: { get: { responses: ok } } } }
-    fs.writeFileSync(
-      input,
-      JSON.stringify({
-        openapi: '3.1.0',
-        info,
-        paths: {
-          '/users/{id}': { get: { responses: ok } },
-          '/users/{user_id}/messages/{message_id}': {
-            get: { parameters: [userId], responses: ok },
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'Test API', version: '1.0.0' },
+      paths: {
+        '/': {
+          get: {
+            parameters: [{ name: 'f', in: 'query', schema: { type: 'string' } }],
+            responses: ok,
           },
-          '/shared/{id}': { $ref: '#/components/pathItems/Shared' },
-          '/health': { get: { responses: ok } },
         },
-        components,
-      }),
-    )
+        // A parameter that points at another operation's.
+        '/conformance': {
+          get: { parameters: [{ $ref: '#/paths/~1/get/parameters/0' }], responses: ok },
+        },
+        // A template parameter the document does not declare.
+        '/users/{id}': { get: { responses: ok } },
+        // A path item that is a reference.
+        '/shared': { $ref: '#/components/pathItems/Shared' },
+        'x-vendor': 'kept',
+      },
+      webhooks: { created: { $ref: '#/components/pathItems/Shared' } },
+      components: { pathItems: { Shared: { get: { responses: ok } } } },
+    }
+    fs.writeFileSync(input, JSON.stringify(document))
     try {
       await expect(
         Effect.runPromise(Effect.provide(parseOpenAPI(input), NodeFileSystem.layer)),
-      ).resolves.toStrictEqual({
-        openapi: '3.1.0',
-        info,
-        paths: {
-          '/users/{id}': { get: { responses: ok, parameters: [added('id')] } },
-          '/users/{user_id}/messages/{message_id}': {
-            get: { parameters: [userId, added('message_id')], responses: ok },
-          },
-          '/shared/{id}': { get: { responses: ok, parameters: [added('id')] } },
-          '/health': { get: { responses: ok } },
-        },
-        components,
-      })
+      ).resolves.toStrictEqual(document)
     } finally {
       fs.rmSync(directory, { recursive: true, force: true })
     }

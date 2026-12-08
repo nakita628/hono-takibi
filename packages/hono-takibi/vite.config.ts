@@ -205,6 +205,10 @@ export default defineConfig({
       'unicorn/no-array-for-each': 'error',
       'unicorn/prefer-array-some': 'error',
       'unicorn/prefer-spread': 'error',
+      // Purpose: pass a list of arguments with spread, not `.apply()`.
+      // NG:      Math.max.apply(null, lengths)
+      // OK:      Math.max(...lengths)
+      'prefer-spread': 'error',
       'unicorn/prefer-string-replace-all': 'error',
       'import/no-cycle': 'error',
       'import/no-duplicates': 'error',
@@ -784,10 +788,10 @@ export default defineConfig({
         },
       },
       {
-        // Purpose: `openapi` reads a document and declares what it leaves undeclared; `guard`
-        //          and `helper/document` name its types only, so no value flows back.
-        // NG:      import { makeImports } from '../helper/code.js'
-        // OK:      import { withTemplateParameters } from '../helper/document.js'
+        // Purpose: `openapi` reads a document and returns it as it was read. It imports nothing
+        //          of this package, so no step that rewrites the document can be brought in.
+        // NG:      import { withTemplateParameters } from '../helper/document.js'
+        // OK:      import SwaggerParser from '@apidevtools/swagger-parser'
         files: ['src/openapi/**'],
         rules: {
           'no-restricted-imports': [
@@ -795,15 +799,9 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  group: [
-                    '../**',
-                    '!../constants/**',
-                    '!../guard/**',
-                    '!../helper',
-                    '../helper/**',
-                    '!../helper/document.js',
-                  ],
-                  message: 'openapi may only import constants, guard, helper/document',
+                  group: ['../**'],
+                  message:
+                    'openapi imports nothing of this package: the document is returned as read',
                 },
               ],
             },
@@ -1047,6 +1045,10 @@ export default defineConfig({
         // `as OpenAPI` is the single sanctioned cast in `src`.
         files: ['src/openapi/index.ts'],
         rules: {
+          // Purpose: the generators are given the document `SwaggerParser.bundle()` read, as it is.
+          // NG:      return withPathItems((await SwaggerParser.bundle(input)) as OpenAPI)
+          // OK:      return (await SwaggerParser.bundle(input)) as OpenAPI
+          'custom/openapi-as-read': 'error',
           'typescript/consistent-type-assertions': 'off',
           'typescript/no-unsafe-type-assertion': 'off',
         },

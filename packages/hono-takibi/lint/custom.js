@@ -39,6 +39,10 @@
 //                              `website/docs/guides/vendor.md`) names one that exists, beside the
 //                              file or in a directory above it up to the repository root. A
 //                              reason that points at a document nobody can open is no reason
+//   custom/openapi-as-read     `src/openapi/index.ts` returns the document as
+//                              `SwaggerParser.bundle()` read it: the call is returned as it is,
+//                              and `parseOpenAPI` is the only function the module declares, so
+//                              no step that rewrites the document can be added there
 //
 // Tests are exempt from the structural rules: a test arranges and asserts imperatively when that
 // is the clearest way to spell the fixture out. `no-partial-assertion` is the one rule that
@@ -278,6 +282,20 @@ function isBooleanExpression(node) {
     return isBooleanExpression(node.left) && isBooleanExpression(node.right)
   }
   return false
+}
+
+// Whether the value of `node` is what the enclosing `return` returns: awaited and given a type,
+// and nothing else.
+function returnedAsIs(node) {
+  const parent = node.parent
+  if (parent === null || parent === undefined) return false
+  if (parent.type === 'ReturnStatement') return true
+  return (
+    (parent.type === 'AwaitExpression' ||
+      parent.type === 'TSAsExpression' ||
+      parent.type === 'ParenthesizedExpression') &&
+    returnedAsIs(parent)
+  )
 }
 
 export default {
@@ -594,6 +612,47 @@ export default {
                 })
               }
             }
+          },
+        }
+      },
+    },
+    // Purpose: keep the document the generators are given the one `SwaggerParser.bundle()` read.
+    //          A step that rewrites it where it is read hides what the document says from every
+    //          generator at once, and grows with each document that is met.
+    // NG:      return withPathItems((await SwaggerParser.bundle(input)) as OpenAPI)
+    // NG:      function withPathItems(document: OpenAPI) { ... }
+    // OK:      return (await SwaggerParser.bundle(input)) as OpenAPI
+    'openapi-as-read': {
+      meta: {
+        docs: { description: 'the document is returned as `SwaggerParser.bundle()` read it' },
+      },
+      create(context) {
+        return {
+          FunctionDeclaration(node) {
+            if (node.id?.name === 'parseOpenAPI') return
+            context.report({
+              node: node.id ?? node,
+              message:
+                '`parseOpenAPI` is the only function of this module: the document is returned as it was read. A generator that needs it in another shape reads it that way itself.',
+            })
+          },
+          CallExpression(node) {
+            const { callee } = node
+            if (
+              callee.type !== 'MemberExpression' ||
+              callee.object.type !== 'Identifier' ||
+              callee.object.name !== 'SwaggerParser' ||
+              callee.property.type !== 'Identifier' ||
+              callee.property.name !== 'bundle'
+            ) {
+              return
+            }
+            if (returnedAsIs(node)) return
+            context.report({
+              node,
+              message:
+                'Return what `SwaggerParser.bundle()` read as it is: `return (await SwaggerParser.bundle(input)) as OpenAPI`. Nothing is called on it and it is bound to no name.',
+            })
           },
         }
       },
