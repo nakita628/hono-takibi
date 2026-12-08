@@ -630,3 +630,73 @@ const NodeSchema:z.ZodType<NodeType>&z.core.$ZodTypeDiscriminable=z.lazy(()=>z.o
 export const postShapesRoute=createRoute({method:"post",path:"/shapes",request:{body:{content:{'application/json':{schema:z.discriminatedUnion('kind',[LeafSchema,NodeSchema]).openapi({"discriminator":{"propertyName":"kind"}})}}}},responses:{200:{description:"OK"}}})`)
   })
 })
+
+// #416: an `x-` key of the Paths, Responses and Callback Objects is an extension, not an entry.
+// A webhook or a component is named by its key, whatever it starts with.
+describe('zodOpenAPIHono with Specification Extensions', () => {
+  it.concurrent('skips the x- keys of paths, responses and callbacks', () => {
+    const ok = { description: 'OK' }
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'ext', version: '1.0.0' },
+      paths: {
+        'x-vendor-object': { get: { responses: { default: ok } } },
+        'x-vendor-string': '/apis/registry/v2',
+        '/thing': {
+          post: {
+            responses: { '200': ok, 'x-vendor-object': { description: 'not a status code' } },
+            callbacks: {
+              onEvent: {
+                'x-cb': { post: { responses: { '200': ok } } },
+                '{$request.body#/url}': { post: { responses: { '200': ok, 'x-r': ok } } },
+              },
+              byRef: { $ref: '#/components/callbacks/Shared' },
+            },
+          },
+        },
+      },
+      webhooks: { 'x-hook': { post: { responses: { '200': ok, 'x-r': ok } } } },
+      components: {
+        pathItems: { Item: { get: { responses: { '200': ok, 'x-r': ok } } } },
+        callbacks: {
+          Shared: {
+            'x-cb': { post: { responses: { '200': ok } } },
+            '{$url}': { post: { responses: { 'x-r': ok, '200': ok } } },
+          },
+        },
+      },
+    } as unknown as OpenAPI
+    expect(zodOpenAPIHono(document, { exportCallbacks: true, exportPathItems: true }))
+      .toBe(`import{createRoute,z}from'@hono/zod-openapi'
+
+export const SharedCallback={"{$url}":{post:{responses:{200:{description:"OK"}}}}}
+
+export const ItemPathItem={get:{responses:{200:{description:"OK"}}}}
+
+export const postThingRoute=createRoute({method:"post",path:"/thing",responses:{200:{description:"OK"}},callbacks:{"onEvent":{"{$request.body#/url}":{post:{responses:{200:{description:"OK"}}}}},"byRef":SharedCallback}})
+
+export const xHookPostWebhook={method:"post",path:"/x-hook",responses:{200:{description:"OK"}}}`)
+  })
+})
+
+// #508: a path template parameter the document does not declare is still a path parameter.
+describe('zodOpenAPIHono with an undeclared path template parameter', () => {
+  it.concurrent('declares it after the declared ones, as a required string', () => {
+    const document = {
+      openapi: '3.1.0',
+      info: { title: 'undeclared', version: '1.0.0' },
+      paths: {
+        '/users/{user_id}/messages/{message_id}': {
+          parameters: [{ name: 'user_id', in: 'path', required: true, schema: { type: 'string' } }],
+          get: { responses: { '200': { description: 'ok' } } },
+        },
+        '/plain': { get: { responses: { '200': { description: 'ok' } } } },
+      },
+    } as unknown as OpenAPI
+    expect(zodOpenAPIHono(document)).toBe(`import{createRoute,z}from'@hono/zod-openapi'
+
+export const getUsersUserIdMessagesMessageIdRoute=createRoute({method:"get",path:"/users/{user_id}/messages/{message_id}",request:{params:z.object({user_id:z.string().openapi({param:{"name":"user_id","in":"path","required":true,"schema":{"type":"string"}}}),message_id:z.string().openapi({param:{"name":"message_id","in":"path","required":true,"schema":{"type":"string"}}})})},responses:{200:{description:"ok"}}})
+
+export const getPlainRoute=createRoute({method:"get",path:"/plain",responses:{200:{description:"ok"}}})`)
+  })
+})

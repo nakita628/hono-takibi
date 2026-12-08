@@ -13,6 +13,7 @@ import {
   isBinaryFile,
   isContentBody,
   isDiscriminableBranch,
+  isExtensionKey,
   isExamplesInput,
   isHttpMethod,
   isInheritedName,
@@ -225,6 +226,16 @@ describe('isOpenAPIPaths', () => {
         '/widgets': { get: { responses: {} } },
       }),
     ).toBe(true)
+  })
+})
+
+describe('isExtensionKey', () => {
+  it.concurrent('returns true for an x- key', () => {
+    expect(isExtensionKey('x-codegen-contextRoot')).toBe(true)
+  })
+
+  it.concurrent('returns false for a path', () => {
+    expect(isExtensionKey('/x-files')).toBe(false)
   })
 })
 

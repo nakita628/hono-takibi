@@ -10,6 +10,7 @@ import {
   isFormMediaType,
   isInheritedName,
   isMedia,
+  isExtensionKey,
   isOperation,
   isParameter,
   isParameterRef,
@@ -121,7 +122,7 @@ export function makeOperationResponses(
 ) {
   const result = Object.entries(responses ?? {})
     .map(([statusCode, response]) => {
-      if (!isResponses(response)) return undefined
+      if (isExtensionKey(statusCode) || !isResponses(response)) return undefined
       return `${/^\d+$/u.test(statusCode) ? statusCode : `'${statusCode}'`}:${makeResponses(response, readonly, schemas)}`
     })
     .filter((v) => v !== undefined)
@@ -276,6 +277,7 @@ export function makeLinkOrReference(linkOrReference: Link | Reference) {
 
 export function makeCallback(callback: Callbacks) {
   return Object.entries(callback)
+    .filter(([callbackKey]) => !isExtensionKey(callbackKey))
     .map(([callbackKey, pathItem]) => {
       if (isRefObject(pathItem)) {
         return `${JSON.stringify(callbackKey)}:${makeRef(pathItem.$ref)}`
@@ -321,7 +323,7 @@ export function makeCallbacks(
       }
       const nestedCode = Object.entries(pathItem)
         .map(([pathExpr, inner]) => {
-          if (!isRecord(inner)) return undefined
+          if (isExtensionKey(pathExpr) || !isRecord(inner)) return undefined
           const code = makeMethodsCode(inner)
           return code ? `${JSON.stringify(pathExpr)}:{${code}}` : undefined
         })
@@ -764,6 +766,23 @@ export function resolvePathItem(openapi: OpenAPI) {
 }
 
 /**
+ * The parameters a path template names and the operation does not declare as `in: path`:
+ * `id` for `GET /users/{id}` with no `id` in `parameters` (#508). Every template expression
+ * MUST correspond to a path parameter, so such a document is invalid, but it is met (Knock).
+ * Each is a required string, which is what the template says of it: Hono types `param` from
+ * the path only when a route declares none.
+ */
+function undeclaredTemplateParameters(
+  path: string,
+  declared: readonly Parameter[],
+): readonly Parameter[] {
+  const names = new Set(declared.filter((p) => p.in === 'path').map((p) => p.name))
+  return [...new Set([...path.matchAll(/\{([^}]+)\}/gu)].flatMap((match) => match[1] ?? []))]
+    .filter((name) => !names.has(name))
+    .map((name) => ({ name, in: 'path', required: true, schema: { type: 'string' } }))
+}
+
+/**
  * One `createRoute` entry per operation of the document, `getUsersRoute` for `GET /users`,
  * in the order the paths and then the methods stand. The parameters of the path item are
  * merged into those of the operation, `$ref`s resolved; an operation declares `responses`
@@ -776,14 +795,15 @@ export function makeRouteEntries(
   const resolve = resolveParameter(openapi)
   const resolveItem = resolvePathItem(openapi)
   return Object.entries(openapi.paths).flatMap(([path, pathItem]) => {
-    if (!isPathItemEntry(pathItem)) return []
+    if (isExtensionKey(path) || !isPathItemEntry(pathItem)) return []
     const resolved = resolveItem(pathItem)
     return HTTP_METHODS.flatMap((method) => {
       const operation = resolved[method]
       if (!operation?.responses) return []
-      const parameters = [...(resolved.parameters ?? []), ...(operation.parameters ?? [])]
+      const declared = [...(resolved.parameters ?? []), ...(operation.parameters ?? [])]
         .map(resolve)
         .filter((p) => p !== undefined)
+      const parameters = [...declared, ...undeclaredTemplateParameters(path, declared)]
       const effective = parameters.length > 0 ? { ...operation, parameters } : operation
       const properties = makeRouteProperties(
         path,

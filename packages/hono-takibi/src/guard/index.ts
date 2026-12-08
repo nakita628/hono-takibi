@@ -51,6 +51,15 @@ export function isInputPath(
 }
 
 /**
+ * A Specification Extension: an `x-` key. In the Paths, Responses and Callback Objects, which
+ * are maps that may be extended, such a key is not a path, a status code or an expression
+ * (#416).
+ */
+export function isExtensionKey(key: string) {
+  return key.startsWith('x-')
+}
+
+/**
  * A Paths Object: every path is a path item. A Specification Extension (`x-` key) is not a
  * path and may hold any value, a string included (`x-codegen-contextRoot: /apis/registry/v2`,
  * Apicurio Registry, #698).
@@ -59,8 +68,7 @@ export function isOpenAPIPaths(v: unknown): v is OpenAPIPaths {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
   return Object.entries(v).every(
     ([key, entry]) =>
-      key.startsWith('x-') ||
-      (typeof entry === 'object' && entry !== null && !Array.isArray(entry)),
+      isExtensionKey(key) || (typeof entry === 'object' && entry !== null && !Array.isArray(entry)),
   )
 }
 

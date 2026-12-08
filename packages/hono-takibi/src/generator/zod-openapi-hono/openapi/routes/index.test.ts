@@ -70,9 +70,9 @@ describe('routeCode', () => {
         },
       },
     } as OpenAPI)
-    const expected = `export const getUsersIdRoute=createRoute({method:"get",path:"/users/{id}",operationId:"getUser",responses:{200:{description:"OK"}}})
+    const expected = `export const getUsersIdRoute=createRoute({method:"get",path:"/users/{id}",operationId:"getUser",request:{params:z.object({id:z.string().openapi({param:{"name":"id","in":"path","required":true,"schema":{"type":"string"}}})})},responses:{200:{description:"OK"}}})
 
-export const putUsersIdRoute=createRoute({method:"put",path:"/users/{id}",operationId:"updateUser",responses:{200:{description:"OK"}}})`
+export const putUsersIdRoute=createRoute({method:"put",path:"/users/{id}",operationId:"updateUser",request:{params:z.object({id:z.string().openapi({param:{"name":"id","in":"path","required":true,"schema":{"type":"string"}}})})},responses:{200:{description:"OK"}}})`
     expect(result).toBe(expected)
   })
 
@@ -100,7 +100,7 @@ export const putUsersIdRoute=createRoute({method:"put",path:"/users/{id}",operat
         },
       },
     } as OpenAPI)
-    const expected = `export const getUsersIdRoute=createRoute({method:"get",path:"/users/{id}",operationId:"getUser",responses:{200:{description:"OK"}}})`
+    const expected = `export const getUsersIdRoute=createRoute({method:"get",path:"/users/{id}",operationId:"getUser",request:{params:z.object({id:z.string().openapi({param:{"name":"id","in":"path","required":true,"schema":{"type":"string"}}})})},responses:{200:{description:"OK"}}})`
     expect(result).toBe(expected)
   })
 
