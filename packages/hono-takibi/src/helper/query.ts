@@ -1593,9 +1593,7 @@ export function makeQueryHooks(
     if (!isOpenAPIPaths(pathsMaybe)) {
       return yield* new GenerateError({ message: 'Invalid OpenAPI paths' })
     }
-    const componentsParameters = openAPI.components?.parameters ?? {}
-    const componentsRequestBodies = openAPI.components?.requestBodies ?? {}
-    const deps = makeOperationDeps(clientName, componentsParameters, componentsRequestBodies)
+    const deps = makeOperationDeps(clientName, openAPI)
     // An operation of a split application is called through the client of its group, and
     // through the client of the application when it belongs to none.
     const clientOf = (route: string, tags: readonly string[] | undefined, method: string) => {

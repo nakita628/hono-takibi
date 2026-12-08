@@ -82,7 +82,7 @@ function pointerSegments(ref: string): readonly string[] {
  * `{ $ref: '#/components/schemas/Fulu.SignedBlockContents' }`, Ethereum Beacon API, #499).
  * A chain of references that comes back to itself names nothing.
  */
-function resolvePointer(document: OpenAPI, ref: string): unknown {
+export function resolvePointer(document: OpenAPI, ref: string): unknown {
   return locatePointer(document, ref).node
 }
 

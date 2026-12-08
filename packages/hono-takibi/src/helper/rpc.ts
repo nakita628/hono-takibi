@@ -9,28 +9,28 @@ import {
   isSchemaProperty,
   isValidIdent,
 } from '../guard/index.js'
+import type { OpenAPI } from '../openapi/index.js'
 import { toHonoPath } from '../utils/index.js'
+import { resolvePointer } from './pointer.js'
 
 function makeEscaped(s: string) {
   return s.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
 }
 
-function refParamName(refLike: unknown) {
-  const ref =
-    typeof refLike === 'string' ? refLike : isRefObject(refLike) ? refLike.$ref : undefined
-  const m = ref?.match(/^#\/components\/parameters\/(.+)$/u)
-  return m ? m[1] : undefined
-}
-
-function makeResolveParameter(componentsParameters: { readonly [k: string]: unknown }) {
+/**
+ * Resolves a parameter of the document: one written in place is itself, and a `$ref` is what
+ * its pointer names. A bundler keeps a parameter two operations load from one external file
+ * on the first and points the other at it (`#/paths/~1items/get/parameters/0`, #697), so the
+ * pointer is read wherever it leads, not in `components.parameters` alone.
+ */
+function makeResolveParameter(document: OpenAPI) {
   return (
     p: unknown,
   ):
     | { name: string; in: 'path' | 'query' | 'header' | 'cookie'; required?: boolean }
     | undefined => {
     if (isParameterObject(p)) return p
-    const name = refParamName(p)
-    const cand = name ? componentsParameters[name] : undefined
+    const cand = isRefObject(p) ? resolvePointer(document, p.$ref) : undefined
     return isParameterObject(cand) ? cand : undefined
   }
 }
@@ -174,13 +174,9 @@ export function parsePathItem(rawItem: { readonly [k: string]: unknown }): {
   } as const
 }
 
-export function makeOperationDeps(
-  clientName: string,
-  componentsParameters: { readonly [k: string]: unknown },
-  componentsRequestBodies: { readonly [k: string]: unknown },
-) {
-  const toParameterLikes = makeToParameterLikes(makeResolveParameter(componentsParameters))
-  const pickAllBodyInfo = makePickAllBodyInfo(componentsRequestBodies)
+export function makeOperationDeps(clientName: string, document: OpenAPI) {
+  const toParameterLikes = makeToParameterLikes(makeResolveParameter(document))
+  const pickAllBodyInfo = makePickAllBodyInfo(document.components?.requestBodies ?? {})
   return { client: clientName, toParameterLikes, pickAllBodyInfo } as const
 }
 

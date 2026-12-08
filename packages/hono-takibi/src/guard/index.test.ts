@@ -216,6 +216,16 @@ describe('isOpenAPIPaths', () => {
   it.concurrent('returns false for string', () => {
     expect(isOpenAPIPaths('paths')).toBe(false)
   })
+
+  // #698: a Specification Extension of the Paths Object is not a path, whatever it holds.
+  it.concurrent('returns true for paths with a string-valued x- extension', () => {
+    expect(
+      isOpenAPIPaths({
+        'x-codegen-contextRoot': '/apis/registry/v2',
+        '/widgets': { get: { responses: {} } },
+      }),
+    ).toBe(true)
+  })
 })
 
 describe('isRefObject', () => {

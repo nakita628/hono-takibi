@@ -50,10 +50,17 @@ export function isInputPath(
   )
 }
 
+/**
+ * A Paths Object: every path is a path item. A Specification Extension (`x-` key) is not a
+ * path and may hold any value, a string included (`x-codegen-contextRoot: /apis/registry/v2`,
+ * Apicurio Registry, #698).
+ */
 export function isOpenAPIPaths(v: unknown): v is OpenAPIPaths {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
-  return Object.values(v).every(
-    (entry) => typeof entry === 'object' && entry !== null && !Array.isArray(entry),
+  return Object.entries(v).every(
+    ([key, entry]) =>
+      key.startsWith('x-') ||
+      (typeof entry === 'object' && entry !== null && !Array.isArray(entry)),
   )
 }
 

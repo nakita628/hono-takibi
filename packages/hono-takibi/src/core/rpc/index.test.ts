@@ -1215,6 +1215,98 @@ describe('rpc (error behavior)', () => {
   })
 })
 
+describe('rpc (the document as the bundler writes it)', () => {
+  // #697: a parameter two operations load from one external file is kept on the first, and
+  // the second points at it. The second takes `args` like the first.
+  it('takes args for a parameter that is a $ref to the parameter of another operation', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-rpc-parameter-pointer-'))
+    try {
+      const out = path.join(dir, 'rpc.ts')
+      const openAPI = {
+        openapi: '3.0.3',
+        info: { title: 'Shared external parameter', version: '1.0.0' },
+        paths: {
+          '/items': {
+            get: {
+              operationId: 'listItems',
+              parameters: [
+                { name: 'offset', in: 'query', required: false, schema: { type: 'number' } },
+              ],
+              responses: { '200': { description: 'ok' } },
+            },
+          },
+          '/tasks': {
+            get: {
+              operationId: 'listTasks',
+              parameters: [{ $ref: '#/paths/~1items/get/parameters/0' }],
+              responses: { '200': { description: 'ok' } },
+            },
+          },
+        },
+      } as OpenAPI
+
+      await Effect.runPromise(
+        Effect.provide(rpc(openAPI, out, '../client', 'client', true), NodeFileSystem.layer),
+      )
+
+      expect(fs.readFileSync(out, 'utf8'))
+        .toBe(`import type { InferRequestType, ClientRequestOptions } from 'hono/client'
+import { parseResponse } from 'hono/client'
+import { client } from '../client'
+
+export async function getItems(
+  args: InferRequestType<typeof client.items.$get>,
+  options?: ClientRequestOptions,
+) {
+  return await parseResponse(client.items.$get(args, options))
+}
+
+export async function getTasks(
+  args: InferRequestType<typeof client.tasks.$get>,
+  options?: ClientRequestOptions,
+) {
+  return await parseResponse(client.tasks.$get(args, options))
+}
+`)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // #698: a Specification Extension of the Paths Object is not a path, and may be a string.
+  it('skips a string-valued x- extension under paths', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-rpc-paths-extension-'))
+    try {
+      const out = path.join(dir, 'rpc.ts')
+      const openAPI = {
+        openapi: '3.0.2',
+        info: { title: 'Example', version: '1.0.0' },
+        paths: {
+          'x-codegen-contextRoot': '/apis/registry/v2',
+          '/widgets': {
+            get: { operationId: 'listWidgets', responses: { '200': { description: 'ok' } } },
+          },
+        },
+      } as unknown as OpenAPI
+
+      await Effect.runPromise(
+        Effect.provide(rpc(openAPI, out, '../client', 'client'), NodeFileSystem.layer),
+      )
+
+      expect(fs.readFileSync(out, 'utf8'))
+        .toBe(`import type { ClientRequestOptions } from 'hono/client'
+import { client } from '../client'
+
+export async function getWidgets(options?: ClientRequestOptions) {
+  return await client.widgets.$get(undefined, options)
+}
+`)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('rpc (query method)', () => {
   it('wraps an OpenAPI 3.2 QUERY operation as client.x.$query', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-rpc-query-method-'))

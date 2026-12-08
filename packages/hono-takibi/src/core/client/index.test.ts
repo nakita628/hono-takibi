@@ -196,6 +196,59 @@ export const client = hcWithType(config.API_URL)
   })
 })
 
+describe('client: a Specification Extension under paths', () => {
+  // #698: an `x-` key of the Paths Object is not a path, and may hold a string.
+  // #698: Paths Object の `x-` キーはパスではなく、文字列を持つこともある。
+  it('writes the client for a document whose paths hold a string-valued x- extension', async () => {
+    const file = path.join(makeDir(), 'client.ts')
+    const extended = {
+      openapi: '3.0.2',
+      info: { title: 'Example', version: '1.0.0' },
+      paths: {
+        'x-codegen-contextRoot': '/apis/registry/v2',
+        '/widgets': { get: { responses: ok } },
+      },
+    } as unknown as OpenAPI
+    await Effect.runPromise(
+      Effect.provide(client(extended, file, './index', '/', '/', undefined), NodeFileSystem.layer),
+    )
+    expect(fs.readFileSync(file, 'utf8')).toBe(`import { hc } from 'hono/client'
+import type { api } from './index'
+
+type Client = ReturnType<typeof hc<typeof api>>
+
+const hcWithType = (...args: Parameters<typeof hc>): Client => hc<typeof api>(...args)
+
+export const client = hcWithType('/')
+`)
+  })
+
+  it('groups the routes of such a document', async () => {
+    const file = path.join(makeDir(), 'client.ts')
+    const extended = {
+      openapi: '3.0.2',
+      info: { title: 'Example', version: '1.0.0' },
+      paths: {
+        'x-codegen-contextRoot': '/apis/registry/v2',
+        '/widgets': { get: { responses: ok } },
+      },
+    } as unknown as OpenAPI
+    await Effect.runPromise(
+      Effect.provide(client(extended, file, './index', '/', '/', byTag), NodeFileSystem.layer),
+    )
+    expect(fs.readFileSync(file, 'utf8')).toBe(`import { hc } from 'hono/client'
+import type { widgets } from './index'
+
+type WidgetsClient = ReturnType<typeof hc<typeof widgets>>
+
+const hcWidgetsWithType = (...args: Parameters<typeof hc>): WidgetsClient =>
+  hc<typeof widgets>(...args)
+
+export const widgetsClient = hcWidgetsWithType('/')
+`)
+  })
+})
+
 describe('client: the base path', () => {
   // The type holds the paths of the document, so there is nothing to step into.
   // 型はドキュメントのパスをそのまま持つため、降りる階層がない。

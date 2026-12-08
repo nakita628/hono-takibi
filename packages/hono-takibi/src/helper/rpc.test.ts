@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
+import type { OpenAPI } from '../openapi/index.js'
 import { formatPath, makeOperationDeps, operationHasArgs, parsePathItem } from './rpc.js'
 
 /* ═══════════════════════════════════ formatPath ═══════════════════════════════════ */
@@ -148,19 +149,19 @@ describe('parsePathItem', () => {
 
 describe('makeOperationDeps', () => {
   it.concurrent('creates deps with client name', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     expect(deps.client).toBe('client')
     expect(typeof deps.toParameterLikes).toBe('function')
     expect(typeof deps.pickAllBodyInfo).toBe('function')
   })
 
   it.concurrent('toParameterLikes returns empty array for undefined', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     expect(deps.toParameterLikes(undefined)).toStrictEqual([])
   })
 
   it.concurrent('toParameterLikes resolves inline parameters', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const result = deps.toParameterLikes([
       { name: 'id', in: 'path', required: true },
       { name: 'page', in: 'query' },
@@ -172,23 +173,61 @@ describe('makeOperationDeps', () => {
   })
 
   it.concurrent('toParameterLikes resolves $ref parameters', () => {
-    const deps = makeOperationDeps(
-      'client',
-      { userId: { name: 'userId', in: 'path', required: true } },
-      {},
-    )
+    const deps = makeOperationDeps('client', {
+      paths: {},
+      components: {
+        parameters: {
+          userId: { name: 'userId', in: 'path', required: true, schema: { type: 'string' } },
+        },
+      },
+    })
     const result = deps.toParameterLikes([{ $ref: '#/components/parameters/userId' }])
-    expect(result).toStrictEqual([{ name: 'userId', in: 'path', required: true }])
+    expect(result).toStrictEqual([
+      { name: 'userId', in: 'path', required: true, schema: { type: 'string' } },
+    ])
+  })
+
+  // #697: `SwaggerParser.bundle()` keeps a parameter two operations load from one external
+  // file on the first operation, and points the second at it.
+  it.concurrent('toParameterLikes resolves a $ref to the parameter of another operation', () => {
+    const deps = makeOperationDeps('client', {
+      paths: {
+        '/items': {
+          get: {
+            parameters: [
+              { name: 'offset', in: 'query', required: false, schema: { type: 'number' } },
+            ],
+            responses: { 200: { description: 'ok' } },
+          },
+        },
+        '/tasks': {
+          get: {
+            parameters: [{ $ref: '#/paths/~1items/get/parameters/0' }],
+            responses: { 200: { description: 'ok' } },
+          },
+        },
+      },
+    } as OpenAPI)
+    const result = deps.toParameterLikes([{ $ref: '#/paths/~1items/get/parameters/0' }])
+    expect(result).toStrictEqual([
+      { name: 'offset', in: 'query', required: false, schema: { type: 'number' } },
+    ])
+  })
+
+  it.concurrent('toParameterLikes drops a $ref that names nothing', () => {
+    const deps = makeOperationDeps('client', { paths: {} })
+    const result = deps.toParameterLikes([{ $ref: '#/paths/~1items/get/parameters/0' }])
+    expect(result).toStrictEqual([])
   })
 
   it.concurrent('pickAllBodyInfo returns undefined for no requestBody', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const result = deps.pickAllBodyInfo({ responses: {} })
     expect(result).toBeUndefined()
   })
 
   it.concurrent('pickAllBodyInfo detects JSON body', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const result = deps.pickAllBodyInfo({
       requestBody: {
         content: {
@@ -204,7 +243,7 @@ describe('makeOperationDeps', () => {
   })
 
   it.concurrent('pickAllBodyInfo detects form body', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const result = deps.pickAllBodyInfo({
       requestBody: {
         content: {
@@ -220,17 +259,18 @@ describe('makeOperationDeps', () => {
   })
 
   it.concurrent('pickAllBodyInfo resolves $ref requestBody', () => {
-    const deps = makeOperationDeps(
-      'client',
-      {},
-      {
-        UserBody: {
-          content: {
-            'application/json': { schema: { type: 'object' } },
+    const deps = makeOperationDeps('client', {
+      paths: {},
+      components: {
+        requestBodies: {
+          UserBody: {
+            content: {
+              'application/json': { schema: { type: 'object' } },
+            },
           },
         },
       },
-    )
+    })
     const result = deps.pickAllBodyInfo({
       requestBody: { $ref: '#/components/requestBodies/UserBody' },
       responses: {},
@@ -246,21 +286,21 @@ describe('makeOperationDeps', () => {
 
 describe('operationHasArgs', () => {
   it.concurrent('returns true when path parameters exist', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = { parameters: [{ name: 'id', in: 'path', required: true }] }
     const op = { responses: {} }
     expect(operationHasArgs(item, op, deps)).toBe(true)
   })
 
   it.concurrent('returns true when query parameters exist', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = {}
     const op = { parameters: [{ name: 'page', in: 'query' }], responses: {} }
     expect(operationHasArgs(item, op, deps)).toBe(true)
   })
 
   it.concurrent('returns true when requestBody exists', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = {}
     const op = {
       requestBody: {
@@ -272,35 +312,35 @@ describe('operationHasArgs', () => {
   })
 
   it.concurrent('returns false when no parameters and no body', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = {}
     const op = { responses: {} }
     expect(operationHasArgs(item, op, deps)).toBe(false)
   })
 
   it.concurrent('returns true when header parameters exist', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = {}
     const op = { parameters: [{ name: 'X-API-Key', in: 'header' }], responses: {} }
     expect(operationHasArgs(item, op, deps)).toBe(true)
   })
 
   it.concurrent('returns true when cookie parameters exist', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = {}
     const op = { parameters: [{ name: 'session', in: 'cookie' }], responses: {} }
     expect(operationHasArgs(item, op, deps)).toBe(true)
   })
 
   it.concurrent('returns true when both path and op params exist', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = { parameters: [{ name: 'id', in: 'path', required: true }] }
     const op = { parameters: [{ name: 'page', in: 'query' }], responses: {} }
     expect(operationHasArgs(item, op, deps)).toBe(true)
   })
 
   it.concurrent('returns true for form body', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = {}
     const op = {
       requestBody: {
@@ -312,7 +352,7 @@ describe('operationHasArgs', () => {
   })
 
   it.concurrent('returns false for $ref requestBody with missing component', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = {}
     const op = {
       requestBody: { $ref: '#/components/requestBodies/NonExistent' },
@@ -322,7 +362,12 @@ describe('operationHasArgs', () => {
   })
 
   it.concurrent('returns true for $ref parameters resolved from components', () => {
-    const deps = makeOperationDeps('client', { pageParam: { name: 'page', in: 'query' } }, {})
+    const deps = makeOperationDeps('client', {
+      paths: {},
+      components: {
+        parameters: { pageParam: { name: 'page', in: 'query', schema: { type: 'integer' } } },
+      },
+    })
     const item = {}
     const op = {
       parameters: [{ $ref: '#/components/parameters/pageParam' }],
@@ -332,7 +377,7 @@ describe('operationHasArgs', () => {
   })
 
   it.concurrent('returns false when parameters array is empty', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const item = { parameters: [] }
     const op = { parameters: [], responses: {} }
     expect(operationHasArgs(item, op, deps)).toBe(false)
@@ -369,7 +414,7 @@ describe('Use Case: REST API CRUD patterns', () => {
   })
 
   it.concurrent('detects CRUD operations with bodies vs without', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
 
     // GET (no body) with path param → has args
     const getOp = { parameters: [{ name: 'id', in: 'path', required: true }], responses: {} }
@@ -394,7 +439,7 @@ describe('Use Case: REST API CRUD patterns', () => {
 
 describe('Use Case: File upload with multipart form', () => {
   it.concurrent('detects form-data and url-encoded body types', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
 
     // multipart/form-data
     const multipartOp = {
@@ -424,7 +469,7 @@ describe('Use Case: File upload with multipart form', () => {
   })
 
   it.concurrent('handles mixed content types', () => {
-    const deps = makeOperationDeps('client', {}, {})
+    const deps = makeOperationDeps('client', { paths: {} })
     const mixedOp = {
       requestBody: {
         content: {
@@ -502,13 +547,19 @@ describe('Use Case: OpenAPI path item parsing', () => {
 
 describe('makeOperationDeps pickAllBodyInfo $ref resolution', () => {
   it('falls back to application/json when a referenced requestBody has no content', () => {
-    const deps = makeOperationDeps('client', {}, { Empty: { description: 'no content' } })
+    const deps = makeOperationDeps('client', {
+      paths: {},
+      components: { requestBodies: { Empty: { description: 'no content' } } },
+    })
     expect(
       deps.pickAllBodyInfo({ requestBody: { $ref: '#/components/requestBodies/Empty' } }),
     ).toStrictEqual({ form: [], json: [{ contentType: 'application/json' }] })
   })
   it('returns undefined when the referenced requestBody is missing', () => {
-    const deps = makeOperationDeps('client', {}, { Empty: { description: 'no content' } })
+    const deps = makeOperationDeps('client', {
+      paths: {},
+      components: { requestBodies: { Empty: { description: 'no content' } } },
+    })
     expect(
       deps.pickAllBodyInfo({ requestBody: { $ref: '#/components/requestBodies/Nope' } }),
     ).toBeUndefined()
