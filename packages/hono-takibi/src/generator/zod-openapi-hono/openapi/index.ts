@@ -1,11 +1,10 @@
-import { normalizeOpenAPI } from '../../../helper/document.js'
 import type { OpenAPI } from '../../../openapi/index.js'
 import { componentsCode } from './components/index.js'
 import { routeCode } from './routes/index.js'
 import { webhookCode } from './webhooks/index.js'
 
 export function zodOpenAPIHono(
-  document: OpenAPI,
+  openapi: OpenAPI,
   options: {
     readonly readonly?: boolean
     readonly exportSchemas?: boolean
@@ -25,10 +24,6 @@ export function zodOpenAPIHono(
     readonly exportMediaTypesTypes?: boolean
   } = {},
 ) {
-  // A `$ref` into `paths` (or anywhere but a component) names no declaration: it is written
-  // out where it stands, or declared as a component when it is recursive. Two components whose
-  // names would make one identifier are told apart, and an `x-` key of `paths` is no path.
-  const openapi = normalizeOpenAPI(document)
   const components = openapi.components
     ? componentsCode(openapi.components, { ...options, document: openapi })
     : ''

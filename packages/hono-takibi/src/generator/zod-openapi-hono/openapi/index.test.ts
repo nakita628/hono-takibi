@@ -516,52 +516,6 @@ export const orderStatusChangedPostWebhook={method:"post",path:"/orderStatusChan
   })
 })
 
-// #368: two schemas whose names make one identifier
-describe('zodOpenAPIHono component names that collide', () => {
-  it('declares both schemas and refers to the right one', () => {
-    const spec = {
-      openapi: '3.0.3',
-      info: { title: 'collide', version: '1.0.0' },
-      paths: {
-        '/sinkholes': {
-          get: {
-            responses: {
-              '200': {
-                description: 'OK',
-                content: {
-                  'application/json': {
-                    schema: { $ref: '#/components/schemas/api_response_common_failure' },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-      components: {
-        schemas: {
-          'api-response-common-failure': {
-            type: 'object',
-            required: ['success'],
-            properties: { success: { type: 'boolean' } },
-          },
-          api_response_common_failure: {
-            allOf: [{ $ref: '#/components/schemas/api-response-common-failure' }],
-          },
-        },
-      },
-    } as OpenAPI
-    const code = zodOpenAPIHono(spec)
-    expect(code).toBe(`import{createRoute,z}from'@hono/zod-openapi'
-
-const ApiResponseCommonFailureSchema=z.object({success:z.boolean()}).openapi({"required":["success"]}).openapi('ApiResponseCommonFailure')
-
-const ApiResponseCommonFailure2Schema=ApiResponseCommonFailureSchema.openapi('ApiResponseCommonFailure2')
-
-export const getSinkholesRoute=createRoute({method:"get",path:"/sinkholes",responses:{200:{description:"OK",content:{'application/json':{schema:ApiResponseCommonFailure2Schema}}}}})`)
-  })
-})
-
 // #394: a default beside a reference in a body is read against the component, as in a component
 describe('zodOpenAPIHono bodies read the components', () => {
   it('drops a default of a body property that is not a value of the referenced component', () => {
@@ -674,73 +628,5 @@ const LeafSchema=z.object({kind:z.literal("leaf")}).openapi({"required":["kind"]
 const NodeSchema:z.ZodType<NodeType>&z.core.$ZodTypeDiscriminable=z.lazy(()=>z.object({kind:z.literal("node"),child:NodeSchema.exactOptional()}).openapi({"required":["kind"]})).openapi('Node')
 
 export const postShapesRoute=createRoute({method:"post",path:"/shapes",request:{body:{content:{'application/json':{schema:z.discriminatedUnion('kind',[LeafSchema,NodeSchema]).openapi({"discriminator":{"propertyName":"kind"}})}}}},responses:{200:{description:"OK"}}})`)
-  })
-})
-
-// #499: a `$ref` that points inside a component schema is the schema found there, not the
-// component: it is declared as a component of its own.
-describe('zodOpenAPIHono with a $ref into a component schema', () => {
-  const document = {
-    openapi: '3.1.0',
-    info: { title: 'deep-pointer-repro', version: '1.0.0' },
-    paths: {
-      '/a': {
-        get: {
-          responses: {
-            '200': {
-              description: 'ok',
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      fee: { $ref: '#/components/schemas/Block/properties/fee' },
-                      tag: { $ref: '#/components/schemas/Block/properties/tags/items' },
-                      base: { $ref: '#/components/schemas/Derived/allOf/0' },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    components: {
-      schemas: {
-        Block: {
-          type: 'object',
-          properties: {
-            fee: { type: 'string', pattern: '^[0-9]+$' },
-            tags: { type: 'array', items: { type: 'string', pattern: '^[a-z]+$' } },
-          },
-        },
-        Derived: {
-          allOf: [
-            { type: 'object', properties: { id: { type: 'string' } } },
-            { type: 'object', properties: { extra: { type: 'string' } } },
-          ],
-        },
-      },
-    },
-  } as OpenAPI
-
-  it.concurrent('declares the property, the items and the allOf member once, and names them', () => {
-    const code = zodOpenAPIHono(document)
-    expect(code).toBe(
-      `import{createRoute,z}from'@hono/zod-openapi'
-
-const BlockFeeSchema=z.string().regex(/^[0-9]+$/).openapi('BlockFee')
-
-const BlockTagsItemsSchema=z.string().regex(/^[a-z]+$/).openapi('BlockTagsItems')
-
-const BlockSchema=z.object({fee:BlockFeeSchema.exactOptional(),tags:z.array(BlockTagsItemsSchema).exactOptional()}).openapi({"required":[]}).openapi('Block')
-
-const DerivedAllOf0Schema=z.object({id:z.string().exactOptional()}).openapi({"required":[]}).openapi('DerivedAllOf0')
-
-const DerivedSchema=DerivedAllOf0Schema.and(z.object({extra:z.string().exactOptional()}).openapi({"required":[]})).openapi('Derived')
-
-export const getARoute=createRoute({method:"get",path:"/a",responses:{200:{description:"ok",content:{'application/json':{schema:z.object({fee:BlockFeeSchema.exactOptional(),tag:BlockTagsItemsSchema.exactOptional(),base:DerivedAllOf0Schema.exactOptional()}).openapi({"required":[]})}}}}})`,
-    )
   })
 })

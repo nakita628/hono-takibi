@@ -790,7 +790,7 @@ export default defineConfig({
       {
         // Purpose: `openapi` reads a document and returns it as it was read. It imports nothing
         //          of this package, so no step that rewrites the document can be brought in.
-        // NG:      import { withTemplateParameters } from '../helper/document.js'
+        // NG:      import { isRecord } from '../guard/index.js'
         // OK:      import SwaggerParser from '@apidevtools/swagger-parser'
         files: ['src/openapi/**'],
         rules: {
