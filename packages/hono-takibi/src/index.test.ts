@@ -869,23 +869,16 @@ export const postItemsIdRoute = createRoute({
   method: 'post',
   path: '/items/{id}',
   operationId: 'createItem',
-  request: {
-    params: z.object({
-      id: z
-        .string()
-        .openapi({ param: { name: 'id', in: 'path', required: true, schema: { type: 'string' } } }),
-    }),
-    body: ItemBodyRequestBody,
-  },
+  request: { body: ItemBodyRequestBody },
   responses: { 201: { description: 'Created' } },
   callbacks: { onCreated: OnCreatedCallback },
 })
 `)
   })
 
-  // #508: a path template parameter the document does not declare. The routes declare it;
-  // the document reaches the other generators as it was read, so the rpc client does not.
-  it('declares the path parameters a template names in the routes, not in the rpc client', () => {
+  // #508: a path template parameter the document does not declare. The document reaches
+  // every generator as it was read, so neither the routes nor the rpc client declare it.
+  it('declares no path parameter the document does not declare', () => {
     const undeclaredOpenAPI = {
       openapi: '3.1.0',
       info: { title: 'undeclared-path-param-repro', version: '1.0.0' },
@@ -915,13 +908,6 @@ export const postItemsIdRoute = createRoute({
 export const getUsersIdRoute = createRoute({
   method: 'get',
   path: '/users/{id}',
-  request: {
-    params: z.object({
-      id: z
-        .string()
-        .openapi({ param: { name: 'id', in: 'path', required: true, schema: { type: 'string' } } }),
-    }),
-  },
   responses: { 200: { description: 'ok' } },
 })
 
@@ -934,11 +920,6 @@ export const getUsersUserIdMessagesMessageIdRoute = createRoute({
         .string()
         .openapi({
           param: { name: 'user_id', in: 'path', required: true, schema: { type: 'string' } },
-        }),
-      message_id: z
-        .string()
-        .openapi({
-          param: { name: 'message_id', in: 'path', required: true, schema: { type: 'string' } },
         }),
     }),
   },
