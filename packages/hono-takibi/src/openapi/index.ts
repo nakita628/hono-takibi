@@ -14,6 +14,13 @@ class OpenAPIError extends Data.TaggedError('OpenAPIError')<{
   readonly message: string
 }> {}
 
+/**
+ * Reads the document, and returns it as it was read: what `SwaggerParser.bundle()` gives for
+ * a yaml or json document, what the TypeSpec emitter gives for a `.tsp` one. Nothing is
+ * resolved, declared or written out here afterwards; `custom/openapi-as-read` and the import
+ * rule of this directory keep it so. A generator that needs the document in another shape
+ * reads it that way itself.
+ */
 export function parseOpenAPI(
   input:
     | `${string}.yaml`
