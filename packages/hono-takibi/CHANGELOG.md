@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.35.26](https://github.com/nakita628/hono-takibi/compare/v0.35.25...v0.35.26) (2026-12-08)
+
+
+### Bug Fixes
+
+* **client:** skip an `x-` extension of `paths`, and read a parameter `$ref` wherever it points ([#715](https://github.com/nakita628/hono-takibi/issues/715)) ([5579350](https://github.com/nakita628/hono-takibi/commit/557935048eb3f03eb8bcabe619450b54f1bdce75))
+* **deps:** update dependency @effect/platform-node to v4.1.7 ([#703](https://github.com/nakita628/hono-takibi/issues/703)) ([5d44321](https://github.com/nakita628/hono-takibi/commit/5d44321ddfb019f66cd4164daf1bed787fd4d642))
+* **deps:** update dependency effect to v4.1.7 ([#704](https://github.com/nakita628/hono-takibi/issues/704)) ([0a4dc81](https://github.com/nakita628/hono-takibi/commit/0a4dc810a784527830be9b3348da428f6c36ebbe))
+
 ## [0.35.25](https://github.com/nakita628/hono-takibi/compare/v0.35.24...v0.35.25) (2026-12-04)
 
 
