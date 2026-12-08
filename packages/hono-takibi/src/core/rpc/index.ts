@@ -145,9 +145,7 @@ export function rpc(
       return yield* new GenerateError({ message: 'Invalid OpenAPI paths' })
     }
     const hasBasePath = basePath !== undefined && basePath !== '/'
-    const componentsParameters = openAPI.components?.parameters ?? {}
-    const componentsRequestBodies = openAPI.components?.requestBodies ?? {}
-    const deps = makeOperationDeps(clientName, componentsParameters, componentsRequestBodies)
+    const deps = makeOperationDeps(clientName, openAPI)
     const operationCodes = makeOperationCodes(
       paths,
       deps,
