@@ -11,7 +11,7 @@ import SwaggerParser from '@apidevtools/swagger-parser'
 import { Data, Effect } from 'effect'
 
 import { isPathItemEntry, isPathItemRef, isRecord } from '../guard/index.js'
-import { withTemplateParameters } from '../helper/document.js'
+import { inlineParameterPointers, withTemplateParameters } from '../helper/document.js'
 
 class OpenAPIError extends Data.TaggedError('OpenAPIError')<{
   readonly message: string
@@ -64,13 +64,14 @@ export function parseOpenAPI(
 }
 
 /**
- * The document every generator is given: the path items written out, then the parameters a
- * path template names without declaring them declared (#683). Only the routes declared such
- * a parameter, so the rpc client and the hooks passed `undefined` to a route that takes
- * `param` and did not compile, and the type, the mock and the docs left it out.
+ * The document every generator is given: the path items written out, the parameters that
+ * are a `$ref` to another operation's written out (#697), then the parameters a path template
+ * names without declaring them declared (#683). Only the routes declared such a parameter, so
+ * the rpc client and the hooks passed `undefined` to a route that takes `param` or `query`
+ * and did not compile, and the type, the mock and the docs left it out.
  */
 function asRead(document: OpenAPI): OpenAPI {
-  return withTemplateParameters(withPathItems(document))
+  return withTemplateParameters(inlineParameterPointers(withPathItems(document)))
 }
 
 /**

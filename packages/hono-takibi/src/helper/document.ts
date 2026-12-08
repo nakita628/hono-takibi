@@ -9,6 +9,9 @@ import {
   resolveEmbeddedRefs,
 } from './pointer.js'
 
+// Read where the document is read, which imports this module alone.
+export { inlineParameterPointers } from './pointer.js'
+
 /**
  * The document as every generator reads it: the pointers of an embedded schema resource read
  * against the resource, the schemas pointed at inside a component schema declared as

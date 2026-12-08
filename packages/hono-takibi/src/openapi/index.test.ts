@@ -193,6 +193,62 @@ describe('parseOpenAPI', () => {
     }
   })
 
+  it.concurrent("writes out a parameter that is a `$ref` to another operation's (#697)", async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
+    const input = `${directory}/openapi.json` as const
+    const info = { title: 'Test API', version: '1.0.0' }
+    const ok = { '200': { description: 'ok' } }
+    const f = { name: 'f', in: 'query', schema: { type: 'string', enum: ['json', 'html'] } }
+    const id = { name: 'id', in: 'path', required: true, schema: { type: 'integer' } }
+    const components = { parameters: { Limit: { name: 'limit', in: 'query' } } }
+    fs.writeFileSync(
+      input,
+      JSON.stringify({
+        openapi: '3.0.4',
+        info,
+        paths: {
+          '/': { get: { parameters: [f], responses: ok } },
+          '/conformance': {
+            get: {
+              parameters: [
+                { $ref: '#/paths/~1/get/parameters/0' },
+                { $ref: '#/components/parameters/Limit' },
+              ],
+              responses: ok,
+            },
+          },
+          '/users/{id}': { get: { parameters: [id], responses: ok } },
+          '/users/{id}/posts': {
+            get: {
+              parameters: [{ $ref: '#/paths/~1users~1%7Bid%7D/get/parameters/0' }],
+              responses: ok,
+            },
+          },
+        },
+        components,
+      }),
+    )
+    try {
+      await expect(
+        Effect.runPromise(Effect.provide(parseOpenAPI(input), NodeFileSystem.layer)),
+      ).resolves.toStrictEqual({
+        openapi: '3.0.4',
+        info,
+        paths: {
+          '/': { get: { parameters: [f], responses: ok } },
+          '/conformance': {
+            get: { parameters: [f, { $ref: '#/components/parameters/Limit' }], responses: ok },
+          },
+          '/users/{id}': { get: { parameters: [id], responses: ok } },
+          '/users/{id}/posts': { get: { parameters: [id], responses: ok } },
+        },
+        components,
+      })
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
   it.concurrent('should return err for a YAML file that will not parse', async () => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-openapi-'))
     const input = `${directory}/broken.yaml` as const

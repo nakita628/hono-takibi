@@ -45,6 +45,43 @@ export function inlinePointerRefs(document: OpenAPI): OpenAPI {
   }
 }
 
+/**
+ * Writes out every entry of a `parameters` list that is a `$ref` to anything but a component:
+ * `{ $ref: '#/paths/~1/get/parameters/0' }`, which a bundler writes when a second operation
+ * uses a parameter the first one read from another file (OGC API - EDR, #697). Only the
+ * routes wrote such a reference out, so the route declared `query.f` while the rpc client
+ * and the hooks passed `undefined`, and the type and the mock left the parameter out. A
+ * pointer that names nothing, or that comes back to itself, is left as written.
+ */
+export function inlineParameterPointers(document: OpenAPI): OpenAPI {
+  if (!hasInlinePointer(document)) return document
+  // Held in an object: a `let` written inside `written` is read as never written after it.
+  const state = { changed: false }
+  const written = (parameter: unknown, seen: ReadonlySet<string>): unknown => {
+    if (!isRecord(parameter)) return parameter
+    const { $ref, ...beside } = parameter
+    if (typeof $ref !== 'string' || !isInlinePointer($ref) || seen.has($ref)) return parameter
+    const target = written(resolvePointer(document, $ref), new Set([...seen, $ref]))
+    if (!isRecord(target)) return parameter
+    state.changed = true
+    return { ...target, ...beside }
+  }
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk)
+    if (!isRecord(node)) return node
+    return Object.fromEntries(
+      Object.entries(node).map(([key, value]) => [
+        key,
+        key === 'parameters' && Array.isArray(value)
+          ? value.map((parameter: unknown) => walk(written(parameter, new Set())))
+          : walk(value),
+      ]),
+    )
+  }
+  const walked = walk(document)
+  return state.changed && isOpenAPI(walked) ? walked : document
+}
+
 /** Whether any `$ref` under `node` is an inline pointer. */
 function hasInlinePointer(node: unknown): boolean {
   if (Array.isArray(node)) return node.some(hasInlinePointer)
