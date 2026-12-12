@@ -187,8 +187,8 @@ catalogs:
       specifier: ^10.6.0
       version: 10.6.0
     '@hono/zod-openapi':
-      specifier: ^1.6.3
-      version: 1.6.3
+      specifier: ^1.6.4
+      version: 1.6.4
     '@oxc-parser/binding-wasm32-wasip1':
       specifier: ^0.158.0
       version: 0.158.0
@@ -275,7 +275,7 @@ importers:
     dependencies:
       '@hono/zod-openapi':
         specifier: ^1.6.3
-        version: 1.6.3(hono@4.13.23)(zod@4.6.7)
+        version: 1.6.4(hono@4.13.23)(zod@4.6.7)
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -334,7 +334,7 @@ importers:
         version: 10.6.0
       '@hono/zod-openapi':
         specifier: ^1.6.3
-        version: 1.6.3(hono@4.13.23)(zod@4.6.7)
+        version: 1.6.4(hono@4.13.23)(zod@4.6.7)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -361,7 +361,7 @@ importers:
         version: 10.6.0
       '@hono/zod-openapi':
         specifier: ^1.6.3
-        version: 1.6.3(hono@4.13.23)(zod@4.6.7)
+        version: 1.6.4(hono@4.13.23)(zod@4.6.7)
       '@tanstack/angular-query':
         specifier: ^5.108.2
         version: 5.108.2(@angular/common@22.2.6(@angular/core@22.2.6(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.2.6(rxjs@7.8.2))(typescript@7.0.2)
@@ -442,7 +442,7 @@ importers:
         version: 1.6.0(monaco-editor@0.57.0)(vue@3.5.45(typescript@7.0.2))
       '@hono/zod-openapi':
         specifier: 'catalog:'
-        version: 1.6.3(hono@4.13.23)(zod@4.6.7)
+        version: 1.6.4(hono@4.13.23)(zod@4.6.7)
       '@oxc-parser/binding-wasm32-wasip1':
         specifier: 'catalog:'
         version: 0.158.0
@@ -1613,8 +1613,8 @@ packages:
     peerDependencies:
       vue: ^3.2.0
 
-  '@hono/zod-openapi@1.6.3':
-    resolution: {integrity: sha512-VYR82Y60plu8g3pN60OUXMVKpmxh3R04Qs++3DY9vtwZ9/sA/BRY0PcRIR+Z37/3itWtM7pYwT9bKiH9JhqV6Q==}
+  '@hono/zod-openapi@1.6.4':
+    resolution: {integrity: sha512-lovYu5WjAAKLZA+wuTfEqQUpdLJK5TSlBQoQmNscoUd+Z0W1jf9cBBtS839oA/KXhLrUKQ/DN+70U5t20slzmw==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       hono: '>=4.10.0'
@@ -7756,7 +7756,7 @@ snapshots:
       '@tanstack/vue-virtual': 3.13.52(vue@3.5.47(typescript@7.0.2))
       vue: 3.5.47(typescript@7.0.2)
 
-  '@hono/zod-openapi@1.6.3(hono@4.13.23)(zod@4.6.7)':
+  '@hono/zod-openapi@1.6.4(hono@4.13.23)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
       '@hono/zod-validator': 0.9.1(hono@4.13.23)(zod@4.6.7)
