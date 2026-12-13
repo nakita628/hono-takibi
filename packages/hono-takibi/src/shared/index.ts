@@ -8,6 +8,7 @@ import { Effect, FileSystem, Schema } from 'effect'
 // import type { Config, TestConfig } from '../config/index.js'
 import type { Config } from '../config/index.js'
 import { COMPONENT_NAMES, HOOK_LIBRARIES } from '../constants/index.js'
+import { WriteOptions } from '../context/index.js'
 import {
   callbacks,
   client,
@@ -49,7 +50,7 @@ import {
   isInsideDirectory,
 } from '../helper/index.js'
 import type { Grouping } from '../helper/index.js'
-import { ImportStyle, isImportsAlias, respecifyWritten } from '../helper/specifier.js'
+import { isImportsAlias, respecifyWritten } from '../helper/specifier.js'
 import type { OpenAPI } from '../openapi/index.js'
 
 type Job = {
@@ -442,17 +443,20 @@ export function packageRoots(openAPI: OpenAPI, config: Config) {
 }
 
 /**
- * Runs the jobs of a config under the import style its `pathAlias` asks for. A `#` alias is
- * package.json `imports`, which Node resolves without searching for extensions or resolving a
- * directory, so every specifier of a generated file is completed to its file
- * (`#/handlers/index.ts`, `./users.ts`), and once every file exists the ones written before
- * their target are completed too. Any other config runs as it is.
+ * Runs the jobs of a config with the `WriteOptions` it asks for: its `format`, and the import
+ * style of its `pathAlias`. A `#` alias is package.json `imports`, which Node resolves without
+ * searching for extensions or resolving a directory, so every specifier of a generated file
+ * is completed to its file (`#/handlers/index.ts`, `./users.ts`), and once every file exists
+ * the ones written before their target are completed too. Any other config is written as it is.
  */
-export function withImportStyle<Value, Failure, Requirements>(
+export function withWriteOptions<Value, Failure, Requirements>(
   config: Config,
   run: Effect.Effect<Value, Failure, Requirements>,
 ) {
-  if (!isImportsAlias(config.pathAlias)) return run
+  const format = config.format ?? {}
+  if (!isImportsAlias(config.pathAlias)) {
+    return run.pipe(Effect.provideService(WriteOptions, { format }))
+  }
   const pathAlias = config.pathAlias ?? ''
   const appOutput = appEntryOutput(config)
   const alias =
@@ -462,16 +466,16 @@ export function withImportStyle<Value, Failure, Requirements>(
           prefix: pathAlias.endsWith('/') ? pathAlias : `${pathAlias}/`,
           directory: path.resolve(appEntryDirectory(appOutput, config.template?.define === true)),
         }
-  const style = {
+  const importStyle = {
     fullySpecified: true,
     written: new Set<string>(),
     ...(alias === undefined ? {} : { alias }),
   }
   return Effect.gen(function* () {
     const result = yield* run
-    yield* respecifyWritten()
+    yield* respecifyWritten(importStyle)
     return result
-  }).pipe(Effect.provideService(ImportStyle, style))
+  }).pipe(Effect.provideService(WriteOptions, { format, importStyle }))
 }
 
 /**

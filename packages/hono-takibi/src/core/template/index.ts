@@ -1,5 +1,6 @@
 import { Effect } from 'effect'
 
+import { WriteOptions } from '../../context/index.js'
 import { readFile, writeFile } from '../../file/index.js'
 import { fmt } from '../../format/index.js'
 import { app, appGroups } from '../../generator/zod-openapi-hono/app/index.js'
@@ -25,6 +26,7 @@ export function template(
   split = false,
 ) {
   return Effect.gen(function* () {
+    const write = yield* WriteOptions
     const target = makeAppEntryFile(output, false)
     yield* zodOpenAPIHonoHandler(
       openAPI,
@@ -35,6 +37,7 @@ export function template(
       routeHandler,
       // basePath,
       // testFramework,
+      write,
     )
     // Inline sub-routers are mounted by file name, so the app entry must follow the files the
     // handlers actually landed in (hand-written splits included), read back after writing.
@@ -54,6 +57,7 @@ export function template(
         inlineFiles,
         split,
       ),
+      write.format,
     )
     const existing = yield* readFile(target)
     const merged =
@@ -66,8 +70,8 @@ export function template(
         : appCode
     // A merge can produce source oxfmt rejects; the unformatted merge is still the
     // right file to write.
-    const appContent = yield* fmt(merged).pipe(Effect.orElseSucceed(() => merged))
-    yield* writeFile(target, appContent)
+    const appContent = yield* fmt(merged, write.format).pipe(Effect.orElseSucceed(() => merged))
+    yield* writeFile(target, appContent, write.importStyle)
     return '🔥 Generated code and template files written'
   })
 }

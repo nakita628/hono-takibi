@@ -453,7 +453,6 @@ describe('hono-takibi invariants', () => {
     expect([...lazyImports].sort()).toStrictEqual([
       '../config/index.js',
       '../core/index.js',
-      '../format/index.js',
       '../openapi/index.js',
       '../shared/index.js',
     ])

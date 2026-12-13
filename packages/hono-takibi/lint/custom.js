@@ -364,6 +364,35 @@ export default {
         }
       },
     },
+    // Purpose: `src/context` is the one place a `Context` service is declared. Anywhere else a
+    //          function is given what it needs as an argument, or reads a service of that layer.
+    // NG:      import { Context, Effect } from 'effect'             // outside src/context
+    // NG:      import * as Context from 'effect/Context'
+    // OK:      function fmt(input: string, config: FormatConfig) { ... }
+    // OK:      const write = yield* WriteOptions                    // from '../context/index.js'
+    'no-effect-context': {
+      meta: { docs: { description: '`Context` of effect is imported only in `src/context`' } },
+      create(context) {
+        return {
+          ImportDeclaration(node) {
+            const source = node.source.value
+            const named =
+              source === 'effect' &&
+              node.specifiers.some(
+                (specifier) =>
+                  specifier.type === 'ImportSpecifier' && specifier.imported.name === 'Context',
+              )
+            if (named || source === 'effect/Context') {
+              context.report({
+                node,
+                message:
+                  'A `Context` service is declared in `src/context` only. Take the value as a parameter, or read a service of that layer.',
+              })
+            }
+          },
+        }
+      },
+    },
     // Purpose: keep control flow straight-line in `Effect.gen`, not one closure deep.
     // NG:      return readFile(path).pipe(Effect.flatMap((text) => parse(text)))
     // OK:      const text = yield* readFile(path)

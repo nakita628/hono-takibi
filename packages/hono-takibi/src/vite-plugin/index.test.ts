@@ -9,8 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { FormatError } from '../error/index.js'
 // oxlint-disable-next-line import/no-namespace -- the type of the whole module, which `vi.importActual` hands back
-import type * as FormatModule from '../format/index.js'
-// oxlint-disable-next-line import/no-namespace -- the type of the whole module, which `vi.importActual` hands back
 import type * as OpenAPIModule from '../openapi/index.js'
 import type { OpenAPI } from '../openapi/index.js'
 import { honoTakibiVite } from './index.js'
@@ -157,15 +155,9 @@ vi.mock('../openapi/index.js', () => ({
   ),
 }))
 
-vi.mock('../format/index.js', async () => {
-  const actual = await vi.importActual<typeof FormatModule>('../format/index.js')
-  return {
-    FormatOptions: actual.FormatOptions,
-    fmt: vi.fn<(source: string) => Effect.Effect<string>>((source: string) =>
-      Effect.succeed(source),
-    ),
-  }
-})
+vi.mock('../format/index.js', () => ({
+  fmt: vi.fn<(source: string) => Effect.Effect<string>>((source: string) => Effect.succeed(source)),
+}))
 const { route: routeMock } = await import('../core/index.js')
 
 const testState: { previousWorkingDirectory: string; sandboxDirectory: string } = {

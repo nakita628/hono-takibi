@@ -25,6 +25,20 @@ import { groupNameOf } from './group.js'
 import type { Grouping } from './group.js'
 import { appEntryDirectory } from './path.js'
 
+/**
+ * How the files of a run are written: the `format` of the config, and the import style its
+ * `pathAlias` asks for. Left out, a file is formatted with the defaults and written as it is.
+ */
+type WriteOptions = {
+  // The config `fmt` takes, named through it: this module is at its limit of imports.
+  readonly format?: Parameters<typeof fmt>[1]
+  readonly importStyle?: {
+    readonly fullySpecified: boolean
+    readonly alias?: { readonly prefix: string; readonly directory: string }
+    readonly written?: Set<string>
+  }
+}
+
 function sanitizeHandlerSegment(segment: string) {
   return segment
     .replaceAll(/\{([^}]+)\}/gu, '$1')
@@ -343,8 +357,8 @@ function makeBarrelContent(fileNames: readonly string[]) {
 }
 
 /** oxfmt, keeping the source as-is when it will not parse what we just built. */
-function fmtOrKeep(source: string) {
-  return fmt(source).pipe(Effect.orElseSucceed(() => source))
+function fmtOrKeep(source: string, write: WriteOptions) {
+  return fmt(source, write.format).pipe(Effect.orElseSucceed(() => source))
 }
 
 /**
@@ -356,12 +370,13 @@ function writeMerged(
   filePath: string,
   source: string,
   merge: (existing: string, incoming: string) => string,
+  write: WriteOptions,
 ) {
   return Effect.gen(function* () {
-    const generated = yield* fmt(source)
+    const generated = yield* fmt(source, write.format)
     const existing = yield* readFile(filePath)
     const merged = existing !== null ? merge(existing, generated) : generated
-    yield* writeFile(filePath, yield* fmtOrKeep(merged))
+    yield* writeFile(filePath, yield* fmtOrKeep(merged, write), write.importStyle)
   })
 }
 
@@ -377,14 +392,15 @@ function writeMerged(
 // }
 
 /** Writes the `index.ts` that re-exports every handler file, keeping hand-added lines. */
-function writeBarrel(handlerPath: string, fileNames: readonly string[]) {
+function writeBarrel(handlerPath: string, fileNames: readonly string[], write: WriteOptions) {
   return Effect.gen(function* () {
-    const generated = yield* fmt(makeBarrelContent(fileNames))
+    const generated = yield* fmt(makeBarrelContent(fileNames), write.format)
     const barrelPath = `${handlerPath}/index.ts`
     const existing = yield* readFile(barrelPath)
     yield* writeFile(
       barrelPath,
       existing !== null ? mergeBarrelFile(existing, generated) : generated,
+      write.importStyle,
     )
   })
 }
@@ -406,6 +422,7 @@ function writeHandler(options: {
   }
   readonly fileContent: string
   readonly merge: (existing: string, incoming: string) => string
+  readonly write: WriteOptions
   // readonly testImportFrom: string
   // readonly basePath: string
   // readonly testFramework: 'vitest' | 'vite-plus' | 'bun'
@@ -413,7 +430,7 @@ function writeHandler(options: {
 }) {
   return Effect.gen(function* () {
     const filePath = `${options.handlerPath}/${options.handler.fileName}`
-    yield* writeMerged(filePath, options.fileContent, options.merge)
+    yield* writeMerged(filePath, options.fileContent, options.merge, options.write)
     // if (options.testContext === undefined || options.handler.routeNames.length === 0) return
     // const testContent = makeHandlerTestCode(
     //   options.openapi,
@@ -440,6 +457,7 @@ export function zodOpenAPIHonoHandler(
   routeHandler = false,
   // basePath = '/',
   // testFramework: 'vitest' | 'vite-plus' | 'bun' = 'vitest',
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     const paths = openapi.paths
@@ -482,6 +500,7 @@ export function zodOpenAPIHonoHandler(
               ? makeStubFileContent(handler, importFrom)
               : makeInlineStubFileContent(handler, importFrom),
             merge: mergeHandlerFile,
+            write,
             // testImportFrom,
             // basePath,
             // testFramework,
@@ -491,6 +510,7 @@ export function zodOpenAPIHonoHandler(
         writeBarrel(
           handlerPath,
           handlers.map((handler) => handler.fileName),
+          write,
         ),
       ],
       { concurrency: 'unbounded' },
@@ -585,6 +605,7 @@ export function defineOpenAPIRouteHandler(
   readonly?: boolean,
   // The name a handler file imports the components by when they are in another package.
   componentsPackage?: (fromFile: string) => string | undefined,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     const baseDir = dirname(output)
@@ -659,6 +680,7 @@ export function defineOpenAPIRouteHandler(
               ['defineOpenAPIRoute'],
             ),
             merge: mergeDefineFile,
+            write,
             // testImportFrom,
             // basePath,
             // testFramework,
@@ -668,6 +690,7 @@ export function defineOpenAPIRouteHandler(
         writeBarrel(
           handlerPath,
           handlerList.map((handler) => handler.fileName),
+          write,
         ),
       ],
       { concurrency: 'unbounded' },

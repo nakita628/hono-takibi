@@ -2,13 +2,13 @@ import path from 'node:path'
 
 import { Effect } from 'effect'
 
+import { WriteOptions } from '../../context/index.js'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { readFile } from '../../file/index.js'
 import { isHttpMethod, isOpenAPIPaths, isOperation, isValidIdent } from '../../guard/index.js'
 import { freeName, makeGroupClientName, operationTags } from '../../helper/index.js'
 import type { Grouping } from '../../helper/index.js'
-import { ImportStyle } from '../../helper/specifier.js'
 import { mergeBarrelFile } from '../../merge/index.js'
 import type { OpenAPI } from '../../openapi/index.js'
 
@@ -201,7 +201,7 @@ export function client(
       const line = `export * from './${path.basename(output, '.ts')}'\n` as const
       const existing = (yield* readFile(barrel)) ?? ''
       const merged = mergeBarrelFile(existing, line)
-      if (merged !== existing || (yield* ImportStyle).fullySpecified) {
+      if (merged !== existing || (yield* WriteOptions).importStyle?.fullySpecified === true) {
         yield* emit(merged, path.dirname(barrel), barrel)
       }
     }
