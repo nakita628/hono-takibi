@@ -492,121 +492,118 @@ function withGrouping<Value, Failure, Requirements>(
   })
 }
 
-export function makeJob(
+/**
+ * What divides a split application. Where the handlers register their routes themselves
+ * the group of an operation is the handler file its route lives in, read from the files
+ * the app entry mounts (#609); otherwise the first segment of the path as it is written.
+ */
+function makeGrouping(
   openAPI: OpenAPI,
   config: Config,
-  // The package root of a generated file, when it is known. Left out, every file is taken
-  // to be in the package of the client.
-  packageRoot: (file: string) => string | undefined = () => undefined,
-): readonly Job[] {
-  const defineOn = config.template?.define === true
+): Effect.Effect<Grouping | undefined, PlatformError.PlatformError, FileSystem.FileSystem> {
   const appOutput = appEntryOutput(config)
   const isSplit = config.template?.split === true
-  // What divides a split application. Where the handlers register their routes themselves
-  // the group of an operation is the handler file its route lives in, read from the files
-  // the app entry mounts (#609); otherwise the first segment of the path as it is written.
   const isInline = config.template?.define === false && !config.template.routeHandler
-  const grouping: Effect.Effect<
-    Grouping | undefined,
-    PlatformError.PlatformError,
-    FileSystem.FileSystem
-  > = !isSplit
+  return !isSplit
     ? Effect.succeed(undefined)
     : isInline
       ? appOutput === undefined
         ? Effect.succeed((endpoint) => handlerGroupOf(endpoint))
         : resolveInlineHandlerGrouping(openAPI, appOutput)
       : Effect.succeed((endpoint) => pathGroupOf(endpoint))
-  // A client that is not an `index.ts` is re-exported by the `index.ts` beside it, and
-  // imported through it — unless that file is what another generator writes.
-  const generatedClient = config.client
-  const clientBarrel = (() => {
-    const output = generatedClient?.output
-    if (output === undefined || path.basename(output) === 'index.ts') return undefined
-    const barrel = path.join(path.dirname(output), 'index.ts')
-    const written = [
-      appOutput === undefined ? undefined : makeAppEntryFile(appOutput, defineOn),
-      config.output,
-      config.routes?.output,
-      config.webhooks?.output,
-      config.components?.output,
-      ...Object.values(config.components ?? {}).map((target) =>
-        typeof target === 'object' ? target.output : undefined,
-      ),
-      config.type?.output,
-      config.rpc?.output,
-      config.swr?.output,
-      config['tanstack-query']?.output,
-      config['preact-query']?.output,
-      config['solid-query']?.output,
-      config['vue-query']?.output,
-      config['svelte-query']?.output,
-      config['angular-query']?.output,
-      config.mock?.output,
-    ]
-    return written.some((file) => file !== undefined && path.normalize(file) === barrel)
+}
+
+/**
+ * The `index.ts` beside the client: a client that is not an `index.ts` is re-exported by it,
+ * and imported through it — unless that file is what another generator writes.
+ */
+function makeClientBarrel(config: Config) {
+  const output = config.client?.output
+  if (output === undefined || path.basename(output) === 'index.ts') return undefined
+  const appOutput = appEntryOutput(config)
+  const barrel = path.join(path.dirname(output), 'index.ts')
+  const written = [
+    appOutput === undefined
       ? undefined
-      : barrel
-  })()
-  // How a generated file imports a target: relatively inside its package, under the path
-  // alias when the target is in the directory of the app entry, and by the target's
-  // `package` from another package (`packageRoots` has seen to it that one is named).
-  const specifierOf =
-    (target: { readonly output: string; readonly package?: string }) => (from: string) => {
-      const sameRoot = packageRoot(from) === packageRoot(target.output)
-      return !sameRoot && target.package !== undefined
-        ? target.package
-        : makeGeneratedImport(
-            from,
-            target.output,
-            appOutput,
-            sameRoot ? config.pathAlias : undefined,
-            defineOn,
-          )
-    }
-  // The path alias is the alias of the package of the app: a file written into another
-  // package does not use it.
-  const aliasFor = (output: string) =>
-    appOutput !== undefined && packageRoot(output) === packageRoot(appOutput)
-      ? config.pathAlias
-      : undefined
-  // The module a generated file imports the client from: the file `client` generates,
-  // through the barrel beside it unless the file is beside it too — the barrel is for the
-  // others, and may come to re-export the file that would import it.
-  const clientImport = (output: string) => {
-    if (generatedClient === undefined) return ''
-    // Resolved, so that one directory written two ways (`./src`, `src`, an absolute path)
-    // is still the same directory.
-    const isBeside =
-      path.resolve(path.dirname(output)) === path.resolve(path.dirname(generatedClient.output))
-    return specifierOf({
-      output: isBeside ? generatedClient.output : (clientBarrel ?? generatedClient.output),
-      ...(generatedClient.package === undefined ? {} : { package: generatedClient.package }),
-    })(output)
+      : makeAppEntryFile(appOutput, config.template?.define === true),
+    config.output,
+    config.routes?.output,
+    config.webhooks?.output,
+    config.components?.output,
+    ...Object.values(config.components ?? {}).map((target) =>
+      typeof target === 'object' ? target.output : undefined,
+    ),
+    config.type?.output,
+    config.rpc?.output,
+    config.swr?.output,
+    config['tanstack-query']?.output,
+    config['preact-query']?.output,
+    config['solid-query']?.output,
+    config['vue-query']?.output,
+    config['svelte-query']?.output,
+    config['angular-query']?.output,
+    config.mock?.output,
+  ]
+  return written.some((file) => file !== undefined && path.normalize(file) === barrel)
+    ? undefined
+    : barrel
+}
+
+/**
+ * How a generated file imports a target: relatively inside its package, under the path
+ * alias when the target is in the directory of the app entry, and by the target's
+ * `package` from another package (`packageRoots` has seen to it that one is named).
+ */
+function makeSpecifierOf(config: Config, packageRoot: (file: string) => string | undefined) {
+  const appOutput = appEntryOutput(config)
+  return (target: { readonly output: string; readonly package?: string }) => (from: string) => {
+    const sameRoot = packageRoot(from) === packageRoot(target.output)
+    return !sameRoot && target.package !== undefined
+      ? target.package
+      : makeGeneratedImport(
+          from,
+          target.output,
+          appOutput,
+          sameRoot ? config.pathAlias : undefined,
+          config.template?.define === true,
+        )
   }
-  // The routes the scaffold imports: named only when they are in another package, since a
-  // relative or aliased specifier is worked out where each file is written.
-  const routesTarget: Target | undefined =
-    config.routes ?? (config.output && !defineOn ? { output: config.output } : undefined)
-  const routeImport =
-    routesTarget?.package !== undefined &&
-    appOutput !== undefined &&
-    packageRoot(makeAppEntryFile(appOutput, defineOn)) !== packageRoot(routesTarget.output)
-      ? routesTarget.package
-      : undefined
-  const componentsOutput =
+}
+
+/**
+ * The one file every component is written to: the `components.output` of the config, or the
+ * `components/index.ts` beside the app entry of a `define` template.
+ */
+function makeComponentsOutput(config: Config) {
+  const appOutput = appEntryOutput(config)
+  return (
     config.components?.output ??
-    (defineOn && appOutput ? `${path.dirname(appOutput)}/components/index.ts` : undefined)
-  const rawComponents = config.components
-  const componentsResolve:
-    | {
-        readonly [k: string]: {
-          readonly output: string
-          readonly split?: boolean
-          readonly specifier: (fromFile: string) => string
-        }
+    (config.template?.define === true && appOutput
+      ? `${path.dirname(appOutput)}/components/index.ts`
+      : undefined)
+  )
+}
+
+/**
+ * Where each kind of component is written, and how a generated file imports it: all of them
+ * from `componentsOutput` when there is one, otherwise each from the output its own entry of
+ * `components` names.
+ */
+function makeComponentsResolve(
+  config: Config,
+  componentsOutput: string | undefined,
+  specifierOf: ReturnType<typeof makeSpecifierOf>,
+):
+  | {
+      readonly [k: string]: {
+        readonly output: string
+        readonly split?: boolean
+        readonly specifier: (fromFile: string) => string
       }
-    | undefined = componentsOutput
+    }
+  | undefined {
+  const rawComponents = config.components
+  return componentsOutput
     ? Object.fromEntries(
         COMPONENT_NAMES.map((kind) => [
           kind,
@@ -636,55 +633,15 @@ export function makeJob(
           }),
         )
       : undefined
+}
+
+/** The jobs of the entries of `components` that name an output of their own, one per kind. */
+function makeComponentJobs(
+  openAPI: OpenAPI,
+  config: Config,
+  componentsResolve: ReturnType<typeof makeComponentsResolve>,
+): readonly (Job | undefined)[] {
   return [
-    config.output && !defineOn
-      ? {
-          name: 'zod-openapi',
-          output: config.output,
-          split: false,
-          run: (output: string) =>
-            runTakibi(openAPI, output, {
-              ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
-              exportSchemas: config.exportSchemas,
-              exportSchemasTypes: config.exportSchemasTypes,
-              exportResponses: config.exportResponses,
-              exportParameters: config.exportParameters,
-              exportParametersTypes: config.exportParametersTypes,
-              exportExamples: config.exportExamples,
-              exportRequestBodies: config.exportRequestBodies,
-              exportHeaders: config.exportHeaders,
-              exportHeadersTypes: config.exportHeadersTypes,
-              exportSecuritySchemes: config.exportSecuritySchemes,
-              exportLinks: config.exportLinks,
-              exportCallbacks: config.exportCallbacks,
-              exportPathItems: config.exportPathItems,
-              exportMediaTypes: config.exportMediaTypes,
-              exportMediaTypesTypes: config.exportMediaTypesTypes,
-            }),
-        }
-      : undefined,
-    config.webhooks
-      ? {
-          name: 'webhooks',
-          output: config.webhooks.output,
-          split: config.webhooks.split,
-          run: (output: string) =>
-            webhooks(
-              openAPI,
-              { output, split: config.webhooks?.split === true },
-              componentsResolve,
-              config.readonly,
-            ),
-        }
-      : undefined,
-    componentsOutput
-      ? {
-          name: 'components',
-          output: componentsOutput,
-          split: false,
-          run: (output: string) => components(openAPI, output, config.readonly),
-        }
-      : undefined,
     config.components?.schemas
       ? {
           name: 'schemas',
@@ -850,28 +807,45 @@ export function makeJob(
             ),
         }
       : undefined,
-    config.routes
-      ? {
-          name: 'routes',
-          output: config.routes.output,
-          split: config.routes.split,
-          run: (output: string) =>
-            route(
-              openAPI,
-              { output, split: config.routes?.split === true },
-              componentsResolve,
-              config.readonly,
-            ),
-        }
-      : undefined,
-    config.type
-      ? {
-          name: 'type',
-          output: config.type.output,
-          split: false,
-          run: (output: string) => runType(openAPI, output, config.type?.readonly),
-        }
-      : undefined,
+  ]
+}
+
+/**
+ * The jobs of the generators that call the app through its clients: `client`, `rpc` and the
+ * hooks, each run under the grouping of the app.
+ */
+function makeClientJobs(
+  openAPI: OpenAPI,
+  config: Config,
+  packageRoot: (file: string) => string | undefined,
+  specifierOf: ReturnType<typeof makeSpecifierOf>,
+): readonly (Job | undefined)[] {
+  const defineOn = config.template?.define === true
+  const appOutput = appEntryOutput(config)
+  const grouping = makeGrouping(openAPI, config)
+  const generatedClient = config.client
+  const clientBarrel = makeClientBarrel(config)
+  // The path alias is the alias of the package of the app: a file written into another
+  // package does not use it.
+  const aliasFor = (output: string) =>
+    appOutput !== undefined && packageRoot(output) === packageRoot(appOutput)
+      ? config.pathAlias
+      : undefined
+  // The module a generated file imports the client from: the file `client` generates,
+  // through the barrel beside it unless the file is beside it too — the barrel is for the
+  // others, and may come to re-export the file that would import it.
+  const clientImport = (output: string) => {
+    if (generatedClient === undefined) return ''
+    // Resolved, so that one directory written two ways (`./src`, `src`, an absolute path)
+    // is still the same directory.
+    const isBeside =
+      path.resolve(path.dirname(output)) === path.resolve(path.dirname(generatedClient.output))
+    return specifierOf({
+      output: isBeside ? generatedClient.output : (clientBarrel ?? generatedClient.output),
+      ...(generatedClient.package === undefined ? {} : { package: generatedClient.package }),
+    })(output)
+  }
+  return [
     generatedClient && config.template && appOutput
       ? {
           name: 'client',
@@ -932,6 +906,158 @@ export function makeJob(
           }
         : undefined
     }),
+  ]
+}
+
+/** The job of the app scaffold: the `define` template, or the one that imports the routes. */
+function makeTemplateJob(
+  openAPI: OpenAPI,
+  config: Config,
+  packageRoot: (file: string) => string | undefined,
+  componentsOutput: string | undefined,
+): Job | undefined {
+  const defineOn = config.template?.define === true
+  const appOutput = appEntryOutput(config)
+  const isSplit = config.template?.split === true
+  // The routes the scaffold imports: named only when they are in another package, since a
+  // relative or aliased specifier is worked out where each file is written.
+  const routesTarget: Target | undefined =
+    config.routes ?? (config.output && !defineOn ? { output: config.output } : undefined)
+  const routeImport =
+    routesTarget?.package !== undefined &&
+    appOutput !== undefined &&
+    packageRoot(makeAppEntryFile(appOutput, defineOn)) !== packageRoot(routesTarget.output)
+      ? routesTarget.package
+      : undefined
+  return config.template && defineOn && appOutput && componentsOutput
+    ? {
+        name: 'template',
+        output: appOutput,
+        split: false,
+        run: (output: string) =>
+          defineTemplate(
+            openAPI,
+            output,
+            componentsOutput,
+            // config.template?.test ?? false,
+            config.basePath,
+            config.pathAlias,
+            routeImport,
+            // config.template?.testFramework,
+            config.readonly,
+            isSplit,
+            (from: string) =>
+              config.components?.package !== undefined &&
+              packageRoot(from) !== packageRoot(componentsOutput)
+                ? config.components.package
+                : undefined,
+          ),
+      }
+    : config.template && !defineOn && appOutput
+      ? {
+          name: 'template',
+          output: appOutput,
+          split: false,
+          run: (output: string) =>
+            template(
+              openAPI,
+              output,
+              // config.template?.test ?? false,
+              config.basePath,
+              config.pathAlias,
+              routeImport,
+              config.template?.define === false ? config.template.routeHandler : false,
+              // config.template?.testFramework,
+              isSplit,
+            ),
+        }
+      : undefined
+}
+
+export function makeJob(
+  openAPI: OpenAPI,
+  config: Config,
+  // The package root of a generated file, when it is known. Left out, every file is taken
+  // to be in the package of the client.
+  packageRoot: (file: string) => string | undefined = () => undefined,
+): readonly Job[] {
+  const defineOn = config.template?.define === true
+  const specifierOf = makeSpecifierOf(config, packageRoot)
+  const componentsOutput = makeComponentsOutput(config)
+  const componentsResolve = makeComponentsResolve(config, componentsOutput, specifierOf)
+  return [
+    config.output && !defineOn
+      ? {
+          name: 'zod-openapi',
+          output: config.output,
+          split: false,
+          run: (output: string) =>
+            runTakibi(openAPI, output, {
+              ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
+              exportSchemas: config.exportSchemas,
+              exportSchemasTypes: config.exportSchemasTypes,
+              exportResponses: config.exportResponses,
+              exportParameters: config.exportParameters,
+              exportParametersTypes: config.exportParametersTypes,
+              exportExamples: config.exportExamples,
+              exportRequestBodies: config.exportRequestBodies,
+              exportHeaders: config.exportHeaders,
+              exportHeadersTypes: config.exportHeadersTypes,
+              exportSecuritySchemes: config.exportSecuritySchemes,
+              exportLinks: config.exportLinks,
+              exportCallbacks: config.exportCallbacks,
+              exportPathItems: config.exportPathItems,
+              exportMediaTypes: config.exportMediaTypes,
+              exportMediaTypesTypes: config.exportMediaTypesTypes,
+            }),
+        }
+      : undefined,
+    config.webhooks
+      ? {
+          name: 'webhooks',
+          output: config.webhooks.output,
+          split: config.webhooks.split,
+          run: (output: string) =>
+            webhooks(
+              openAPI,
+              { output, split: config.webhooks?.split === true },
+              componentsResolve,
+              config.readonly,
+            ),
+        }
+      : undefined,
+    componentsOutput
+      ? {
+          name: 'components',
+          output: componentsOutput,
+          split: false,
+          run: (output: string) => components(openAPI, output, config.readonly),
+        }
+      : undefined,
+    ...makeComponentJobs(openAPI, config, componentsResolve),
+    config.routes
+      ? {
+          name: 'routes',
+          output: config.routes.output,
+          split: config.routes.split,
+          run: (output: string) =>
+            route(
+              openAPI,
+              { output, split: config.routes?.split === true },
+              componentsResolve,
+              config.readonly,
+            ),
+        }
+      : undefined,
+    config.type
+      ? {
+          name: 'type',
+          output: config.type.output,
+          split: false,
+          run: (output: string) => runType(openAPI, output, config.type?.readonly),
+        }
+      : undefined,
+    ...makeClientJobs(openAPI, config, packageRoot, specifierOf),
     config.mock
       ? {
           name: 'mock',
@@ -960,48 +1086,6 @@ export function makeJob(
             ),
         }
       : undefined,
-    config.template && defineOn && appOutput && componentsOutput
-      ? {
-          name: 'template',
-          output: appOutput,
-          split: false,
-          run: (output: string) =>
-            defineTemplate(
-              openAPI,
-              output,
-              componentsOutput,
-              // config.template?.test ?? false,
-              config.basePath,
-              config.pathAlias,
-              routeImport,
-              // config.template?.testFramework,
-              config.readonly,
-              isSplit,
-              (from: string) =>
-                config.components?.package !== undefined &&
-                packageRoot(from) !== packageRoot(componentsOutput)
-                  ? config.components.package
-                  : undefined,
-            ),
-        }
-      : config.template && !defineOn && appOutput
-        ? {
-            name: 'template',
-            output: appOutput,
-            split: false,
-            run: (output: string) =>
-              template(
-                openAPI,
-                output,
-                // config.template?.test ?? false,
-                config.basePath,
-                config.pathAlias,
-                routeImport,
-                config.template?.define === false ? config.template.routeHandler : false,
-                // config.template?.testFramework,
-                isSplit,
-              ),
-          }
-        : undefined,
+    makeTemplateJob(openAPI, config, packageRoot, componentsOutput),
   ].filter((job) => job !== undefined)
 }
