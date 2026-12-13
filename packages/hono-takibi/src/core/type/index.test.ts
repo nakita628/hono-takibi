@@ -1865,3 +1865,49 @@ export default routes
     }
   })
 })
+
+describe('type: a $ref into a component property (#717)', () => {
+  it('is the type of the property, under the name the routes declare it with', async () => {
+    const openapi = {
+      openapi: '3.0.3',
+      info: { title: 'deep ref type', version: '1.0.0' },
+      paths: {
+        '/reconnect': {
+          post: {
+            operationId: 'reconnect',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': { schema: { $ref: '#/components/schemas/Reconnect' } },
+              },
+            },
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Box: {
+            type: 'object',
+            properties: { label: { type: 'string', description: 'the label' } },
+          },
+          Reconnect: {
+            type: 'object',
+            required: ['label'],
+            properties: { label: { $ref: '#/components/schemas/Box/properties/label' } },
+          },
+        },
+      },
+    } as OpenAPI
+    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'takibi-type-'))
+    try {
+      const out = nodePath.join(dir, 'index.d.ts') as `${string}.ts`
+      await Effect.runPromise(Effect.provide(type(openapi, out), NodeFileSystem.layer))
+      expect(fs.readFileSync(out, 'utf8')).toBe(
+        "type BoxLabel = string\ntype Reconnect = { label: BoxLabel }\ndeclare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/reconnect': {\n      $post: { input: { json: Reconnect }; output: {}; outputFormat: string; status: 200 }\n    }\n  },\n  '/'\n>\nexport default routes\n",
+      )
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
