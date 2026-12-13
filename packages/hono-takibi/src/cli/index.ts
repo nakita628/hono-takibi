@@ -69,24 +69,16 @@ function loadConfig(configPath: string, reload: boolean) {
 
 function runJobs(config: Effect.Success<ReturnType<typeof loadConfig>>) {
   return Effect.gen(function* () {
-    const [
-      { parseOpenAPI },
-      { FormatOptions },
-      { cleanSplitOutputs, makeJob, packageRoots, withImportStyle },
-    ] = yield* Effect.promise(() =>
-      Promise.all([
-        import('../openapi/index.js'),
-        import('../format/index.js'),
-        import('../shared/index.js'),
-      ]),
-    )
+    const [{ parseOpenAPI }, { cleanSplitOutputs, makeJob, packageRoots, withWriteOptions }] =
+      yield* Effect.promise(() =>
+        Promise.all([import('../openapi/index.js'), import('../shared/index.js')]),
+      )
     const openAPI = yield* parseOpenAPI(config.input)
     const jobs = makeJob(openAPI, config, yield* packageRoots(openAPI, config))
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
-    const messages = yield* withImportStyle(
-      config,
-      Effect.forEach(jobs, (job) => job.run(job.output), { concurrency: 'unbounded' }),
-    ).pipe(Effect.provideService(FormatOptions, config.format ?? {}))
+    const messages = yield* withWriteOptions(config, (write) =>
+      Effect.forEach(jobs, (job) => job.run(job.output, write), { concurrency: 'unbounded' }),
+    )
     return messages.filter((message) => message !== '').join('\n')
   })
 }

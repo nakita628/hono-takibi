@@ -364,6 +364,33 @@ export default {
         }
       },
     },
+    // Purpose: a function is given what it needs as an argument, not through a `Context` service.
+    // NG:      import { Context, Effect } from 'effect'
+    // NG:      import * as Context from 'effect/Context'
+    // OK:      function fmt(input: string, config: FormatConfig) { ... }
+    'no-effect-context': {
+      meta: { docs: { description: '`Context` of effect is never imported' } },
+      create(context) {
+        return {
+          ImportDeclaration(node) {
+            const source = node.source.value
+            const named =
+              source === 'effect' &&
+              node.specifiers.some(
+                (specifier) =>
+                  specifier.type === 'ImportSpecifier' && specifier.imported.name === 'Context',
+              )
+            if (named || source === 'effect/Context') {
+              context.report({
+                node,
+                message:
+                  '`Context` makes a value a hidden input: nothing in the signature says the function reads it. Take the value as a parameter instead.',
+              })
+            }
+          },
+        }
+      },
+    },
     // Purpose: keep control flow straight-line in `Effect.gen`, not one closure deep.
     // NG:      return readFile(path).pipe(Effect.flatMap((text) => parse(text)))
     // OK:      const text = yield* readFile(path)

@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { makeExportConst } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import {
@@ -19,6 +20,7 @@ export function securitySchemes(
   output: string,
   split: boolean,
   readonly?: boolean,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!securitySchemes) return yield* new GenerateError({ message: 'No securitySchemes found' })
@@ -34,12 +36,13 @@ export function securitySchemes(
             const name = toIdentifierPascalCase(ensureSuffix(k, 'SecurityScheme'))
             const body = `export const ${name} = ${JSON.stringify(v ?? {})}${asConst}\n`
             const filePath = path.join(outDir, `${uncapitalize(k)}.ts`)
-            return emit(body, path.dirname(filePath), filePath)
+            return emit(body, path.dirname(filePath), filePath, write)
           }),
           emit(
             makeBarrel(securitySchemes),
             path.dirname(path.join(outDir, 'index.ts')),
             path.join(outDir, 'index.ts'),
+            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -47,7 +50,7 @@ export function securitySchemes(
       return `Generated SecurityScheme code written to ${outDir}/*.ts (index.ts included)`
     }
     const code = makeExportConst(securitySchemes, 'SecurityScheme', readonly)
-    yield* emit(code, path.dirname(output), output)
+    yield* emit(code, path.dirname(output), output, write)
     return `Generated securitySchemes code written to ${output}`
   })
 }

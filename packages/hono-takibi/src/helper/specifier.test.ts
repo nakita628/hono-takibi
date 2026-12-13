@@ -7,13 +7,7 @@ import { Effect } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { writeFile } from '../file/index.js'
-import {
-  ImportStyle,
-  canonicalSpecifier,
-  fullySpecify,
-  isImportsAlias,
-  respecifyWritten,
-} from './specifier.js'
+import { canonicalSpecifier, fullySpecify, isImportsAlias, respecifyWritten } from './specifier.js'
 
 let tmpDir = ''
 
@@ -163,7 +157,7 @@ describe('fullySpecify', () => {
   })
 })
 
-describe('writeFile under ImportStyle', () => {
+describe('writeFile under an import style', () => {
   // Without a fully specified style a file is written as given.
   // 完全指定のスタイルでなければ、ファイルは渡されたとおりに書かれる。
   it('writes as given by default', async () => {
@@ -181,9 +175,7 @@ describe('writeFile under ImportStyle', () => {
     const written = new Set<string>()
     await Effect.runPromise(
       Effect.provide(
-        writeFile(file, "export * from './users'\n").pipe(
-          Effect.provideService(ImportStyle, { fullySpecified: true, written }),
-        ),
+        writeFile(file, "export * from './users'\n", { fullySpecified: true, written }),
         NodeFileSystem.layer,
       ),
     )
@@ -201,12 +193,12 @@ describe('writeFile under ImportStyle', () => {
       Effect.provide(
         Effect.gen(function* () {
           fs.mkdirSync(path.join(dir, 'src'), { recursive: true })
-          yield* writeFile(entry, "export * from './routes'\n")
+          yield* writeFile(entry, "export * from './routes'\n", style)
           expect(fs.readFileSync(entry, 'utf8')).toBe("export * from './routes'\n")
           fs.mkdirSync(path.join(dir, 'src/routes'))
-          yield* writeFile(path.join(dir, 'src/routes/index.ts'), 'export {}\n')
-          yield* respecifyWritten()
-        }).pipe(Effect.provideService(ImportStyle, style)),
+          yield* writeFile(path.join(dir, 'src/routes/index.ts'), 'export {}\n', style)
+          yield* respecifyWritten(style)
+        }),
         NodeFileSystem.layer,
       ),
     )

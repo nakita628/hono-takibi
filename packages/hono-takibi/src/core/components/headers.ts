@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { headersCode } from '../../generator/zod-openapi-hono/openapi/components/headers.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -23,6 +24,7 @@ export function headers(
     }
   },
   readonly?: boolean,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!headers) return yield* new GenerateError({ message: 'No headers found' })
@@ -40,9 +42,10 @@ export function headers(
               makeImports(code, filePath, components, split),
               path.dirname(filePath),
               filePath,
+              write,
             )
           }),
-          emit(makeBarrel(headers), outDir, path.join(outDir, 'index.ts')),
+          emit(makeBarrel(headers), outDir, path.join(outDir, 'index.ts'), write),
         ],
         { concurrency: 'unbounded' },
       )
@@ -53,6 +56,7 @@ export function headers(
       makeImports(headerDefinitions, output, components, split),
       path.dirname(output),
       output,
+      write,
     )
     return `Generated headers code written to ${output}`
   })

@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { examplesCode } from '../../generator/zod-openapi-hono/openapi/components/examples.js'
 import { isRecord } from '../../guard/index.js'
 import { makeRef } from '../../helper/index.js'
@@ -21,6 +22,7 @@ export function examples(
   output: string,
   split: boolean,
   readonly?: boolean,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!examples) return yield* new GenerateError({ message: 'No examples found' })
@@ -40,15 +42,16 @@ export function examples(
               const refKey = v.$ref.split('/').at(-1) ?? ''
               const importPath = `./${uncapitalize(refKey)}`
               const body = `import { ${refName} } from '${importPath}'\n\nexport const ${name} = ${refName}\n`
-              return emit(body, path.dirname(filePath), filePath)
+              return emit(body, path.dirname(filePath), filePath, write)
             }
             const body = `export const ${name} = ${JSON.stringify(v)}${asConst}\n`
-            return emit(body, path.dirname(filePath), filePath)
+            return emit(body, path.dirname(filePath), filePath, write)
           }),
           emit(
             makeBarrel(examples),
             path.dirname(path.join(outDir, 'index.ts')),
             path.join(outDir, 'index.ts'),
+            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -57,7 +60,7 @@ export function examples(
     }
     // The generator of the single-file output: a `$ref` example is its target's constant (#607).
     const code = examplesCode({ examples }, true, readonly)
-    yield* emit(code, path.dirname(output), output)
+    yield* emit(code, path.dirname(output), output, write)
     return `Generated examples code written to ${output}`
   })
 }

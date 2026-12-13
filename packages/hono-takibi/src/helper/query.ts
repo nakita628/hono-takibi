@@ -5,6 +5,7 @@ import { Effect } from 'effect'
 import { HTTP_METHODS } from '../constants/index.js'
 import { emit } from '../emit/index.js'
 import { GenerateError } from '../error/index.js'
+import type { WriteOptions } from '../file/index.js'
 import { hasNoContentResponse, isOpenAPIPaths, isOperationLike, isRecord } from '../guard/index.js'
 import type { OpenAPI, OpenAPIPaths } from '../openapi/index.js'
 import {
@@ -1587,6 +1588,7 @@ export function makeQueryHooks(
   clientName = 'client',
   grouping?: Grouping,
   basePath?: string,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     const pathsMaybe = openAPI.paths
@@ -1632,7 +1634,7 @@ export function makeQueryHooks(
     )
     const code =
       `${header}${body}${hookCodes.length > 0 ? ('\n' as const) : ('' as const)}` as const
-    yield* emit(code, path.dirname(output), output)
+    yield* emit(code, path.dirname(output), output, write)
     return `Generated ${config.frameworkName.toLowerCase().replaceAll(' ', '-')} hooks written to ${output}` as const
   })
 }

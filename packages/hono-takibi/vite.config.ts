@@ -133,6 +133,11 @@ export default defineConfig({
       // NG:      const load = Effect.fn('load')(function* (path: string) { ... })
       // OK:      function load(path: string) { return Effect.gen(function* () { ... }) }
       'custom/no-effect-fn': 'error',
+      // Purpose: a function is given what it needs as an argument, not through a `Context` service.
+      // NG:      import { Context, Effect } from 'effect'
+      // NG:      import * as Context from 'effect/Context'
+      // OK:      function fmt(input: string, config: FormatConfig) { ... }
+      'custom/no-effect-context': 'error',
       // Purpose: keep control flow straight-line in `Effect.gen`, not one closure deep.
       // NG:      return readFile(path).pipe(Effect.flatMap((text) => parse(text)))
       // OK:      const text = yield* readFile(path)

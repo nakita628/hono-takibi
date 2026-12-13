@@ -1,3 +1,4 @@
+import type { WriteOptions } from '../../file/index.js'
 import { makeQueryHooks } from '../../helper/index.js'
 import type { Grouping } from '../../helper/index.js'
 import type { OpenAPI } from '../../openapi/index.js'
@@ -177,6 +178,7 @@ export function hooks(
     readonly grouping?: Grouping
     readonly basePath?: string
   },
+  write: WriteOptions = {},
 ) {
   return makeQueryHooks(
     openAPI,
@@ -186,5 +188,6 @@ export function hooks(
     options?.clientName,
     options?.grouping,
     options?.basePath,
+    write,
   )
 }

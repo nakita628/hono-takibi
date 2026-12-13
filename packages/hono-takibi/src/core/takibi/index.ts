@@ -3,6 +3,7 @@ import path from 'node:path'
 import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { zodOpenAPIHono } from '../../generator/zod-openapi-hono/openapi/index.js'
 import type { OpenAPI } from '../../openapi/index.js'
 
@@ -27,9 +28,10 @@ export function takibi(
     readonly exportMediaTypes?: boolean
     readonly exportMediaTypesTypes?: boolean
   } = {},
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
-    yield* emit(zodOpenAPIHono(openAPI, componentsOptions), path.dirname(output), output)
+    yield* emit(zodOpenAPIHono(openAPI, componentsOptions), path.dirname(output), output, write)
     return `🔥 Generated code written to ${output}`
   })
 }

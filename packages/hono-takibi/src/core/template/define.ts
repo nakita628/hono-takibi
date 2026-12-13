@@ -2,6 +2,7 @@ import path from 'node:path'
 
 import { Effect } from 'effect'
 
+import type { WriteOptions } from '../../file/index.js'
 import { readFile, writeFile } from '../../file/index.js'
 import { fmt } from '../../format/index.js'
 import { app, appGroups } from '../../generator/zod-openapi-hono/app/index.js'
@@ -22,6 +23,7 @@ export function defineTemplate(
   readonly?: boolean,
   split = false,
   componentsPackage?: (fromFile: string) => string | undefined,
+  write: WriteOptions = {},
 ) {
   const target = output.endsWith('.ts') ? output : path.join(output, 'index.ts')
   // The generated route/handler directory always sits next to the app entry
@@ -49,6 +51,7 @@ export function defineTemplate(
             undefined,
             split,
           ),
+          write.format,
         ),
         defineOpenAPIRouteHandler(
           openAPI,
@@ -60,6 +63,7 @@ export function defineTemplate(
           // testFramework,
           readonly,
           componentsPackage,
+          write,
         ),
       ],
       { concurrency: 'unbounded' },
@@ -71,8 +75,8 @@ export function defineTemplate(
         : appCode
     // A merge can produce source oxfmt rejects; the unformatted merge is still the
     // right file to write.
-    const appContent = yield* fmt(merged).pipe(Effect.orElseSucceed(() => merged))
-    yield* writeFile(target, appContent)
+    const appContent = yield* fmt(merged, write.format).pipe(Effect.orElseSucceed(() => merged))
+    yield* writeFile(target, appContent, write.importStyle)
     return '🔥 Generated code and template files written'
   })
 }

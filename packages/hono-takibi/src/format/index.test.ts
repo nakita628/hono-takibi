@@ -3,7 +3,7 @@ import { Effect } from 'effect'
 import type { FormatConfig } from 'oxfmt'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { fmt, FormatOptions } from './index.js'
+import { fmt } from './index.js'
 
 describe('fmt', () => {
   it.concurrent('returns formatted code as ok result', async () => {
@@ -24,17 +24,12 @@ describe('fmt', () => {
 
 /** Formats with an explicit option set, the way a config file's `format` block does. */
 const fmtWith = (options: FormatConfig, input: string) =>
-  Effect.runPromise(
-    Effect.provide(
-      fmt(input).pipe(Effect.provideService(FormatOptions, options)),
-      NodeFileSystem.layer,
-    ),
-  )
+  Effect.runPromise(Effect.provide(fmt(input, options), NodeFileSystem.layer))
 
-// Every option is forwarded to oxfmt through one service, so one option and the empty
+// Every option is forwarded to oxfmt through one argument, so one option and the empty
 // object are enough to prove the plumbing; the options themselves are oxfmt's to test.
-describe('FormatOptions', () => {
-  it('uses default options without setFormatOptions', async () => {
+describe('fmt with a config', () => {
+  it('uses default options without a config', async () => {
     // default: printWidth: 100, singleQuote: true, semi: false
     const result = await Effect.runPromise(
       Effect.provide(fmt("const x = 'hello';"), NodeFileSystem.layer),

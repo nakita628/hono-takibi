@@ -5,6 +5,7 @@ import { Effect } from 'effect'
 import { HTTP_METHODS } from '../../constants/index.js'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { isOpenAPIPaths, isOperationLike, isRecord } from '../../guard/index.js'
 import {
   formatPath,
@@ -138,6 +139,7 @@ export function rpc(
   basePath?: string,
   docs?: boolean,
   grouping?: Grouping,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     const paths = openAPI.paths
@@ -164,7 +166,7 @@ export function rpc(
       useParseResponse,
     )
     const code = `${header}${body}${operationCodes.length > 0 ? '\n' : ''}`
-    yield* emit(code, dirname(output), output)
+    yield* emit(code, dirname(output), output, write)
     return `Generated rpc code written to ${output}`
   })
 }

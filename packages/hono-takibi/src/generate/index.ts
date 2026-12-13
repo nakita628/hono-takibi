@@ -2,9 +2,8 @@ import * as NodeServices from '@effect/platform-node/NodeServices'
 import { Effect } from 'effect'
 
 import { parseConfig } from '../config/index.js'
-import { FormatOptions } from '../format/index.js'
 import { parseOpenAPI } from '../openapi/index.js'
-import { cleanSplitOutputs, makeJob, packageRoots, withImportStyle } from '../shared/index.js'
+import { cleanSplitOutputs, makeJob, packageRoots, withWriteOptions } from '../shared/index.js'
 
 /**
  * Runs a config as the CLI runs `hono-takibi.config.ts`, for a program that generates code
@@ -25,10 +24,9 @@ export function generate(config: unknown) {
     const openAPI = yield* parseOpenAPI(parsed.input)
     const jobs = makeJob(openAPI, parsed, yield* packageRoots(openAPI, parsed))
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
-    const messages = yield* withImportStyle(
-      parsed,
-      Effect.forEach(jobs, (job) => job.run(job.output), { concurrency: 'unbounded' }),
-    ).pipe(Effect.provideService(FormatOptions, parsed.format ?? {}))
+    const messages = yield* withWriteOptions(parsed, (write) =>
+      Effect.forEach(jobs, (job) => job.run(job.output, write), { concurrency: 'unbounded' }),
+    )
     return messages.filter((message) => message !== '').join('\n')
   }).pipe(
     Effect.mapError((error) => new Error(error.message)),

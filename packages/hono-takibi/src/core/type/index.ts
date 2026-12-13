@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 import type { Node } from 'oxc-parser'
 
 import { emit } from '../../emit/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import {
   isFormMediaType,
   isHttpMethod,
@@ -82,7 +83,12 @@ type Aliases = {
 /**
  * Generates TypeScript type declarations from OpenAPI specification.
  */
-export function type(openAPI: OpenAPI, output: `${string}.ts`, readonly?: boolean) {
+export function type(
+  openAPI: OpenAPI,
+  output: `${string}.ts`,
+  readonly?: boolean,
+  write: WriteOptions = {},
+) {
   const aliases: Aliases = {
     components: openAPI.components,
     names: new Map(),
@@ -95,7 +101,7 @@ export function type(openAPI: OpenAPI, output: `${string}.ts`, readonly?: boolea
   const aliasDecls = [...aliases.bodies].map(([name, body]) => `type ${name}=${body};`).join('')
   const dts = `${typeDecl}${aliasDecls}declare const routes:import('@hono/zod-openapi').OpenAPIHono<import('hono/types').Env,${wrappedType},'/'>\nexport default routes\n`
   return Effect.gen(function* () {
-    yield* emit(dts, path.dirname(output), output)
+    yield* emit(dts, path.dirname(output), output, write)
     return `Generated type code written to ${output}`
   })
 }

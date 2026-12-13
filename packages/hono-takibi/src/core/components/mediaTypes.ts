@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { zodToOpenAPI } from '../../generator/zod-to-openapi/index.js'
 import { isRecord } from '../../guard/index.js'
 import { ast, makeImports } from '../../helper/index.js'
@@ -29,6 +30,7 @@ export function mediaTypes(
       readonly specifier?: (fromFile: string) => string
     }
   },
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!mediaTypes) return yield* new GenerateError({ message: 'No mediaTypes found' })
@@ -52,6 +54,7 @@ export function mediaTypes(
                 makeImports(body, filePath, components, split),
                 path.dirname(filePath),
                 filePath,
+                write,
               )
             }
             if (isRecord(v) && 'schema' in v) {
@@ -61,6 +64,7 @@ export function mediaTypes(
                 makeImports(schemaCode, filePath, components, split),
                 path.dirname(filePath),
                 filePath,
+                write,
               )
             }
             const body = `export const ${name} = z.unknown()\n`
@@ -68,12 +72,14 @@ export function mediaTypes(
               makeImports(body, filePath, components, split),
               path.dirname(filePath),
               filePath,
+              write,
             )
           }),
           emit(
             makeBarrel(mediaTypes),
             path.dirname(path.join(outDir, 'index.ts')),
             path.join(outDir, 'index.ts'),
+            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -99,7 +105,7 @@ export function mediaTypes(
     // Sorted, so that an alias comes after its target, and with the imports of what the
     // schemas name, as each file of the split output has them (#607).
     const code = makeImports(ast(definitions), output, components, split)
-    yield* emit(code, path.dirname(output), output)
+    yield* emit(code, path.dirname(output), output, write)
     return `Generated mediaTypes code written to ${output}`
   })
 }

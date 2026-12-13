@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { schemasCode } from '../../generator/zod-openapi-hono/openapi/components/schemas.js'
 import { analyzeCircularSchemas, ast, makeSplitSchemaFile } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -16,6 +17,7 @@ export function schemas(
   split: boolean,
   exportType: boolean,
   readonly?: boolean,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!schemas) return yield* new GenerateError({ message: 'No schemas found' })
@@ -36,9 +38,14 @@ export function schemas(
               readonly,
             )
             const filePath = `${outDir}/${uncapitalize(schemaName)}.ts`
-            return emit(fileCode, path.dirname(filePath), filePath)
+            return emit(fileCode, path.dirname(filePath), filePath, write)
           }),
-          emit(makeBarrel(schemas), path.dirname(`${outDir}/index.ts`), `${outDir}/index.ts`),
+          emit(
+            makeBarrel(schemas),
+            path.dirname(`${outDir}/index.ts`),
+            `${outDir}/index.ts`,
+            write,
+          ),
         ],
         { concurrency: 'unbounded' },
       )
@@ -48,7 +55,7 @@ export function schemas(
     const schemaDefinitions = schemasCode({ schemas }, true, exportType, readonly)
     const sorted = ast(schemaDefinitions)
     const schemaDefinitionsCode = `${importCode}\n\n${sorted}`
-    yield* emit(schemaDefinitionsCode, path.dirname(output), output)
+    yield* emit(schemaDefinitionsCode, path.dirname(output), output, write)
     return `Generated schema code written to ${output}`
   })
 }

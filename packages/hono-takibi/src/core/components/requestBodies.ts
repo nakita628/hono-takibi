@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { requestBodiesCode } from '../../generator/zod-openapi-hono/openapi/components/request-bodies.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -23,6 +24,7 @@ export function requestBodies(
   },
   readonly?: boolean,
   schemas?: Components['schemas'],
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!requestBodies) return yield* new GenerateError({ message: 'No requestBodies found' })
@@ -43,9 +45,10 @@ export function requestBodies(
               makeImports(code, filePath, components, split),
               path.dirname(filePath),
               filePath,
+              write,
             )
           }),
-          emit(makeBarrel(requestBodies), outDir, path.join(outDir, 'index.ts')),
+          emit(makeBarrel(requestBodies), outDir, path.join(outDir, 'index.ts'), write),
         ],
         { concurrency: 'unbounded' },
       )
@@ -60,6 +63,7 @@ export function requestBodies(
       makeImports(bodyDefinitions, output, components, split),
       path.dirname(output),
       output,
+      write,
     )
     return `Generated requestBodies code written to ${output}`
   })

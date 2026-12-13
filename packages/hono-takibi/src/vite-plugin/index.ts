@@ -9,14 +9,13 @@ import { Effect, FileSystem, Option, Result } from 'effect'
 import { parseConfig } from '../config/index.js'
 import type { Config } from '../config/index.js'
 import { INPUT_EXTENSIONS } from '../constants/index.js'
-import { FormatOptions } from '../format/index.js'
 import { isRecord } from '../guard/index.js'
 import { appEntryOutput, isInsideDirectory } from '../helper/index.js'
 import { parseOpenAPI } from '../openapi/index.js'
 import {
   cleanSplitOutputs,
   makeJob,
-  withImportStyle,
+  withWriteOptions,
   outsideSources,
   packageRoots,
 } from '../shared/index.js'
@@ -297,11 +296,10 @@ function runAllGenerationTasks(config: Config) {
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
     // `Effect.result` per job is what keeps a failure from cancelling its siblings — a
     // dev server keeps running — so the array that comes back is one log line per job.
-    const logs = yield* withImportStyle(
-      config,
+    const logs = yield* withWriteOptions(config, (write) =>
       Effect.all(
         jobs.map((job) =>
-          Effect.result(job.run(job.output)).pipe(
+          Effect.result(job.run(job.output, write)).pipe(
             Effect.map((result) =>
               Result.isSuccess(result)
                 ? `✅ ${job.name}${job.split ? '(split)' : ''} -> ${job.output}`
@@ -311,7 +309,7 @@ function runAllGenerationTasks(config: Config) {
         ),
         { concurrency: 'unbounded' },
       ),
-    ).pipe(Effect.provideService(FormatOptions, config.format ?? {}))
+    )
     const afterSnapshot = yield* snapshotOutputs(outputPaths)
     return { logs, changed: !sameOutputSnapshot(beforeSnapshot, afterSnapshot) }
   })

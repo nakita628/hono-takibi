@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { isRefObject } from '../../guard/index.js'
 import { ast, makeRef } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -20,6 +21,7 @@ export function links(
   output: string,
   split: boolean,
   readonly?: boolean,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!links) return yield* new GenerateError({ message: 'No links found' })
@@ -39,15 +41,16 @@ export function links(
               const refName = makeRef(v.$ref)
               const refKey = v.$ref.split('/').at(-1) ?? ''
               const alias = `import { ${refName} } from './${uncapitalize(refKey)}'\n\nexport const ${name} = ${refName}\n`
-              return emit(alias, path.dirname(filePath), filePath)
+              return emit(alias, path.dirname(filePath), filePath, write)
             }
             const body = `export const ${name} = ${JSON.stringify(v ?? {})}${asConst}\n`
-            return emit(body, path.dirname(filePath), filePath)
+            return emit(body, path.dirname(filePath), filePath, write)
           }),
           emit(
             makeBarrel(links),
             path.dirname(path.join(outDir, 'index.ts')),
             path.join(outDir, 'index.ts'),
+            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -66,7 +69,7 @@ export function links(
         })
         .join('\n\n'),
     )
-    yield* emit(code, path.dirname(output), output)
+    yield* emit(code, path.dirname(output), output, write)
     return `Generated links code written to ${output}`
   })
 }

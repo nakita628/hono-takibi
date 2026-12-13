@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { Context, Effect, FileSystem } from 'effect'
+import { Effect, FileSystem } from 'effect'
 
 import { parseSource } from './syntax.js'
 
@@ -16,11 +16,11 @@ type Alias = { readonly prefix: string; readonly directory: string }
  * `index.ts`. `written` collects the files of the run, which are respecified once every one
  * of them exists (`respecifyWritten`).
  */
-export const ImportStyle = Context.Reference<{
+export type ImportStyle = {
   readonly fullySpecified: boolean
   readonly alias?: Alias
   readonly written?: Set<string>
-}>('hono-takibi/ImportStyle', { defaultValue: () => ({ fullySpecified: false }) })
+}
 
 /** Whether `pathAlias` is a package.json `imports` alias, which Node resolves. */
 export function isImportsAlias(pathAlias: string | undefined) {
@@ -114,9 +114,8 @@ export function fullySpecify(code: string, file: string, alias: Alias | undefine
  * Respecifies the files a run wrote, now that every one of them exists: a file written
  * before the module it imports was there keeps that specifier as written until this pass.
  */
-export function respecifyWritten() {
+export function respecifyWritten(style: ImportStyle) {
   return Effect.gen(function* () {
-    const style = yield* ImportStyle
     if (!style.fullySpecified || style.written === undefined) return
     const fs = yield* FileSystem.FileSystem
     for (const file of style.written) {

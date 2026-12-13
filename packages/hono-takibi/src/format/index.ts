@@ -1,4 +1,4 @@
-import { Context, Effect } from 'effect'
+import { Effect } from 'effect'
 import { format } from 'oxfmt'
 import type { FormatConfig } from 'oxfmt'
 
@@ -10,13 +10,9 @@ const defaultConfig = {
   semi: false,
 } as const
 
-export const FormatOptions = Context.Reference<FormatConfig>('hono-takibi/FormatOptions', {
-  defaultValue: () => defaultConfig,
-})
-
-export function fmt(input: string) {
+/** Formats `input` with oxfmt: the defaults of hono-takibi, then `config` over them. */
+export function fmt(input: string, config: FormatConfig = {}) {
   return Effect.gen(function* () {
-    const config = yield* FormatOptions
     const { code, errors } = yield* Effect.tryPromise({
       try: () => format('<stdin>.ts', input, { ...defaultConfig, ...config }),
       catch: (cause) =>

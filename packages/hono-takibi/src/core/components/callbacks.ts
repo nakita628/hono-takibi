@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import type { WriteOptions } from '../../file/index.js'
 import { isCallbacks } from '../../guard/index.js'
 import { makeCallback, makeConst, makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -22,6 +23,7 @@ export function callbacks(
     }
   },
   readonly?: boolean,
+  write: WriteOptions = {},
 ) {
   return Effect.gen(function* () {
     if (!callbacks) return yield* new GenerateError({ message: 'No callbacks found' })
@@ -47,12 +49,14 @@ export function callbacks(
               makeImports(`${code}\n`, filePath, components, split),
               path.dirname(filePath),
               filePath,
+              write,
             )
           }),
           emit(
             makeBarrel(Object.fromEntries(entries.map((entry) => [entry.key, null]))),
             outDir,
             path.join(outDir, 'index.ts'),
+            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -60,7 +64,7 @@ export function callbacks(
       return `Generated Callback code written to ${outDir}/*.ts (index.ts included)`
     }
     const code = entries.map((entry) => entry.code).join('\n\n')
-    yield* emit(makeImports(code, output, components, split), path.dirname(output), output)
+    yield* emit(makeImports(code, output, components, split), path.dirname(output), output, write)
     return `Generated callbacks code written to ${output}`
   })
 }
