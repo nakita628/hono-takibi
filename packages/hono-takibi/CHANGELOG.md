@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.27](https://github.com/nakita628/hono-takibi/compare/v0.35.26...v0.35.27) (2026-12-13)
+
+
+### Bug Fixes
+
+* **type:** type a `$ref` into a component property as the routes declare it ([#729](https://github.com/nakita628/hono-takibi/issues/729)) ([12fa1f4](https://github.com/nakita628/hono-takibi/commit/12fa1f4f20edf45fe9389289adf99b6410e73ea3))
+
 ## [0.35.26](https://github.com/nakita628/hono-takibi/compare/v0.35.25...v0.35.26) (2026-12-08)
 
 
