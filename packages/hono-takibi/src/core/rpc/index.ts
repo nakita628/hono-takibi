@@ -1,7 +1,6 @@
 import { dirname } from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { HTTP_METHODS } from '../../constants/index.js'
 import { emit } from '../../emit/index.js'
@@ -140,14 +139,6 @@ export function rpc(
   basePath?: string,
   docs?: boolean,
   grouping?: Grouping,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     const paths = openAPI.paths
@@ -174,7 +165,7 @@ export function rpc(
       useParseResponse,
     )
     const code = `${header}${body}${operationCodes.length > 0 ? '\n' : ''}`
-    yield* emit(code, dirname(output), output, write)
+    yield* emit(code, dirname(output), output)
     return `Generated rpc code written to ${output}`
   })
 }

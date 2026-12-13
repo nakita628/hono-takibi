@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
@@ -17,14 +16,6 @@ export function links(
   output: string,
   split: boolean,
   readonly?: boolean,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     if (!links) return yield* new GenerateError({ message: 'No links found' })
@@ -44,16 +35,15 @@ export function links(
               const refName = makeRef(v.$ref)
               const refKey = v.$ref.split('/').at(-1) ?? ''
               const alias = `import { ${refName} } from './${uncapitalize(refKey)}'\n\nexport const ${name} = ${refName}\n`
-              return emit(alias, path.dirname(filePath), filePath, write)
+              return emit(alias, path.dirname(filePath), filePath)
             }
             const body = `export const ${name} = ${JSON.stringify(v ?? {})}${asConst}\n`
-            return emit(body, path.dirname(filePath), filePath, write)
+            return emit(body, path.dirname(filePath), filePath)
           }),
           emit(
             makeBarrel(links),
             path.dirname(path.join(outDir, 'index.ts')),
             path.join(outDir, 'index.ts'),
-            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -72,7 +62,7 @@ export function links(
         })
         .join('\n\n'),
     )
-    yield* emit(code, path.dirname(output), output, write)
+    yield* emit(code, path.dirname(output), output)
     return `Generated links code written to ${output}`
   })
 }

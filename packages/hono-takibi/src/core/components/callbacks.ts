@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
@@ -23,14 +22,6 @@ export function callbacks(
     }
   },
   readonly?: boolean,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     if (!callbacks) return yield* new GenerateError({ message: 'No callbacks found' })
@@ -56,14 +47,12 @@ export function callbacks(
               makeImports(`${code}\n`, filePath, components, split),
               path.dirname(filePath),
               filePath,
-              write,
             )
           }),
           emit(
             makeBarrel(Object.fromEntries(entries.map((entry) => [entry.key, null]))),
             outDir,
             path.join(outDir, 'index.ts'),
-            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -71,7 +60,7 @@ export function callbacks(
       return `Generated Callback code written to ${outDir}/*.ts (index.ts included)`
     }
     const code = entries.map((entry) => entry.code).join('\n\n')
-    yield* emit(makeImports(code, output, components, split), path.dirname(output), output, write)
+    yield* emit(makeImports(code, output, components, split), path.dirname(output), output)
     return `Generated callbacks code written to ${output}`
   })
 }

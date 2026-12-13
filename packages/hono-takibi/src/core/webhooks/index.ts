@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
@@ -24,14 +23,6 @@ export function webhooks(
     }
   },
   readonly?: boolean,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     if (!webhooks?.output) {
@@ -43,7 +34,7 @@ export function webhooks(
     if (entries.length === 0) return 'No webhooks found'
     if (!split) {
       const code = makeImports(entries.map((entry) => entry.code).join('\n\n'), output, components)
-      yield* emit(code, path.dirname(output), output, write)
+      yield* emit(code, path.dirname(output), output)
       return `Generated webhooks code written to ${output}`
     }
     const outDir = path.join(path.dirname(output), path.basename(output, '.ts'))
@@ -51,18 +42,12 @@ export function webhooks(
       [
         ...entries.map(({ name, code }) => {
           const filePath = `${outDir}/${name}.ts`
-          return emit(
-            makeImports(code, filePath, components),
-            path.dirname(filePath),
-            filePath,
-            write,
-          )
+          return emit(makeImports(code, filePath, components), path.dirname(filePath), filePath)
         }),
         emit(
           makeBarrel(Object.fromEntries(entries.map((entry) => [entry.name, null]))),
           outDir,
           `${outDir}/index.ts`,
-          write,
         ),
       ],
       { concurrency: 'unbounded' },

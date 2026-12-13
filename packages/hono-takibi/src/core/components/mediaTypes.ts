@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
@@ -25,14 +24,6 @@ export function mediaTypes(
       readonly specifier?: (fromFile: string) => string
     }
   },
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     if (!mediaTypes) return yield* new GenerateError({ message: 'No mediaTypes found' })
@@ -56,7 +47,6 @@ export function mediaTypes(
                 makeImports(body, filePath, components, split),
                 path.dirname(filePath),
                 filePath,
-                write,
               )
             }
             if (isRecord(v) && 'schema' in v) {
@@ -66,7 +56,6 @@ export function mediaTypes(
                 makeImports(schemaCode, filePath, components, split),
                 path.dirname(filePath),
                 filePath,
-                write,
               )
             }
             const body = `export const ${name} = z.unknown()\n`
@@ -74,14 +63,12 @@ export function mediaTypes(
               makeImports(body, filePath, components, split),
               path.dirname(filePath),
               filePath,
-              write,
             )
           }),
           emit(
             makeBarrel(mediaTypes),
             path.dirname(path.join(outDir, 'index.ts')),
             path.join(outDir, 'index.ts'),
-            write,
           ),
         ],
         { concurrency: 'unbounded' },
@@ -107,7 +94,7 @@ export function mediaTypes(
     // Sorted, so that an alias comes after its target, and with the imports of what the
     // schemas name, as each file of the split output has them (#607).
     const code = makeImports(ast(definitions), output, components, split)
-    yield* emit(code, path.dirname(output), output, write)
+    yield* emit(code, path.dirname(output), output)
     return `Generated mediaTypes code written to ${output}`
   })
 }
