@@ -1,7 +1,8 @@
 import { COMPONENT_NAMES, COMPONENT_SUFFIXES } from '../constants/index.js'
 import { isRecord } from '../guard/index.js'
 import type { OpenAPI } from '../openapi/index.js'
-import { decodePercent, ensureSuffix, toIdentifierPascalCase } from '../utils/index.js'
+import { decodePercent, ensureSuffix } from '../utils/index.js'
+import { toIdentifierPascalCase } from './identifier.js'
 
 /**
  * Renames the components whose identifiers would collide, and every `$ref` to them.

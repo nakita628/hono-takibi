@@ -1,7 +1,3 @@
-import { parseSync } from 'oxc-parser'
-
-import { ARROW_FUNCTION_PATTERN, IDENTIFIER_PATTERN } from '../constants/index.js'
-import type { HTTP_METHODS } from '../constants/index.js'
 /**
  * Normalize a JSON Schema `type` value into an array of type strings.
  */
@@ -35,93 +31,6 @@ export function toHonoPath(openApiPath: string) {
 }
 
 /**
- * Generates a PascalCase route name from HTTP method and path.
- *
- *
- * @example
- * methodPath('get', '/users/{id}/posts') // 'getUsersIdPosts'
- */
-export function methodPath(method: string, path: string) {
-  const hasTrailingSlash = path !== '/' && path.endsWith('/')
-  const apiPath = path
-    .split('/')
-    .filter((segment) => segment !== '')
-    .map((segment) =>
-      // A segment with no letter or digit (GitLab's `/-/`) would otherwise contribute
-      // nothing, and `/groups/{id}/epics` and `/groups/{id}/-/epics` would share a name.
-      /[A-Za-z0-9]/u.test(segment)
-        ? segment.replaceAll(/[^A-Za-z0-9]/gu, ' ')
-        : Array.from(segment, symbolWord).join(' '),
-    )
-    .join(' ')
-    .trim()
-    .split(/\s+/u)
-    .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
-    .join('')
-  const suffix = hasTrailingSlash ? 'Index' : ''
-  return apiPath ? (`${method}${apiPath}${suffix}` as const) : method
-}
-
-/**
- * `methodPath`, made unique within a document. Two paths that differ only in separators
- * or case (`/billable-usage` and `/billable/usage`, `/indicator-types` and
- * `/indicatorTypes`) share a name; the first in document order keeps it, and every later
- * one is numbered (`getEventsIndicatorTypes2`). The number comes from the path alone, so
- * every method of the same path, and every generator that names a route, a handler, a
- * client function or a hook after it, agrees.
- *
- * @example
- * routeName('get', '/events/indicatorTypes', { '/events/indicator-types': {}, '/events/indicatorTypes': {} })
- * // 'getEventsIndicatorTypes2'
- */
-export function routeName(method: string, path: string, paths: { readonly [k: string]: unknown }) {
-  const ordinal = pathOrdinals(paths).get(path) ?? 0
-  const name = methodPath(method, path)
-  return ordinal === 0 ? name : `${name}${ordinal + 1}`
-}
-
-// Answered once per document: the paths are read in order and each is given its place among
-// those it shares a name with. Keyed on the object itself, so the same document reads the same.
-const PATH_ORDINALS = new WeakMap<object, ReadonlyMap<string, number>>()
-
-function pathOrdinals(paths: { readonly [k: string]: unknown }) {
-  const known = PATH_ORDINALS.get(paths)
-  if (known !== undefined) return known
-  const seen = new Map<string, number>()
-  const ordinals = new Map<string, number>()
-  for (const path of Object.keys(paths)) {
-    const name = methodPath('', path)
-    const count = seen.get(name) ?? 0
-    seen.set(name, count + 1)
-    ordinals.set(path, count)
-  }
-  PATH_ORDINALS.set(paths, ordinals)
-  return ordinals
-}
-
-const SYMBOL_WORDS: { readonly [k: string]: string } = {
-  '-': 'Dash',
-  _: 'Underscore',
-  '.': 'Dot',
-  '~': 'Tilde',
-  '@': 'At',
-  $: 'Dollar',
-  '!': 'Bang',
-  '*': 'Star',
-  '+': 'Plus',
-  ',': 'Comma',
-  ';': 'Semicolon',
-  '=': 'Equals',
-  ':': 'Colon',
-  '%': 'Percent',
-}
-
-/** The word a path segment of punctuation alone is named by, one per character. */
-function symbolWord(char: string) {
-  return SYMBOL_WORDS[char] ?? `U${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}`
-}
-
-/**
  * Generates an array of Zod validator strings from OpenAPI parameter objects.
  */
 export function requestParamsArray(
@@ -152,32 +61,6 @@ export function requestParamsArray(
           : (`${name}:z.looseObject({}).transform(${before}).pipe(z.object({${fields}}))` as const)
       }),
   )
-}
-
-/**
- * Converts a string to a safe TypeScript object key with single quotes.
- *
- * Returns the key as-is if it's a valid JavaScript identifier.
- * Otherwise, wraps it in single quotes with proper escaping for
- * backslashes, single quotes, newlines, carriage returns, and tabs.
- *
- *
- * @example
- * ```ts
- * makeSafeKey('user')        // → 'user'
- * makeSafeKey('_id')         // → '_id'
- * makeSafeKey('123key')      // → "'123key'"
- * makeSafeKey('hello world') // → "'hello world'"
- * makeSafeKey("it's")        // → "'it\\'s'"
- * makeSafeKey('line\nbreak') // → "'line\\nbreak'"
- * ```
- */
-export function makeSafeKey(key: string) {
-  // `{ __proto__: x }` and `{ '__proto__': x }` set the prototype of the object instead of
-  // defining a key; only a computed key defines one.
-  if (key === '__proto__') return "['__proto__']"
-  if (IDENTIFIER_PATTERN.test(key)) return key
-  return makeStringLiteral(key)
 }
 
 /**
@@ -229,13 +112,6 @@ export function makeStringLiteral(value: string) {
   return `'${escaped}'` as const
 }
 
-const REGEX_LINE_TERMINATOR_ESCAPES: { readonly [k: string]: string } = {
-  '\n': '\\n',
-  '\r': '\\r',
-  '\u2028': '\\u2028',
-  '\u2029': '\\u2029',
-}
-
 /**
  * Escapes unescaped forward slashes in a string that will be embedded inside a
  * regular-expression literal (`/.../`).
@@ -260,138 +136,21 @@ const REGEX_LINE_TERMINATOR_ESCAPES: { readonly [k: string]: string } = {
  * escapeRegexLiteral('a\nb')       // → 'a\\nb'
  * ```
  */
-/**
- * A `pattern` as a JavaScript regex literal: its source and flags, or `undefined` when no
- * literal can stand for it. A leading inline flag group, `(?i)` / `(?s)` / `(?m)` (PCRE,
- * which JavaScript has not), becomes the flag; a PCRE hex escape in braces, `\x{FFFF}`,
- * becomes `\uFFFF`, or `\u{10FFFF}` with `u` above the BMP (#386); `\p{..}` asks for `u`; a
- * legacy octal escape, `\000`, becomes `\x00` (#408).
- * What is left is compiled once here: a pattern JavaScript rejects (`(?x)`, a possessive
- * quantifier) would otherwise be written into a literal that keeps the whole file from
- * parsing (#370).
- *
- * @example
- * regexLiteral('(?i)^(pay|details)$') // { source: '^(pay|details)$', flags: 'i' }
- * regexLiteral('^[\\x00-\\x{FFFF}]*$') // { source: '^[\\x00-\\uFFFF]*$', flags: '' }
- * regexLiteral('[^/:|\\000-\\037]+') // { source: '[^/:|\\x00-\\x1f]+', flags: '' }
- * regexLiteral('a++') // undefined
- */
-export function regexLiteral(pattern: string) {
-  const inline = /^\(\?([a-z]+)\)/u.exec(pattern)
-  const letters = inline?.[1] ?? ''
-  // `x` (ignore whitespace) and the rest have no JavaScript flag: no literal says the same.
-  if (letters.split('').some((letter) => !'ims'.includes(letter))) return undefined
-  const hex = hexBraceEscapes(inline === null ? pattern : pattern.slice(inline[0].length))
-  if (hex === undefined) return undefined
-  const source = octalEscapes(hex.source)
-  const flags = [
-    ...new Set([...letters.split(''), ...(hex.astral || /\\[pP]\{/u.test(source) ? ['u'] : [])]),
-  ].join('')
-  try {
-    return { source, flags: new RegExp(source, flags).flags } as const
-  } catch {
-    return undefined
-  }
-}
-
-/** An escape pair, with the braces and the digits of a PCRE hex escape after it if any. */
-const HEX_BRACE_ESCAPE = /\\([\s\S])(\{([0-9A-Fa-f]{1,8})\})?/gu
-
-/**
- * The source with every PCRE hex escape in braces, `\x{FFFF}`, written as the JavaScript
- * escape of the same character: `\uFFFF` up to U+FFFF, `\u{10FFFF}` above it, which only
- * the `u` flag reads (`astral`). Without the flag JavaScript reads `\x{` as the letter `x`
- * followed by `{`, and TypeScript rejects the literal (#386). A code above U+10FFFF is no
- * character: `undefined`. The source is read as escape pairs, so an escaped backslash
- * before `x{` is left alone.
- */
-function hexBraceEscapes(source: string) {
-  const codes = Array.from(source.matchAll(HEX_BRACE_ESCAPE), (match) =>
-    match[1] === 'x' && match[3] !== undefined ? Number.parseInt(match[3], 16) : undefined,
-  ).filter((code) => code !== undefined)
-  if (codes.some((code) => code > 0x10_ff_ff)) return undefined
-  const rewritten = source.replaceAll(
-    HEX_BRACE_ESCAPE,
-    (match: string, escaped: string, _brace: string | undefined, digits: string | undefined) => {
-      if (escaped !== 'x' || digits === undefined) return match
-      const code = Number.parseInt(digits, 16)
-      return code > 0xff_ff
-        ? `\\u{${code.toString(16).toUpperCase()}}`
-        : `\\u${code.toString(16).toUpperCase().padStart(4, '0')}`
-    },
-  )
-  return { source: rewritten, astral: codes.some((code) => code > 0xff_ff) } as const
-}
-
-/**
- * The source with every legacy octal escape (Annex B), `\000` or `\37`, written as the hex
- * escape of the same character, `\x00` or `\x1f`: TypeScript rejects the octal form in a
- * regex literal (TS1487, #408), and V8 reads both the same. Outside a character class a
- * backslash and digits name a capturing group when there are that many (`(a)\1`), and are
- * kept; inside one, or past the count, they are an octal escape. `\0` alone is the NUL
- * escape JavaScript has, and `\8` / `\9` are the identity escapes it has, so both stay.
- */
-function octalEscapes(source: string) {
-  const groups = capturingGroups(source)
-  let out = ''
-  let inClass = false
-  let i = 0
-  while (i < source.length) {
-    const char = source[i]
-    if (char === '\\') {
-      const digits = /^[0-9]+/u.exec(source.slice(i + 1))?.[0] ?? ''
-      const isBackreference =
-        !inClass && !digits.startsWith('0') && Number.parseInt(digits, 10) <= groups
-      const octal = isBackreference ? undefined : /^[0-3]?[0-7]{1,2}|^[0-7]/u.exec(digits)?.[0]
-      if (octal !== undefined && digits !== '0') {
-        out += `\\x${Number.parseInt(octal, 8).toString(16).padStart(2, '0')}`
-        i += 1 + octal.length
-        continue
-      }
-      out += source.slice(i, i + 2)
-      i += 2
-      continue
-    }
-    if (char === '[' && !inClass) inClass = true
-    else if (char === ']' && inClass) inClass = false
-    out += char
-    i += 1
-  }
-  return out
-}
-
-/** How many capturing groups a pattern has: `(` that is not a lookaround, a lookbehind or `(?:`, outside a class. */
-function capturingGroups(source: string) {
-  let count = 0
-  let inClass = false
-  for (let i = 0; i < source.length; i += 1) {
-    const char = source[i]
-    if (char === '\\') {
-      i += 1
-      continue
-    }
-    if (char === '[' && !inClass) inClass = true
-    else if (char === ']' && inClass) inClass = false
-    else if (char === '(' && !inClass) {
-      const next = source.slice(i + 1, i + 3)
-      // `(?<name>` captures; `(?:`, `(?=`, `(?!`, `(?<=` and `(?<!` do not.
-      if (!next.startsWith('?') || (next === '?<' && !'=!'.includes(source[i + 3] ?? ''))) {
-        count += 1
-      }
-    }
-  }
-  return count
-}
-
 export function escapeRegexLiteral(source: string) {
+  const lineTerminators: { readonly [k: string]: string } = {
+    '\n': '\\n',
+    '\r': '\\r',
+    '\u2028': '\\u2028',
+    '\u2029': '\\u2029',
+  }
   return source.replaceAll(
     /\\([\s\S]?)|[/\n\r\u2028\u2029]/gu,
     (match: string, escaped: string | undefined) => {
       if (escaped === undefined) {
-        return match === '/' ? '\\/' : (REGEX_LINE_TERMINATOR_ESCAPES[match] ?? match)
+        return match === '/' ? '\\/' : (lineTerminators[match] ?? match)
       }
       if (escaped === '') return '\\\\'
-      return REGEX_LINE_TERMINATOR_ESCAPES[escaped] ?? match
+      return lineTerminators[escaped] ?? match
     },
   )
 }
@@ -421,56 +180,6 @@ export function escapeHtml(source: string) {
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
-}
-
-// The same component names are turned into identifiers over and over, once per reference
-// and once per analysis pass; a name reads the same every time.
-const PASCAL_CASE_IDENTIFIERS = new Map<string, string>()
-
-/**
- * Converts a string to a valid PascalCase TypeScript identifier.
- *
- * Handles special characters, numbers at the start, and non-ASCII characters
- * by sanitizing and transforming the input.
- *
- *
- * @example
- * ```ts
- * toIdentifierPascalCase('user-name')     // → 'UserName'
- * toIdentifierPascalCase('123_value')     // → '_123Value'
- * toIdentifierPascalCase('hello_world')   // → 'HelloWorld'
- * toIdentifierPascalCase('日本語')         // → 'Unnamed12345' (hash-based fallback)
- * ```
- */
-export function toIdentifierPascalCase(text: string) {
-  const known = PASCAL_CASE_IDENTIFIERS.get(text)
-  if (known !== undefined) return known
-  const identifier = pascalCaseIdentifier(text)
-  PASCAL_CASE_IDENTIFIERS.set(text, identifier)
-  return identifier
-}
-
-function pascalCaseIdentifier(text: string) {
-  // oxlint-disable-next-line typescript/no-misused-spread -- code-point iteration is intended
-  const hasNonAscii = [...text].some((char) => char.charCodeAt(0) > 127)
-  const result = text
-    .replaceAll(/[^A-Za-z0-9_$]/gu, '_')
-    .replaceAll(/_+/gu, '_')
-    .replaceAll(/^_+|_+$/gu, '')
-    .replace(/^([0-9])/u, '_$1')
-    .replaceAll(/_+([a-zA-Z])/gu, (_: string, char: string) => char.toUpperCase())
-    .replace(/^([a-z])/u, (_: string, char: string) => char.toUpperCase())
-  if (!result || /^_+$/u.test(result)) {
-    // oxlint-disable-next-line typescript/no-misused-spread -- code-point iteration is intended
-    const hash = [...text].reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    return `Unnamed${String(hash)}` as const
-  }
-  if (hasNonAscii) {
-    // oxlint-disable-next-line typescript/no-misused-spread -- code-point iteration is intended
-    const hash = [...text].reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    return `${result}${String(hash)}` as const
-  }
-  return result
 }
 
 /**
@@ -602,75 +311,6 @@ export function makeBarrel(value: { readonly [k: string]: unknown }) {
 }
 
 /**
- * Whether a message option is an arrow function, `(issue) => ...`, rather than text. Such a
- * message is spliced into the generated code as an expression, so it has to parse as one:
- * text that only starts like a function, `(see docs) => too short`, stays text (#644).
- *
- * @example
- * ```ts
- * isArrowFunction('(issue) => `bad ${issue.code}`') // → true
- * isArrowFunction('(see docs) => too short') // → false
- * ```
- */
-export function isArrowFunction(message: string) {
-  if (!ARROW_FUNCTION_PATTERN.test(message)) return false
-  // The parentheses are left out of the tree, however many the message has of its own.
-  // oxlint-disable-next-line node/no-sync -- parses a string in memory; nothing is read or awaited
-  const { program, errors } = parseSync('message.ts', `(${message})`, {
-    lang: 'ts',
-    preserveParens: false,
-  })
-  const [statement, ...others] = program.body
-  if (errors.length > 0 || statement?.type !== 'ExpressionStatement' || others.length > 0) {
-    return false
-  }
-  return statement.expression.type === 'ArrowFunctionExpression'
-}
-
-/**
- * Formats an error message argument using the Zod v4 unified `error` parameter.
- *
- *
- * @example
- * ```ts
- * error('Name must be 3-20 characters')
- * // → '{error:"Name must be 3-20 characters"}'
- * ```
- */
-export function error(message: string) {
-  if (isArrowFunction(message)) {
-    return `{error:${message}}` as const
-  }
-  return `{error:${JSON.stringify(message)}}` as const
-}
-
-/**
- * The `message` of an issue written by hand, as source: the text, or what an arrow function
- * answers for the issue. `issue` is the source of the issue the function is handed, as the
- * `error` parameter of a Zod schema hands it one.
- *
- * @example
- * ```ts
- * issueMessage('dep failed', 'issue')
- * // → '"dep failed"'
- * issueMessage('(issue) => `bad ${issue.code}`', 'issue')
- * // → '((issue) => `bad ${issue.code}`)(issue)'
- * ```
- */
-export function issueMessage(message: string, issue: string) {
-  return isArrowFunction(message) ? `(${message})(${issue})` : JSON.stringify(message)
-}
-
-/**
- * The replacer the emitted code hands `JSON.stringify` to compare a value with an object or
- * an array of the document: keys in one order, since JSON Schema equality does not see the
- * order they were written in, and a bigint as the number it was read from, which
- * `JSON.stringify` would otherwise throw on.
- */
-export const CANONICAL_JSON_REPLACER =
-  "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"
-
-/**
  * A value of the document as the JSON `CANONICAL_JSON_REPLACER` writes for an equal value.
  *
  * @example
@@ -687,45 +327,12 @@ export function canonicalJson(value: unknown) {
   )
 }
 
-/**
- * Builds the base `{error:...}` argument for a Zod v4 schema constructor when
- * either or both of `x-error-message` (type / generic) and `x-required-message`
- * (input is undefined) are present.
- *
- * Combined behavior uses Zod's issue-aware function form:
- * `{ error: (issue) => issue.input === undefined ? required : type }`.
- */
-export function baseError(typeMessage: string | undefined, requiredMessage: string | undefined) {
-  if (requiredMessage === undefined && typeMessage === undefined) return '' as const
-  if (requiredMessage === undefined && typeMessage !== undefined) return error(typeMessage)
-  if (requiredMessage !== undefined && typeMessage === undefined) {
-    return `{error:(issue)=>issue.input===undefined?${issueMessage(requiredMessage, 'issue')}:undefined}`
-  }
-  return `{error:(issue)=>issue.input===undefined?${issueMessage(requiredMessage ?? '', 'issue')}:${issueMessage(typeMessage ?? '', 'issue')}}`
-}
-
 export function statusCodeToNumber(statusCode: string) {
   if (statusCode === 'default') return 200
   if (statusCode.toUpperCase().endsWith('XX')) {
     return Number.parseInt(statusCode.charAt(0), 10) * 100
   }
   return Number.parseInt(statusCode, 10)
-}
-
-export function makeInferRequestType(
-  clientName: string,
-  pathResult: {
-    runtimePath: string
-    typeofPrefix: string
-    bracketSuffix: string
-    hasBracket: boolean
-  },
-  method: (typeof HTTP_METHODS)[number],
-) {
-  const { runtimePath, typeofPrefix, bracketSuffix, hasBracket } = pathResult
-  return hasBracket
-    ? (`InferRequestType<typeof ${clientName}${typeofPrefix}${bracketSuffix}['$${method}']>` as const)
-    : (`InferRequestType<typeof ${clientName}${runtimePath}.$${method}>` as const)
 }
 
 export function cyclicNodes(deps: ReadonlyMap<string, readonly string[]>) {

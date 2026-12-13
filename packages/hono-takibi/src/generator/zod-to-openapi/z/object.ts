@@ -1,7 +1,8 @@
+import { makeSafeKey } from '../../../helper/identifier.js'
+import { error, issueMessage } from '../../../helper/message.js'
 import { makeRefinement, makeUnevaluatedProperties, mayBeAsync } from '../../../helper/zod.js'
 import type { Parse } from '../../../helper/zod.js'
 import type { Schema } from '../../../openapi/index.js'
-import { error, issueMessage, makeSafeKey } from '../../../utils/index.js'
 // oxlint-disable-next-line import/no-cycle -- the schema emitter and its per-type emitters recurse into each other
 import { zodToOpenAPI } from '../index.js'
 

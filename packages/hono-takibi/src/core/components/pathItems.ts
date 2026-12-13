@@ -5,14 +5,10 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { isPathItem } from '../../guard/index.js'
+import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeConst, makeImports, makePathItem } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
-import {
-  ensureSuffix,
-  makeBarrel,
-  toIdentifierPascalCase,
-  uncapitalize,
-} from '../../utils/index.js'
+import { ensureSuffix, makeBarrel, uncapitalize } from '../../utils/index.js'
 
 export function pathItems(
   components: Components,

@@ -1,6 +1,6 @@
+import { baseError, error } from '../../../helper/message.js'
 import { makeBoundErrorArgs } from '../../../helper/zod.js'
 import type { Schema } from '../../../openapi/index.js'
-import { baseError, error } from '../../../utils/index.js'
 
 /**
  * Generates a Zod schema for number types (number / float32 / float64), with

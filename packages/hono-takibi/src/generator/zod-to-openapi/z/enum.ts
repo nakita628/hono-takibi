@@ -1,11 +1,7 @@
+import { CANONICAL_JSON_REPLACER } from '../../../constants/index.js'
+import { error } from '../../../helper/message.js'
 import type { Schema } from '../../../openapi/index.js'
-import {
-  bigintLiteral,
-  CANONICAL_JSON_REPLACER,
-  canonicalJson,
-  error,
-  makeStringLiteral,
-} from '../../../utils/index.js'
+import { bigintLiteral, canonicalJson, makeStringLiteral } from '../../../utils/index.js'
 
 /**
  * Generates a Zod enum schema. String enums map to `z.enum`, number/integer/

@@ -36,14 +36,8 @@ import type {
   Responses,
   Schema,
 } from '../openapi/index.js'
-import {
-  decodePercent,
-  ensureSuffix,
-  makeSafeKey,
-  routeName,
-  requestParamsArray,
-  toIdentifierPascalCase,
-} from '../utils/index.js'
+import { decodePercent, ensureSuffix, requestParamsArray } from '../utils/index.js'
+import { makeSafeKey, routeName, toIdentifierPascalCase } from './identifier.js'
 import { inlineWireRefs, isEmptyAbsent, WIRE_FORM, makeWireGather, wireObject } from './wire.js'
 
 export function makeRef($ref: string) {

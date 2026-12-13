@@ -9,9 +9,10 @@ import {
   isUntypedObject,
 } from '../guard/index.js'
 import type { Header, Parameter, Schema, Type } from '../openapi/index.js'
-import { bigintLiteral, normalizeTypes, regexLiteral } from '../utils/index.js'
+import { bigintLiteral, normalizeTypes } from '../utils/index.js'
 // oxlint-disable-next-line import/no-cycle -- zodToOpenAPI and the openapi code helpers compose in both directions
 import { makeExamples } from './openapi.js'
+import { regexLiteral } from './regex.js'
 import { WIRE_EMPTY, WIRE_INHERITED, WIRE_NULL, resolveSchemaRef, wireStyle } from './wire.js'
 import { parsesAsync } from './zod.js'
 

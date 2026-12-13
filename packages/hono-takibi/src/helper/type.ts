@@ -7,13 +7,8 @@ import {
   isUntypedObject,
 } from '../guard/index.js'
 import type { Schema } from '../openapi/index.js'
-import {
-  bigintLiteral,
-  decodePercent,
-  makeSafeKey,
-  makeStringLiteral,
-  toIdentifierPascalCase,
-} from '../utils/index.js'
+import { bigintLiteral, decodePercent, makeStringLiteral } from '../utils/index.js'
+import { makeSafeKey, toIdentifierPascalCase } from './identifier.js'
 import { isShapeMember, narrowToDeclaredType } from './zod.js'
 
 /**

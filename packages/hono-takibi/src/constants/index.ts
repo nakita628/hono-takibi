@@ -107,3 +107,12 @@ export const HTTP_METHODS = [
   'trace',
   'query',
 ] as const
+
+/**
+ * The replacer the emitted code hands `JSON.stringify` to compare a value with an object or
+ * an array of the document: keys in one order, since JSON Schema equality does not see the
+ * order they were written in, and a bigint as the number it was read from, which
+ * `JSON.stringify` would otherwise throw on.
+ */
+export const CANONICAL_JSON_REPLACER =
+  "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"

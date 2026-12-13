@@ -8,8 +8,9 @@ import {
   isUntypedObject,
 } from '../guard/index.js'
 import type { Schema } from '../openapi/index.js'
-import { error, issueMessage, normalizeTypes } from '../utils/index.js'
+import { normalizeTypes } from '../utils/index.js'
 import { discriminatedBranches } from './discriminator.js'
+import { error, issueMessage } from './message.js'
 import { resolveSchemaRef } from './wire.js'
 
 type Schemas = { readonly [k: string]: Schema }

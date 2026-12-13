@@ -18,11 +18,11 @@ import {
   // mergeTestFile,
 } from '../merge/index.js'
 import type { OpenAPI, Operation } from '../openapi/index.js'
-import { routeName } from '../utils/index.js'
 // import { makeImports, makeModuleSpec } from './code.js'
 import { makeImports, makeModuleSpec } from './code.js'
 import { groupNameOf } from './group.js'
 import type { Grouping } from './group.js'
+import { routeName } from './identifier.js'
 import { appEntryDirectory } from './path.js'
 
 /**

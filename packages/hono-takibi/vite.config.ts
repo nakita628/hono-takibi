@@ -705,7 +705,7 @@ export default defineConfig({
         // OK:      import { IDENTIFIER_PATTERN } from '../constants/index.js'
         // The lists below are globs, not a regex: the regex engine behind this rule has no
         // lookahead, and a pattern it cannot compile is dropped without a message (#587).
-        files: ['src/constants/**', 'src/error/**', 'src/utils/**'],
+        files: ['src/constants/**', 'src/error/**'],
         rules: {
           'no-restricted-imports': [
             'error',
@@ -718,6 +718,19 @@ export default defineConfig({
               ],
             },
           ],
+        },
+      },
+      {
+        files: ['src/utils/**'],
+        rules: {
+          // Purpose: a function of `utils` stands alone: the module imports nothing, not
+          //          `constants` either, declares only exported functions, and none of them
+          //          calls another. A function that needs a constant or a function is a `helper`.
+          // NG:      import { IDENTIFIER_PATTERN } from '../constants/index.js'
+          // NG:      const CACHE = new Map<string, string>()
+          // NG:      export function makeSafeKey(key: string) { return makeStringLiteral(key) }
+          // OK:      export function capitalize(text: string) { return `${text.charAt(0).toUpperCase()}${text.slice(1)}` }
+          'custom/standalone-function': 'error',
         },
       },
       {
@@ -1097,6 +1110,7 @@ export default defineConfig({
           'custom/effect-gen-return': 'off',
           'custom/function-declaration': 'off',
           'custom/predicate-is-name': 'off',
+          'custom/standalone-function': 'off',
           // `let` declared per suite and assigned in a hook is the shape of a fixture,
           // not an uninitialized binding waiting to bite.
           'init-declarations': 'off',

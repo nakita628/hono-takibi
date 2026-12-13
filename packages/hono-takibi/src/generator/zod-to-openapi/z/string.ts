@@ -1,13 +1,9 @@
 import { OCTET_STREAM_MEDIA_TYPE } from '../../../constants/index.js'
 import { fileMimeTypes, isBinaryFile, isOffsetTime } from '../../../guard/index.js'
+import { baseError, error, issueMessage } from '../../../helper/message.js'
+import { regexLiteral } from '../../../helper/regex.js'
 import type { Schema } from '../../../openapi/index.js'
-import {
-  baseError,
-  error,
-  escapeRegexLiteral,
-  issueMessage,
-  regexLiteral,
-} from '../../../utils/index.js'
+import { escapeRegexLiteral } from '../../../utils/index.js'
 // oxlint-disable-next-line import/no-cycle -- the schema emitter and its per-type emitters recurse into each other
 import { zodToOpenAPI } from '../index.js'
 

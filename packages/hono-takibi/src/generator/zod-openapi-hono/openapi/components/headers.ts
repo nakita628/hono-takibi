@@ -1,11 +1,8 @@
 import { isHeader } from '../../../../guard/index.js'
+import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeHeaderSchema, makeRef } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
-import {
-  ensureSuffix,
-  toIdentifierPascalCase,
-  zodToOpenAPISchema,
-} from '../../../../utils/index.js'
+import { ensureSuffix, zodToOpenAPISchema } from '../../../../utils/index.js'
 
 /**
  * Generates TypeScript code for OpenAPI component headers.

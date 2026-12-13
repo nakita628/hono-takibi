@@ -4,14 +4,10 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeExportConst } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
-import {
-  ensureSuffix,
-  makeBarrel,
-  toIdentifierPascalCase,
-  uncapitalize,
-} from '../../utils/index.js'
+import { ensureSuffix, makeBarrel, uncapitalize } from '../../utils/index.js'
 
 export function securitySchemes(
   // oxlint-disable-next-line no-shadow -- the parameter is the section this function emits

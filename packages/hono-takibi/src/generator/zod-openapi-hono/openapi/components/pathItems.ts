@@ -1,7 +1,8 @@
 import { isPathItem } from '../../../../guard/index.js'
+import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeConst, makePathItem } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
-import { ensureSuffix, toIdentifierPascalCase } from '../../../../utils/index.js'
+import { ensureSuffix } from '../../../../utils/index.js'
 
 export function pathItemsCode(
   components: Components,

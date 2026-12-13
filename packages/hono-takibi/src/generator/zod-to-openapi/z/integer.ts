@@ -1,7 +1,8 @@
+import { baseError, error } from '../../../helper/message.js'
 import { JSON_BIGINT } from '../../../helper/wire.js'
 import { makeBoundErrorArgs } from '../../../helper/zod.js'
 import type { Schema } from '../../../openapi/index.js'
-import { baseError, bigintLiteral, error } from '../../../utils/index.js'
+import { bigintLiteral } from '../../../utils/index.js'
 
 /**
  * Generates a Zod schema for integer types (int32 / int64 / bigint), with

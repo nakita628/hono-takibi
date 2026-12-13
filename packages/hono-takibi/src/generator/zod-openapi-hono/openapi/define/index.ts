@@ -1,12 +1,12 @@
 import { HTTP_METHODS } from '../../../../constants/index.js'
 import { isPathItemEntry } from '../../../../guard/index.js'
+import { routeName } from '../../../../helper/identifier.js'
 import {
   makeRouteProperties,
   resolveParameter,
   resolvePathItem,
 } from '../../../../helper/openapi.js'
 import type { OpenAPI } from '../../../../openapi/index.js'
-import { routeName } from '../../../../utils/index.js'
 
 /**
  * Builds `defineOpenAPIRoute({ route: createRoute({...}), handler })` entries.
