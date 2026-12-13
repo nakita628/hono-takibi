@@ -76,8 +76,9 @@ function runJobs(config: Effect.Success<ReturnType<typeof loadConfig>>) {
     const openAPI = yield* parseOpenAPI(config.input)
     const jobs = makeJob(openAPI, config, yield* packageRoots(openAPI, config))
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
-    const messages = yield* withWriteOptions(config, (write) =>
-      Effect.forEach(jobs, (job) => job.run(job.output, write), { concurrency: 'unbounded' }),
+    const messages = yield* withWriteOptions(
+      config,
+      Effect.forEach(jobs, (job) => job.run(job.output), { concurrency: 'unbounded' }),
     )
     return messages.filter((message) => message !== '').join('\n')
   })

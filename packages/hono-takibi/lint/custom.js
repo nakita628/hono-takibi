@@ -364,12 +364,14 @@ export default {
         }
       },
     },
-    // Purpose: a function is given what it needs as an argument, not through a `Context` service.
-    // NG:      import { Context, Effect } from 'effect'
+    // Purpose: `src/context` is the one place a `Context` service is declared. Anywhere else a
+    //          function is given what it needs as an argument, or reads a service of that layer.
+    // NG:      import { Context, Effect } from 'effect'             // outside src/context
     // NG:      import * as Context from 'effect/Context'
     // OK:      function fmt(input: string, config: FormatConfig) { ... }
+    // OK:      const write = yield* WriteOptions                    // from '../context/index.js'
     'no-effect-context': {
-      meta: { docs: { description: '`Context` of effect is never imported' } },
+      meta: { docs: { description: '`Context` of effect is imported only in `src/context`' } },
       create(context) {
         return {
           ImportDeclaration(node) {
@@ -384,7 +386,7 @@ export default {
               context.report({
                 node,
                 message:
-                  '`Context` makes a value a hidden input: nothing in the signature says the function reads it. Take the value as a parameter instead.',
+                  'A `Context` service is declared in `src/context` only. Take the value as a parameter, or read a service of that layer.',
               })
             }
           },

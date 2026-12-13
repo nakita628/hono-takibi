@@ -133,10 +133,12 @@ export default defineConfig({
       // NG:      const load = Effect.fn('load')(function* (path: string) { ... })
       // OK:      function load(path: string) { return Effect.gen(function* () { ... }) }
       'custom/no-effect-fn': 'error',
-      // Purpose: a function is given what it needs as an argument, not through a `Context` service.
-      // NG:      import { Context, Effect } from 'effect'
+      // Purpose: `src/context` is the one place a `Context` service is declared. Anywhere else a
+      //          function is given what it needs as an argument, or reads a service of that layer.
+      // NG:      import { Context, Effect } from 'effect'             // outside src/context
       // NG:      import * as Context from 'effect/Context'
       // OK:      function fmt(input: string, config: FormatConfig) { ... }
+      // OK:      const write = yield* WriteOptions                    // from '../context/index.js'
       'custom/no-effect-context': 'error',
       // Purpose: keep control flow straight-line in `Effect.gen`, not one closure deep.
       // NG:      return readFile(path).pipe(Effect.flatMap((text) => parse(text)))
@@ -719,6 +721,22 @@ export default defineConfig({
         },
       },
       {
+        // Purpose: `context` declares what a run shares: a service is a name and a type, so the
+        //          layer reads nothing of the project. It is read where a file is written
+        //          (`emit`, `core`) and provided where a run starts (`shared`); `format`, `file`,
+        //          `helper` and `generator` take what they need as arguments.
+        // NG:      import { fmt } from '../format/index.js'
+        // OK:      import { Context } from 'effect'
+        files: ['src/context/**'],
+        rules: {
+          'custom/no-effect-context': 'off',
+          'no-restricted-imports': [
+            'error',
+            { patterns: [{ group: ['../**'], message: 'context imports nothing of the project' }] },
+          ],
+        },
+      },
+      {
         // Purpose: `config` validates an input path with the guard the reader uses, nothing more.
         // NG:      import { parseOpenAPI } from '../openapi/index.js'
         // OK:      import { isInputPath } from '../guard/index.js'
@@ -850,7 +868,7 @@ export default defineConfig({
               patterns: [
                 {
                   regex:
-                    '^(\\.\\./)+(cli|config|core|emit|file|generator|guard|helper|merge|openapi|shared|utils|vite-plugin)(/.*)?$',
+                    '^(\\.\\./)+(cli|config|context|core|emit|file|generator|guard|helper|merge|openapi|shared|utils|vite-plugin)(/.*)?$',
                   message: 'format may only import error',
                 },
               ],
@@ -875,7 +893,7 @@ export default defineConfig({
               patterns: [
                 {
                   regex:
-                    '^(\\.\\./)+(cli|config|core|emit|file|format|generator|helper|merge|shared|utils|vite-plugin)(/.*)?$',
+                    '^(\\.\\./)+(cli|config|context|core|emit|file|format|generator|helper|merge|shared|utils|vite-plugin)(/.*)?$',
                   message: 'guard may only import openapi',
                 },
               ],
@@ -893,7 +911,7 @@ export default defineConfig({
                 {
                   regex:
                     '^(\\.\\./)+(cli|config|core|generator|guard|helper|merge|openapi|shared|utils|vite-plugin)(/.*)?$',
-                  message: 'emit may only import format, file',
+                  message: 'emit may only import context, format, file',
                 },
               ],
             },
@@ -909,7 +927,7 @@ export default defineConfig({
               patterns: [
                 {
                   regex:
-                    '^(\\.\\./)+(cli|config|core|emit|file|format|merge|shared|vite-plugin)(/.*)?$',
+                    '^(\\.\\./)+(cli|config|context|core|emit|file|format|merge|shared|vite-plugin)(/.*)?$',
                   message: 'generator may only import utils, guard, helper, openapi',
                 },
               ],
@@ -927,7 +945,7 @@ export default defineConfig({
                 {
                   // `config` imports only `constants` and `guard`, so naming its
                   // type here closes no cycle.
-                  regex: '^(\\.\\./)+(cli|core|shared|vite-plugin)(/.*)?$',
+                  regex: '^(\\.\\./)+(cli|context|core|shared|vite-plugin)(/.*)?$',
                   message:
                     'helper may only import utils, guard, generator, openapi, emit, format, file, merge, config',
                 },
@@ -971,7 +989,7 @@ export default defineConfig({
                 {
                   regex: '^(\\.\\./)+(cli|config|shared|vite-plugin)(/.*)?$',
                   message:
-                    'core may only import utils, guard, helper, generator, openapi, emit, format, file, merge',
+                    'core may only import context, utils, guard, helper, generator, openapi, emit, format, file, merge',
                 },
               ],
             },
@@ -990,7 +1008,8 @@ export default defineConfig({
                   // `file` is already below `shared` through `core`, which imports it
                   // directly; naming it here only forced `shared` to re-derive the two
                   // filesystem calls it needs from the raw service.
-                  message: 'shared may only import config, core, file, format, helper, openapi',
+                  message:
+                    'shared may only import config, context, core, file, format, helper, openapi',
                 },
               ],
             },
@@ -1005,7 +1024,8 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  regex: '^(\\.\\./)+(emit|file|generator|helper|merge|utils|vite-plugin)(/.*)?$',
+                  regex:
+                    '^(\\.\\./)+(context|emit|file|generator|helper|merge|utils|vite-plugin)(/.*)?$',
                   message: 'cli may only import config, core, format, guard, openapi, shared',
                 },
               ],
@@ -1021,7 +1041,7 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  regex: '^(\\.\\./)+(cli|core|emit|generator|merge|utils)(/.*)?$',
+                  regex: '^(\\.\\./)+(cli|context|core|emit|generator|merge|utils)(/.*)?$',
                   message:
                     'vite-plugin may only import config, file, format, guard, helper, openapi, shared',
                 },

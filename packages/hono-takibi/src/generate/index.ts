@@ -24,8 +24,9 @@ export function generate(config: unknown) {
     const openAPI = yield* parseOpenAPI(parsed.input)
     const jobs = makeJob(openAPI, parsed, yield* packageRoots(openAPI, parsed))
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
-    const messages = yield* withWriteOptions(parsed, (write) =>
-      Effect.forEach(jobs, (job) => job.run(job.output, write), { concurrency: 'unbounded' }),
+    const messages = yield* withWriteOptions(
+      parsed,
+      Effect.forEach(jobs, (job) => job.run(job.output), { concurrency: 'unbounded' }),
     )
     return messages.filter((message) => message !== '').join('\n')
   }).pipe(

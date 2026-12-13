@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
@@ -24,14 +23,6 @@ export function requestBodies(
   },
   readonly?: boolean,
   schemas?: Components['schemas'],
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     if (!requestBodies) return yield* new GenerateError({ message: 'No requestBodies found' })
@@ -52,10 +43,9 @@ export function requestBodies(
               makeImports(code, filePath, components, split),
               path.dirname(filePath),
               filePath,
-              write,
             )
           }),
-          emit(makeBarrel(requestBodies), outDir, path.join(outDir, 'index.ts'), write),
+          emit(makeBarrel(requestBodies), outDir, path.join(outDir, 'index.ts')),
         ],
         { concurrency: 'unbounded' },
       )
@@ -70,7 +60,6 @@ export function requestBodies(
       makeImports(bodyDefinitions, output, components, split),
       path.dirname(output),
       output,
-      write,
     )
     return `Generated requestBodies code written to ${output}`
   })

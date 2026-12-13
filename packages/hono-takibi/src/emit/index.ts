@@ -1,24 +1,16 @@
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
+import { WriteOptions } from '../context/index.js'
 import { mkdir, writeFile } from '../file/index.js'
 import { fmt } from '../format/index.js'
 
-/** Formats generated source and writes it to `output`, creating `dir` on the way. */
-export function emit(
-  code: string,
-  dir: string,
-  output: string,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
-) {
+/**
+ * Formats generated source and writes it to `output`, creating `dir` on the way, as the
+ * `WriteOptions` of the run ask.
+ */
+export function emit(code: string, dir: string, output: string) {
   return Effect.gen(function* () {
+    const write = yield* WriteOptions
     const [formatted] = yield* Effect.all([fmt(code, write.format), mkdir(dir)], {
       concurrency: 'unbounded',
     })

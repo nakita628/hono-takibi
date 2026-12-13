@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { HTTP_METHODS } from '../constants/index.js'
 import { emit } from '../emit/index.js'
@@ -1588,14 +1587,6 @@ export function makeQueryHooks(
   clientName = 'client',
   grouping?: Grouping,
   basePath?: string,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     const pathsMaybe = openAPI.paths
@@ -1641,7 +1632,7 @@ export function makeQueryHooks(
     )
     const code =
       `${header}${body}${hookCodes.length > 0 ? ('\n' as const) : ('' as const)}` as const
-    yield* emit(code, path.dirname(output), output, write)
+    yield* emit(code, path.dirname(output), output)
     return `Generated ${config.frameworkName.toLowerCase().replaceAll(' ', '-')} hooks written to ${output}` as const
   })
 }

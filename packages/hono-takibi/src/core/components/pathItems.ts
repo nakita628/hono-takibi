@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
@@ -29,14 +28,6 @@ export function pathItems(
     }
   },
   readonly?: boolean,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     if (!pathItemsConfig?.output) {
@@ -71,7 +62,7 @@ export function pathItems(
         output,
         componentsConfig,
       )
-      yield* emit(code, path.dirname(output), output, write)
+      yield* emit(code, path.dirname(output), output)
       return `Generated pathItems code written to ${output}`
     }
     const outDir = path.join(path.dirname(output), path.basename(output, '.ts'))
@@ -83,14 +74,12 @@ export function pathItems(
             makeImports(code, filePath, componentsConfig),
             path.dirname(filePath),
             filePath,
-            write,
           )
         }),
         emit(
           makeBarrel(Object.fromEntries(entries.map((entry) => [entry.key, null]))),
           outDir,
           `${outDir}/index.ts`,
-          write,
         ),
       ],
       { concurrency: 'unbounded' },

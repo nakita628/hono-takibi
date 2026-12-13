@@ -1,8 +1,8 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
+import { WriteOptions } from '../../context/index.js'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { readFile } from '../../file/index.js'
@@ -134,14 +134,6 @@ export function client(
   barrel?: string,
   // The `credentials` of every request the client sends, when the config says.
   credentials?: Credentials,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     const paths = openAPI.paths
@@ -200,7 +192,7 @@ export function client(
       ),
     ] as const
     const code = `${imports}\n\n${clients.join('\n\n')}\n` as const
-    yield* emit(code, path.dirname(output), output, write)
+    yield* emit(code, path.dirname(output), output)
     if (barrel !== undefined) {
       // A barrel that is there already keeps what it exports and gains the client.
       // Compared by module, so `./client.ts` written there counts as the client. Under a `#`
@@ -209,8 +201,8 @@ export function client(
       const line = `export * from './${path.basename(output, '.ts')}'\n` as const
       const existing = (yield* readFile(barrel)) ?? ''
       const merged = mergeBarrelFile(existing, line)
-      if (merged !== existing || write.importStyle?.fullySpecified === true) {
-        yield* emit(merged, path.dirname(barrel), barrel, write)
+      if (merged !== existing || (yield* WriteOptions).importStyle?.fullySpecified === true) {
+        yield* emit(merged, path.dirname(barrel), barrel)
       }
     }
     return `Generated client code written to ${output}` as const

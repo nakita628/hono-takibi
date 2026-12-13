@@ -296,10 +296,11 @@ function runAllGenerationTasks(config: Config) {
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
     // `Effect.result` per job is what keeps a failure from cancelling its siblings — a
     // dev server keeps running — so the array that comes back is one log line per job.
-    const logs = yield* withWriteOptions(config, (write) =>
+    const logs = yield* withWriteOptions(
+      config,
       Effect.all(
         jobs.map((job) =>
-          Effect.result(job.run(job.output, write)).pipe(
+          Effect.result(job.run(job.output)).pipe(
             Effect.map((result) =>
               Result.isSuccess(result)
                 ? `✅ ${job.name}${job.split ? '(split)' : ''} -> ${job.output}`

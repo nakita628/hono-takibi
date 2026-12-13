@@ -1,7 +1,6 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
@@ -17,14 +16,6 @@ export function schemas(
   split: boolean,
   exportType: boolean,
   readonly?: boolean,
-  write: {
-    readonly format?: FormatConfig
-    readonly importStyle?: {
-      readonly fullySpecified: boolean
-      readonly alias?: { readonly prefix: string; readonly directory: string }
-      readonly written?: Set<string>
-    }
-  } = {},
 ) {
   return Effect.gen(function* () {
     if (!schemas) return yield* new GenerateError({ message: 'No schemas found' })
@@ -45,14 +36,9 @@ export function schemas(
               readonly,
             )
             const filePath = `${outDir}/${uncapitalize(schemaName)}.ts`
-            return emit(fileCode, path.dirname(filePath), filePath, write)
+            return emit(fileCode, path.dirname(filePath), filePath)
           }),
-          emit(
-            makeBarrel(schemas),
-            path.dirname(`${outDir}/index.ts`),
-            `${outDir}/index.ts`,
-            write,
-          ),
+          emit(makeBarrel(schemas), path.dirname(`${outDir}/index.ts`), `${outDir}/index.ts`),
         ],
         { concurrency: 'unbounded' },
       )
@@ -62,7 +48,7 @@ export function schemas(
     const schemaDefinitions = schemasCode({ schemas }, true, exportType, readonly)
     const sorted = ast(schemaDefinitions)
     const schemaDefinitionsCode = `${importCode}\n\n${sorted}`
-    yield* emit(schemaDefinitionsCode, path.dirname(output), output, write)
+    yield* emit(schemaDefinitionsCode, path.dirname(output), output)
     return `Generated schema code written to ${output}`
   })
 }

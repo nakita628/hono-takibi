@@ -3,12 +3,12 @@ import path from 'node:path'
 import SwaggerParser from '@apidevtools/swagger-parser'
 import type { PlatformError } from 'effect'
 import { Effect, FileSystem, Schema } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 // Test code generation is deprecated: hono-takibi no longer generates test files.
 // import type { Config, TestConfig } from '../config/index.js'
 import type { Config } from '../config/index.js'
 import { COMPONENT_NAMES, HOOK_LIBRARIES } from '../constants/index.js'
+import { WriteOptions } from '../context/index.js'
 import {
   callbacks,
   client,
@@ -53,26 +53,12 @@ import type { Grouping } from '../helper/index.js'
 import { isImportsAlias, respecifyWritten } from '../helper/specifier.js'
 import type { OpenAPI } from '../openapi/index.js'
 
-/**
- * How the files of a run are written: the `format` of the config, and the import style its
- * `pathAlias` asks for. Left out, a file is formatted with the defaults and written as it is.
- */
-type WriteOptions = {
-  readonly format?: FormatConfig
-  readonly importStyle?: {
-    readonly fullySpecified: boolean
-    readonly alias?: { readonly prefix: string; readonly directory: string }
-    readonly written?: Set<string>
-  }
-}
-
 type Job = {
   readonly name: string
   readonly output: string
   readonly split: boolean
   readonly run: (
     output: string,
-    write?: WriteOptions,
   ) => Effect.Effect<
     string,
     FormatError | GenerateError | PlatformError.PlatformError,
@@ -100,21 +86,15 @@ function runTakibi(
   openAPI: OpenAPI,
   output: string,
   componentsOptions: Parameters<typeof takibi>[2],
-  write?: WriteOptions,
 ) {
   return Effect.gen(function* () {
-    return yield* takibi(openAPI, yield* typeScriptPath(output), componentsOptions, write)
+    return yield* takibi(openAPI, yield* typeScriptPath(output), componentsOptions)
   })
 }
 
-function runType(
-  openAPI: OpenAPI,
-  output: string,
-  readonly: boolean | undefined,
-  write?: WriteOptions,
-) {
+function runType(openAPI: OpenAPI, output: string, readonly?: boolean) {
   return Effect.gen(function* () {
-    return yield* type(openAPI, yield* typeScriptPath(output), readonly, write)
+    return yield* type(openAPI, yield* typeScriptPath(output), readonly)
   })
 }
 
@@ -463,19 +443,20 @@ export function packageRoots(openAPI: OpenAPI, config: Config) {
 }
 
 /**
- * Runs the jobs of a config with how it asks its files to be written: its `format`, and the
- * import style its `pathAlias` asks for. A `#` alias is package.json `imports`, which Node
- * resolves without searching for extensions or resolving a directory, so every specifier of
- * a generated file is completed to its file (`#/handlers/index.ts`, `./users.ts`), and once
- * every file exists the ones written before their target are completed too. Any other
- * config is written as it is.
+ * Runs the jobs of a config with the `WriteOptions` it asks for: its `format`, and the import
+ * style of its `pathAlias`. A `#` alias is package.json `imports`, which Node resolves without
+ * searching for extensions or resolving a directory, so every specifier of a generated file
+ * is completed to its file (`#/handlers/index.ts`, `./users.ts`), and once every file exists
+ * the ones written before their target are completed too. Any other config is written as it is.
  */
 export function withWriteOptions<Value, Failure, Requirements>(
   config: Config,
-  run: (write: WriteOptions) => Effect.Effect<Value, Failure, Requirements>,
+  run: Effect.Effect<Value, Failure, Requirements>,
 ) {
   const format = config.format ?? {}
-  if (!isImportsAlias(config.pathAlias)) return run({ format })
+  if (!isImportsAlias(config.pathAlias)) {
+    return run.pipe(Effect.provideService(WriteOptions, { format }))
+  }
   const pathAlias = config.pathAlias ?? ''
   const appOutput = appEntryOutput(config)
   const alias =
@@ -491,10 +472,10 @@ export function withWriteOptions<Value, Failure, Requirements>(
     ...(alias === undefined ? {} : { alias }),
   }
   return Effect.gen(function* () {
-    const result = yield* run({ format, importStyle })
+    const result = yield* run
     yield* respecifyWritten(importStyle)
     return result
-  })
+  }).pipe(Effect.provideService(WriteOptions, { format, importStyle }))
 }
 
 /**
@@ -661,30 +642,25 @@ export function makeJob(
           name: 'zod-openapi',
           output: config.output,
           split: false,
-          run: (output: string, write?: WriteOptions) =>
-            runTakibi(
-              openAPI,
-              output,
-              {
-                ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
-                exportSchemas: config.exportSchemas,
-                exportSchemasTypes: config.exportSchemasTypes,
-                exportResponses: config.exportResponses,
-                exportParameters: config.exportParameters,
-                exportParametersTypes: config.exportParametersTypes,
-                exportExamples: config.exportExamples,
-                exportRequestBodies: config.exportRequestBodies,
-                exportHeaders: config.exportHeaders,
-                exportHeadersTypes: config.exportHeadersTypes,
-                exportSecuritySchemes: config.exportSecuritySchemes,
-                exportLinks: config.exportLinks,
-                exportCallbacks: config.exportCallbacks,
-                exportPathItems: config.exportPathItems,
-                exportMediaTypes: config.exportMediaTypes,
-                exportMediaTypesTypes: config.exportMediaTypesTypes,
-              },
-              write,
-            ),
+          run: (output: string) =>
+            runTakibi(openAPI, output, {
+              ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
+              exportSchemas: config.exportSchemas,
+              exportSchemasTypes: config.exportSchemasTypes,
+              exportResponses: config.exportResponses,
+              exportParameters: config.exportParameters,
+              exportParametersTypes: config.exportParametersTypes,
+              exportExamples: config.exportExamples,
+              exportRequestBodies: config.exportRequestBodies,
+              exportHeaders: config.exportHeaders,
+              exportHeadersTypes: config.exportHeadersTypes,
+              exportSecuritySchemes: config.exportSecuritySchemes,
+              exportLinks: config.exportLinks,
+              exportCallbacks: config.exportCallbacks,
+              exportPathItems: config.exportPathItems,
+              exportMediaTypes: config.exportMediaTypes,
+              exportMediaTypesTypes: config.exportMediaTypesTypes,
+            }),
         }
       : undefined,
     config.webhooks
@@ -692,13 +668,12 @@ export function makeJob(
           name: 'webhooks',
           output: config.webhooks.output,
           split: config.webhooks.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             webhooks(
               openAPI,
               { output, split: config.webhooks?.split === true },
               componentsResolve,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -707,8 +682,7 @@ export function makeJob(
           name: 'components',
           output: componentsOutput,
           split: false,
-          run: (output: string, write?: WriteOptions) =>
-            components(openAPI, output, config.readonly, write),
+          run: (output: string) => components(openAPI, output, config.readonly),
         }
       : undefined,
     config.components?.schemas
@@ -716,14 +690,13 @@ export function makeJob(
           name: 'schemas',
           output: config.components.schemas.output,
           split: config.components.schemas.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             schemas(
               openAPI.components?.schemas,
               output,
               config.components?.schemas?.split === true,
               config.components?.schemas?.exportTypes === true,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -732,7 +705,7 @@ export function makeJob(
           name: 'parameters',
           output: config.components.parameters.output,
           split: config.components.parameters.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             parameters(
               openAPI.components?.parameters,
               output,
@@ -741,7 +714,6 @@ export function makeJob(
               componentsResolve,
               config.readonly,
               openAPI.components?.schemas,
-              write,
             ),
         }
       : undefined,
@@ -750,7 +722,7 @@ export function makeJob(
           name: 'headers',
           output: config.components.headers.output,
           split: config.components.headers.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             headers(
               openAPI.components?.headers,
               output,
@@ -758,7 +730,6 @@ export function makeJob(
               config.components?.headers?.exportTypes === true,
               componentsResolve,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -767,13 +738,12 @@ export function makeJob(
           name: 'examples',
           output: config.components.examples.output,
           split: config.components.examples.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             examples(
               openAPI.components?.examples,
               output,
               config.components?.examples?.split === true,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -782,13 +752,12 @@ export function makeJob(
           name: 'links',
           output: config.components.links.output,
           split: config.components.links.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             links(
               openAPI.components?.links,
               output,
               config.components?.links?.split === true,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -797,14 +766,13 @@ export function makeJob(
           name: 'callbacks',
           output: config.components.callbacks.output,
           split: config.components.callbacks.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             callbacks(
               openAPI.components?.callbacks,
               output,
               config.components?.callbacks?.split === true,
               componentsResolve,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -813,13 +781,12 @@ export function makeJob(
           name: 'pathItems',
           output: config.components.pathItems.output,
           split: config.components.pathItems.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             pathItems(
               openAPI.components ?? {},
               { output, split: config.components?.pathItems?.split === true },
               componentsResolve,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -828,14 +795,13 @@ export function makeJob(
           name: 'mediaTypes',
           output: config.components.mediaTypes.output,
           split: config.components.mediaTypes.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             mediaTypes(
               openAPI.components?.mediaTypes,
               output,
               config.components?.mediaTypes?.split === true,
               config.readonly,
               componentsResolve,
-              write,
             ),
         }
       : undefined,
@@ -844,13 +810,12 @@ export function makeJob(
           name: 'securitySchemes',
           output: config.components.securitySchemes.output,
           split: config.components.securitySchemes.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             securitySchemes(
               openAPI.components?.securitySchemes,
               output,
               config.components?.securitySchemes?.split === true,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -859,7 +824,7 @@ export function makeJob(
           name: 'requestBodies',
           output: config.components.requestBodies.output,
           split: config.components.requestBodies.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             requestBodies(
               openAPI.components?.requestBodies,
               output,
@@ -867,7 +832,6 @@ export function makeJob(
               componentsResolve,
               config.readonly,
               openAPI.components?.schemas,
-              write,
             ),
         }
       : undefined,
@@ -876,14 +840,13 @@ export function makeJob(
           name: 'responses',
           output: config.components.responses.output,
           split: config.components.responses.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             responses(
               openAPI.components?.responses,
               output,
               config.components?.responses?.split === true,
               componentsResolve,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -892,13 +855,12 @@ export function makeJob(
           name: 'routes',
           output: config.routes.output,
           split: config.routes.split,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             route(
               openAPI,
               { output, split: config.routes?.split === true },
               componentsResolve,
               config.readonly,
-              write,
             ),
         }
       : undefined,
@@ -907,8 +869,7 @@ export function makeJob(
           name: 'type',
           output: config.type.output,
           split: false,
-          run: (output: string, write?: WriteOptions) =>
-            runType(openAPI, output, config.type?.readonly, write),
+          run: (output: string) => runType(openAPI, output, config.type?.readonly),
         }
       : undefined,
     generatedClient && config.template && appOutput
@@ -916,7 +877,7 @@ export function makeJob(
           name: 'client',
           output: generatedClient.output,
           split: false,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             withGrouping(grouping, (groupOf) =>
               client(
                 openAPI,
@@ -930,7 +891,6 @@ export function makeJob(
                   ? undefined
                   : path.join(path.dirname(output), 'index.ts'),
                 generatedClient.credentials,
-                write,
               ),
             ),
         }
@@ -940,7 +900,7 @@ export function makeJob(
           name: 'rpc',
           output: config.rpc.output,
           split: false,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             withGrouping(grouping, (groupOf) =>
               rpc(
                 openAPI,
@@ -951,7 +911,6 @@ export function makeJob(
                 config.basePath,
                 config.rpc?.docs ?? false,
                 groupOf,
-                write,
               ),
             ),
         }
@@ -963,19 +922,12 @@ export function makeJob(
             name: library,
             output: cfg.output,
             split: false,
-            run: (output: string, write?: WriteOptions) =>
+            run: (output: string) =>
               withGrouping(grouping, (groupOf) =>
-                hooks(
-                  openAPI,
-                  output,
-                  clientImport(output),
-                  library,
-                  {
-                    ...(groupOf === undefined ? {} : { grouping: groupOf }),
-                    basePath: config.basePath,
-                  },
-                  write,
-                ),
+                hooks(openAPI, output, clientImport(output), library, {
+                  ...(groupOf === undefined ? {} : { grouping: groupOf }),
+                  basePath: config.basePath,
+                }),
               ),
           }
         : undefined
@@ -985,17 +937,11 @@ export function makeJob(
           name: 'mock',
           output: config.mock.output,
           split: false,
-          run: (output: string, write?: WriteOptions) =>
-            mock(
-              openAPI,
-              output,
-              config.basePath,
-              {
-                ...config.mock,
-                ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
-              },
-              write,
-            ),
+          run: (output: string) =>
+            mock(openAPI, output, config.basePath, {
+              ...config.mock,
+              ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
+            }),
         }
       : undefined,
     config.docs
@@ -1019,7 +965,7 @@ export function makeJob(
           name: 'template',
           output: appOutput,
           split: false,
-          run: (output: string, write?: WriteOptions) =>
+          run: (output: string) =>
             defineTemplate(
               openAPI,
               output,
@@ -1036,7 +982,6 @@ export function makeJob(
                 packageRoot(from) !== packageRoot(componentsOutput)
                   ? config.components.package
                   : undefined,
-              write,
             ),
         }
       : config.template && !defineOn && appOutput
@@ -1044,7 +989,7 @@ export function makeJob(
             name: 'template',
             output: appOutput,
             split: false,
-            run: (output: string, write?: WriteOptions) =>
+            run: (output: string) =>
               template(
                 openAPI,
                 output,
@@ -1055,7 +1000,6 @@ export function makeJob(
                 config.template?.define === false ? config.template.routeHandler : false,
                 // config.template?.testFramework,
                 isSplit,
-                write,
               ),
           }
         : undefined,
