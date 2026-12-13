@@ -3,8 +3,9 @@ import { Effect } from 'effect'
 import { WriteOptions } from '../../context/index.js'
 import { readFile, writeFile } from '../../file/index.js'
 import { fmt } from '../../format/index.js'
-import { app, appGroups } from '../../generator/zod-openapi-hono/app/index.js'
+import { app } from '../../generator/zod-openapi-hono/app/index.js'
 import {
+  appGroups,
   makeAppEntryFile,
   entryNames,
   resolveInlineHandlerFileNames,

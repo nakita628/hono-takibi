@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { OpenAPI } from '../../../openapi/index.js'
-import { app, appGroups } from './index.js'
+import { app } from './index.js'
 
 const openapi = {
   openapi: '3.1.0',
@@ -661,28 +661,6 @@ export const api=app2.route('/',apiHandler)
 
 export default app2`)
   })
-
-  // The groups, as the merge of the entry asks for them: by path, or by handler file.
-  // エントリのマージが求める形のグループ。パスによるものと、ハンドラーファイルによるもの。
-  it('lists the groups of a split app', () => {
-    expect(appGroups(spec, false, undefined, true)).toStrictEqual([
-      '__root',
-      'books',
-      'v2Public',
-      'api',
-    ])
-    expect(appGroups(spec, true, undefined, true)).toStrictEqual([
-      '__root',
-      'books',
-      'v2Public',
-      'api',
-    ])
-    expect(appGroups(spec, true, ['books.ts', '__root.ts'], true)).toStrictEqual([
-      'books',
-      '__root',
-    ])
-    expect(appGroups(spec, false, undefined, false)).toStrictEqual([])
-  })
 })
 
 describe('app: a document without operations (#518)', () => {
@@ -796,9 +774,5 @@ export const api=app.openapiRoutes([getPetsRoute] as const)
 
 export default app`,
     )
-  })
-
-  it.concurrent('lists no group of those operations', () => {
-    expect(appGroups(spec, false, undefined, true)).toStrictEqual(['pets'])
   })
 })

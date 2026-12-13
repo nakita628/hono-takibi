@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import type { OpenAPI } from '../openapi/index.js'
 import {
+  appGroups,
   defineOpenAPIRouteHandler,
   handlerExportOf,
   handlerGroupOf,
@@ -1230,5 +1231,61 @@ describe('handlerGroupOf', () => {
   // 大文字で書かれたセグメントは、ハンドラーファイルと同じく単語ごとの名前になる。
   it.concurrent('is api for /API', () => {
     expect(handlerGroupOf('/API/status')).toBe('api')
+  })
+})
+
+describe('appGroups', () => {
+  const ok = { '200': { description: 'OK' } }
+  // `/` is the group `__root`, and `/api/status` the group `api`.
+  // `/` は `__root` グループ、`/api/status` は `api` グループになる。
+  const spec = {
+    openapi: '3.1.0',
+    info: { title: 'Library', version: '1.0.0' },
+    paths: {
+      '/': { get: { responses: ok } },
+      '/books': { get: { tags: ['Library'], responses: ok }, post: { responses: ok } },
+      '/books/{id}': { get: { responses: ok } },
+      '/v2-public/ping': { get: { responses: ok } },
+      '/api/status': { get: { responses: ok } },
+    },
+  } as OpenAPI
+
+  // The groups, as the merge of the entry asks for them: by path, or by handler file.
+  // エントリのマージが求める形のグループ。パスによるものと、ハンドラーファイルによるもの。
+  it('lists the groups of a split app', () => {
+    expect(appGroups(spec, false, undefined, true)).toStrictEqual([
+      '__root',
+      'books',
+      'v2Public',
+      'api',
+    ])
+    expect(appGroups(spec, true, undefined, true)).toStrictEqual([
+      '__root',
+      'books',
+      'v2Public',
+      'api',
+    ])
+    expect(appGroups(spec, true, ['books.ts', '__root.ts'], true)).toStrictEqual([
+      'books',
+      '__root',
+    ])
+    expect(appGroups(spec, false, undefined, false)).toStrictEqual([])
+  })
+
+  // routes.ts declares no route for `POST /pets` nor for `/owners` (#545).
+  // routes.ts は `POST /pets` と `/owners` のルートを宣言しない(#545)。
+  it.concurrent('lists no group of an operation without responses', () => {
+    const noResponses = {
+      openapi: '3.1.0',
+      info: { title: 'No responses', version: '1' },
+      paths: {
+        '/pets': {
+          get: { operationId: 'listPets', responses: { '200': { description: 'OK' } } },
+          post: { operationId: 'createPet' },
+        },
+        '/owners': { post: { operationId: 'createOwner' } },
+      },
+    } as OpenAPI
+    expect(appGroups(noResponses, false, undefined, true)).toStrictEqual(['pets'])
   })
 })
