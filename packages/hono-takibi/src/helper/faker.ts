@@ -7,13 +7,8 @@ import {
   isUntypedObject,
 } from '../guard/index.js'
 import type { Schema, Type } from '../openapi/index.js'
-import {
-  ensureSuffix,
-  makeSafeKey,
-  makeStringLiteral,
-  normalizeTypes,
-  toIdentifierPascalCase,
-} from '../utils/index.js'
+import { ensureSuffix, makeStringLiteral, normalizeTypes } from '../utils/index.js'
+import { makeSafeKey, toIdentifierPascalCase } from './identifier.js'
 
 const FORMAT_TO_FAKER: { [k: string]: string } = {
   date: 'faker.date.past().toISOString().slice(0, 10)',

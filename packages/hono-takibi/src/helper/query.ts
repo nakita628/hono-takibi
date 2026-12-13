@@ -8,15 +8,10 @@ import { GenerateError } from '../error/index.js'
 import type { WriteOptions } from '../file/index.js'
 import { hasNoContentResponse, isOpenAPIPaths, isOperationLike, isRecord } from '../guard/index.js'
 import type { OpenAPI, OpenAPIPaths } from '../openapi/index.js'
-import {
-  capitalize,
-  makeStringLiteral,
-  routeName,
-  toHonoPath,
-  toIdentifierPascalCase,
-} from '../utils/index.js'
+import { capitalize, makeStringLiteral, toHonoPath } from '../utils/index.js'
 import { makeGroupClientName, operationTags } from './group.js'
 import type { Grouping } from './group.js'
+import { routeName, toIdentifierPascalCase } from './identifier.js'
 import { formatPath, makeOperationDeps, operationHasArgs, parsePathItem } from './rpc.js'
 
 // Every TanStack adapter's hook takes a trailing argument after the options — `queryClient`

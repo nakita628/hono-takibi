@@ -1,10 +1,7 @@
+import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeParameterSchema } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
-import {
-  ensureSuffix,
-  toIdentifierPascalCase,
-  zodToOpenAPISchema,
-} from '../../../../utils/index.js'
+import { ensureSuffix, zodToOpenAPISchema } from '../../../../utils/index.js'
 
 /**
  * Generates TypeScript code for OpenAPI component parameters.

@@ -234,3 +234,19 @@ export function operationHasArgs(
     allBodyInfo !== undefined && (allBodyInfo.form.length > 0 || allBodyInfo.json.length > 0)
   return hasParams || hasBody
 }
+
+export function makeInferRequestType(
+  clientName: string,
+  pathResult: {
+    runtimePath: string
+    typeofPrefix: string
+    bracketSuffix: string
+    hasBracket: boolean
+  },
+  method: (typeof HTTP_METHODS)[number],
+) {
+  const { runtimePath, typeofPrefix, bracketSuffix, hasBracket } = pathResult
+  return hasBracket
+    ? (`InferRequestType<typeof ${clientName}${typeofPrefix}${bracketSuffix}['$${method}']>` as const)
+    : (`InferRequestType<typeof ${clientName}${runtimePath}.$${method}>` as const)
+}

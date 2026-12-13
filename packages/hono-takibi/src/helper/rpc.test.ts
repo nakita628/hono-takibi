@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { OpenAPI } from '../openapi/index.js'
-import { formatPath, makeOperationDeps, operationHasArgs, parsePathItem } from './rpc.js'
+import {
+  formatPath,
+  makeInferRequestType,
+  makeOperationDeps,
+  operationHasArgs,
+  parsePathItem,
+} from './rpc.js'
 
 /* ═══════════════════════════════════ formatPath ═══════════════════════════════════ */
 
@@ -563,5 +569,35 @@ describe('makeOperationDeps pickAllBodyInfo $ref resolution', () => {
     expect(
       deps.pickAllBodyInfo({ requestBody: { $ref: '#/components/requestBodies/Nope' } }),
     ).toBeUndefined()
+  })
+})
+
+describe('makeInferRequestType', () => {
+  it.concurrent('generates type for simple path', () => {
+    const result = makeInferRequestType(
+      'api',
+      {
+        runtimePath: '.users',
+        typeofPrefix: '',
+        bracketSuffix: '',
+        hasBracket: false,
+      },
+      'get',
+    )
+    expect(result).toBe('InferRequestType<typeof api.users.$get>')
+  })
+
+  it.concurrent('generates type for bracket path', () => {
+    const result = makeInferRequestType(
+      'api',
+      {
+        runtimePath: '',
+        typeofPrefix: '.users',
+        bracketSuffix: "[':id']",
+        hasBracket: true,
+      },
+      'post',
+    )
+    expect(result).toBe("InferRequestType<typeof api.users[':id']['$post']>")
   })
 })

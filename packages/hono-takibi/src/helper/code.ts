@@ -1,6 +1,7 @@
 import path from 'node:path'
 
-import { ensureSuffix, renderNamedImport, toIdentifierPascalCase } from '../utils/index.js'
+import { ensureSuffix, renderNamedImport } from '../utils/index.js'
+import { toIdentifierPascalCase } from './identifier.js'
 
 export function makeModuleSpec(
   fromFile: string,

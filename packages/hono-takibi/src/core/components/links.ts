@@ -6,14 +6,10 @@ import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import type { WriteOptions } from '../../file/index.js'
 import { isRefObject } from '../../guard/index.js'
+import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { ast, makeRef } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
-import {
-  ensureSuffix,
-  makeBarrel,
-  toIdentifierPascalCase,
-  uncapitalize,
-} from '../../utils/index.js'
+import { ensureSuffix, makeBarrel, uncapitalize } from '../../utils/index.js'
 
 export function links(
   // oxlint-disable-next-line no-shadow -- the parameter is the section this function emits

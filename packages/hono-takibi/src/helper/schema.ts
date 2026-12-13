@@ -1,11 +1,7 @@
 import { zodType } from '../generator/zod-to-openapi/type/index.js'
 import type { Schema } from '../openapi/index.js'
-import {
-  ensureSuffix,
-  renderNamedImport,
-  toIdentifierPascalCase,
-  uncapitalize,
-} from '../utils/index.js'
+import { ensureSuffix, renderNamedImport, uncapitalize } from '../utils/index.js'
+import { toIdentifierPascalCase } from './identifier.js'
 import { identifierNames, parseModule } from './syntax.js'
 
 export function makeSchemaInfo(

@@ -1,3 +1,4 @@
+import { CANONICAL_JSON_REPLACER } from '../../constants/index.js'
 import {
   ANNOTATION_KEYWORDS,
   hasMimeAlternatives,
@@ -11,6 +12,7 @@ import {
   isUntypedObject,
 } from '../../guard/index.js'
 import { discriminatedBranches, inheritedBase } from '../../helper/discriminator.js'
+import { baseError, error, issueMessage } from '../../helper/message.js'
 // oxlint-disable-next-line import/no-cycle -- zodToOpenAPI and the openapi code helpers compose in both directions
 import { makeRef } from '../../helper/openapi.js'
 import {
@@ -60,12 +62,8 @@ import {
 import type { Parse, RawCheck } from '../../helper/zod.js'
 import type { Header, Parameter, Schema } from '../../openapi/index.js'
 import {
-  CANONICAL_JSON_REPLACER,
-  baseError,
   bigintLiteral,
   canonicalJson,
-  error,
-  issueMessage,
   makeStringLiteral,
   normalizeTypes,
 } from '../../utils/index.js'

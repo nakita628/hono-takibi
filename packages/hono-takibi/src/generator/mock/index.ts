@@ -20,6 +20,7 @@ import {
   isSecurityArray,
   isSecurityScheme,
 } from '../../guard/index.js'
+import { routeName, toIdentifierPascalCase } from '../../helper/identifier.js'
 import { getNonExistentValue, mockFunctionSignature, schemaToFaker } from '../../helper/index.js'
 import type {
   Components,
@@ -34,10 +35,8 @@ import {
   cyclicNodes,
   ensureSuffix,
   makeStringLiteral,
-  routeName,
   normalizeTypes,
   statusCodeToNumber,
-  toIdentifierPascalCase,
 } from '../../utils/index.js'
 import { componentsCode } from '../zod-openapi-hono/openapi/components/index.js'
 import { routeCode } from '../zod-openapi-hono/openapi/routes/index.js'

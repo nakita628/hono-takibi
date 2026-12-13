@@ -7,24 +7,15 @@ import {
   capitalize,
   cyclicNodes,
   ensureSuffix,
-  error,
-  isArrowFunction,
   escapeHtml,
   escapeRegexLiteral,
-  issueMessage,
   makeBarrel,
-  makeInferRequestType,
-  makeSafeKey,
   makeStringLiteral,
-  methodPath,
-  regexLiteral,
-  routeName,
   normalizeTypes,
   renderNamedImport,
   requestParamsArray,
   statusCodeToNumber,
   toHonoPath,
-  toIdentifierPascalCase,
   uncapitalize,
   uncapitalizeWord,
   zodToOpenAPISchema,
@@ -98,202 +89,6 @@ describe('utils', () => {
       expect(toHonoPath(input)).toBe(expected)
     })
   })
-
-  describe('methodPath', () => {
-    it.concurrent.each([
-      ['get', '/', 'get'],
-      ['get', '/posts', 'getPosts'],
-      ['get', '/posts/{id}', 'getPostsId'],
-      ['get', '/user/profile', 'getUserProfile'],
-      ['put', '/user/settings', 'putUserSettings'],
-      ['get', '/user/preferences', 'getUserPreferences'],
-      ['put', '/user/avatar', 'putUserAvatar'],
-      ['get', '/user/followers', 'getUserFollowers'],
-      ['get', '/user/following', 'getUserFollowing'],
-      ['get', '/user/blocked', 'getUserBlocked'],
-      ['post', '/auth/google', 'postAuthGoogle'],
-      ['post', '/auth/facebook', 'postAuthFacebook'],
-      ['post', '/auth/twitter', 'postAuthTwitter'],
-      ['post', '/auth/github', 'postAuthGithub'],
-      ['post', '/auth/2fa/enable', 'postAuth2faEnable'],
-      ['post', '/auth/2fa/verify', 'postAuth2faVerify'],
-      ['post', '/articles/draft', 'postArticlesDraft'],
-      ['get', '/articles/published', 'getArticlesPublished'],
-      ['get', '/articles/archived', 'getArticlesArchived'],
-      ['post', '/media/upload', 'postMediaUpload'],
-      ['get', '/media/gallery', 'getMediaGallery'],
-      ['post', '/notifications/email', 'postNotificationsEmail'],
-      ['post', '/notifications/push', 'postNotificationsPush'],
-      ['put', '/notifications/settings', 'putNotificationsSettings'],
-      ['post', '/payment/method', 'postPaymentMethod'],
-      ['get', '/payment/history', 'getPaymentHistory'],
-      ['get', '/subscription/plan', 'getSubscriptionPlan'],
-      ['post', '/subscription/cancel', 'postSubscriptionCancel'],
-      ['get', '/billing/address', 'getBillingAddress'],
-      ['get', '/invoice/download/{id}', 'getInvoiceDownloadId'],
-      ['get', '/analytics/daily', 'getAnalyticsDaily'],
-      ['get', '/analytics/weekly', 'getAnalyticsWeekly'],
-      ['get', '/analytics/monthly', 'getAnalyticsMonthly'],
-      ['get', '/stats/overview', 'getStatsOverview'],
-      ['get', '/admin/dashboard', 'getAdminDashboard'],
-      ['get', '/admin/users', 'getAdminUsers'],
-      ['get', '/admin/roles', 'getAdminRoles'],
-      ['get', '/admin/permissions', 'getAdminPermissions'],
-      ['get', '/admin/logs', 'getAdminLogs'],
-      ['get', '/api/keys', 'getApiKeys'],
-      ['get', '/api/usage', 'getApiUsage'],
-      ['get', '/api/docs', 'getApiDocs'],
-      ['post', '/webhooks', 'postWebhooks'],
-      ['post', '/integration/slack', 'postIntegrationSlack'],
-      ['post', '/integration/discord', 'postIntegrationDiscord'],
-      ['post', '/integration/jira', 'postIntegrationJira'],
-      ['post', '/integration/github', 'postIntegrationGithub'],
-      ['get', '/emails/{email_id}', 'getEmailsEmailId'],
-      ['get', '/emails/{email-id}', 'getEmailsEmailId'],
-      ['get', '/emails/{email.id}', 'getEmailsEmailId'],
-      // trailing slash paths
-      ['get', '/posts/', 'getPostsIndex'],
-      ['post', '/api/', 'postApiIndex'],
-      ['get', '/api/reverseChiban/', 'getApiReverseChibanIndex'],
-      ['get', '/users/{id}/', 'getUsersIdIndex'],
-      // a segment with no letter or digit is named, so it tells two paths apart (#358)
-      ['get', '/groups/{id}/epics', 'getGroupsIdEpics'],
-      ['get', '/groups/{id}/-/epics', 'getGroupsIdDashEpics'],
-      ['get', '/-/health', 'getDashHealth'],
-      ['get', '/a/--/b', 'getADashDashB'],
-      ['get', '/a/_/b', 'getAUnderscoreB'],
-      ['get', '/a/./b', 'getADotB'],
-      ['get', '/a/~/b', 'getATildeB'],
-      ['get', '/a/@/b', 'getAAtB'],
-      ['get', '/a/%7C/b', 'getA7CB'],
-      ['get', '/a/|/b', 'getAU7CB'],
-      ['get', '/-/', 'getDashIndex'],
-    ])(`methodPath('%s', '%s') -> '%s'`, (method, path, expected) => {
-      expect(methodPath(method, path)).toBe(expected)
-    })
-  })
-  // regexLiteral (#370): a PCRE inline flag group becomes the flag; what does not compile is not written
-  describe('regexLiteral', () => {
-    it.concurrent('moves a leading inline flag group into the flags', () => {
-      expect(regexLiteral('(?i)^(pay|details)$')).toStrictEqual({
-        source: '^(pay|details)$',
-        flags: 'i',
-      })
-      expect(regexLiteral('(?ims)a')).toStrictEqual({ source: 'a', flags: 'ims' })
-      expect(regexLiteral('(?ii)a')).toStrictEqual({ source: 'a', flags: 'i' })
-    })
-
-    it.concurrent('asks for u where a Unicode property escape is used', () => {
-      expect(regexLiteral('\\p{L}+')).toStrictEqual({ source: '\\p{L}+', flags: 'u' })
-      expect(regexLiteral('(?i)\\p{L}+')).toStrictEqual({ source: '\\p{L}+', flags: 'iu' })
-    })
-
-    // #386: a PCRE hex escape in braces is the character it names, not `x{`
-    it.concurrent('writes a hex escape in braces as a Unicode escape', () => {
-      expect(regexLiteral(String.raw`^[\x00-\x{FFFF}]*$`)).toStrictEqual({
-        source: String.raw`^[\x00-\uFFFF]*$`,
-        flags: '',
-      })
-      expect(regexLiteral(String.raw`\x{41}\x{1F600}`)).toStrictEqual({
-        source: String.raw`\u0041\u{1F600}`,
-        flags: 'u',
-      })
-      expect(regexLiteral(String.raw`(?i)\x{e9}`)).toStrictEqual({
-        source: String.raw`\u00E9`,
-        flags: 'i',
-      })
-      // an escaped backslash before `x{` is a backslash, and what follows it is text
-      expect(regexLiteral(String.raw`\\x{41}`)).toStrictEqual({
-        source: String.raw`\\x{41}`,
-        flags: '',
-      })
-      // no character has a code above U+10FFFF
-      expect(regexLiteral(String.raw`\x{110000}`)).toBeUndefined()
-    })
-
-    // #408: a legacy octal escape is the character it names, which TypeScript spells in hex
-    it.concurrent('writes an octal escape as a hex escape', () => {
-      expect(regexLiteral(String.raw`[^/:|\000-\037]+`)).toStrictEqual({
-        source: String.raw`[^/:|\x00-\x1f]+`,
-        flags: '',
-      })
-      expect(regexLiteral(String.raw`\377\40\7`)).toStrictEqual({
-        source: String.raw`\xff\x20\x07`,
-        flags: '',
-      })
-      // `\400` is `\40` and a `0`; `\08` is NUL and an `8`
-      expect(regexLiteral(String.raw`\400\08`)).toStrictEqual({
-        source: String.raw`\x200\x008`,
-        flags: '',
-      })
-      // a backreference names a group that is there; past the count it is an octal escape
-      expect(regexLiteral(String.raw`(a)\1\2`)).toStrictEqual({
-        source: String.raw`(a)\1\x02`,
-        flags: '',
-      })
-      expect(regexLiteral(String.raw`(?:a)(?<n>b)(?<=c)\1\2`)).toStrictEqual({
-        source: String.raw`(?:a)(?<n>b)(?<=c)\1\x02`,
-        flags: '',
-      })
-      // inside a class there is no backreference
-      expect(regexLiteral(String.raw`(a)[\1]`)).toStrictEqual({
-        source: String.raw`(a)[\x01]`,
-        flags: '',
-      })
-      // `\0` alone, `\8` and `\9`, and an escaped backslash before digits are left alone
-      expect(regexLiteral(String.raw`\0\8\9\\12`)).toStrictEqual({
-        source: String.raw`\0\8\9\\12`,
-        flags: '',
-      })
-    })
-
-    it.concurrent('answers undefined for what JavaScript cannot compile', () => {
-      expect(regexLiteral('(?x)^a b$')).toBeUndefined()
-      expect(regexLiteral('a++')).toBeUndefined()
-      expect(regexLiteral('(?i)^(pay|details$')).toBeUndefined()
-      expect(regexLiteral('[')).toBeUndefined()
-    })
-
-    it.concurrent('leaves a plain pattern as it is, with no flags', () => {
-      expect(regexLiteral('^[0-9A-Z_]+$')).toStrictEqual({ source: '^[0-9A-Z_]+$', flags: '' })
-      // a group that is not an inline flag group is part of the pattern
-      expect(regexLiteral('(?:a|b)c')).toStrictEqual({ source: '(?:a|b)c', flags: '' })
-      expect(regexLiteral('(?<name>a)')).toStrictEqual({ source: '(?<name>a)', flags: '' })
-    })
-  })
-  // routeName (#368): two paths that make one name are told apart by their place
-  describe('routeName', () => {
-    const paths = {
-      '/accounts/{account_id}/billable-usage': {},
-      '/accounts/{account_id}/billable/usage': {},
-      '/events/indicator-types': {},
-      '/events/indicatorTypes': {},
-      '/events/indicator_types': {},
-      '/users': {},
-    } as const
-
-    it.concurrent('keeps the name of the first path and numbers the later ones', () => {
-      expect(routeName('get', '/accounts/{account_id}/billable-usage', paths)).toBe(
-        'getAccountsAccountIdBillableUsage',
-      )
-      expect(routeName('get', '/accounts/{account_id}/billable/usage', paths)).toBe(
-        'getAccountsAccountIdBillableUsage2',
-      )
-      expect(routeName('get', '/events/indicator-types', paths)).toBe('getEventsIndicatorTypes')
-      expect(routeName('get', '/events/indicatorTypes', paths)).toBe('getEventsIndicatorTypes2')
-      expect(routeName('get', '/events/indicator_types', paths)).toBe('getEventsIndicatorTypes3')
-    })
-
-    it.concurrent('numbers by the path, so every method and an empty method agree', () => {
-      expect(routeName('post', '/events/indicatorTypes', paths)).toBe('postEventsIndicatorTypes2')
-      expect(routeName('', '/events/indicatorTypes', paths)).toBe('EventsIndicatorTypes2')
-    })
-
-    it.concurrent('is methodPath for a path that shares its name with none', () => {
-      expect(routeName('get', '/users', paths)).toBe(methodPath('get', '/users'))
-      expect(routeName('get', '/not/in/the/document', paths)).toBe('getNotInTheDocument')
-    })
-  })
   // requestParamsArray
   describe('requestParamsArray', () => {
     it.concurrent.each([
@@ -365,67 +160,6 @@ describe('utils', () => {
       ])
     })
   })
-  // makeSafeKey
-  describe('makeSafeKey', () => {
-    it.concurrent.each([
-      // Valid identifiers (returned as-is)
-      ['validName', 'validName'],
-      ['_underscore', '_underscore'],
-      ['$dollar', '$dollar'],
-      ['camelCase123', 'camelCase123'],
-      ['class', 'class'],
-      ['function', 'function'],
-      // Invalid identifiers (wrapped in single quotes)
-      ['has space', "'has space'"],
-      ['invalid-name', "'invalid-name'"],
-      ['123startWithNumber', "'123startWithNumber'"],
-      ['has.dot', "'has.dot'"],
-      ['hyphen-ated', "'hyphen-ated'"],
-      ['', "''"],
-      [' ', "' '"],
-      ['-', "'-'"],
-      // Escape handling
-      ["it's", "'it\\'s'"],
-      ['line\nbreak', "'line\\nbreak'"],
-      ['tab\there', "'tab\\there'"],
-      ['return\rhere', "'return\\rhere'"],
-      ['back\\slash', "'back\\\\slash'"],
-      ["quote'and\\slash", "'quote\\'and\\\\slash'"],
-    ])(`makeSafeKey('%s') -> '%s'`, (input, expected) => {
-      expect(makeSafeKey(input)).toBe(expected)
-    })
-
-    // `{ __proto__: x }` sets the prototype of the object instead of defining a key; a
-    // computed key defines one.
-    // `{ __proto__: x }` は、キーを定義する代わりにオブジェクトのプロトタイプを設定してしまう。
-    // 計算されたキーであれば、キーが定義される。
-    it.concurrent('writes __proto__ as a computed key', () => {
-      expect(makeSafeKey('__proto__')).toBe("['__proto__']")
-    })
-
-    // constructor is an identifier like any other as a key.
-    // constructor は、キーとしては他と同じ識別子である。
-    it.concurrent('writes constructor as it is', () => {
-      expect(makeSafeKey('constructor')).toBe('constructor')
-    })
-  })
-  // toIdentifierPascalCase
-  describe('toIdentifierPascalCase', () => {
-    it.concurrent.each([
-      ['test', 'Test'],
-      ['test123', 'Test123'],
-      ['_test', 'Test'],
-      ['$test', '$test'],
-      ['foo-bar', 'FooBar'],
-      ['foo@bar!baz', 'FooBarBaz'],
-      ['post.title', 'PostTitle'],
-      ['テスト', 'Unnamed37447'],
-      ['user名前', 'User43033'],
-      ['123startWithNumber', '_123startWithNumber'],
-    ])(`toIdentifierPascalCase('%s') -> '%s'`, (input, expected) => {
-      expect(toIdentifierPascalCase(input)).toBe(expected)
-    })
-  })
   // uncapitalize
   describe('uncapitalize', () => {
     it.concurrent.each([
@@ -493,53 +227,6 @@ export * from './user'
       expect(ensureSuffix(input, suffix)).toBe(expected)
     })
   })
-  // error
-  describe('error', () => {
-    it.concurrent.each([
-      ['Name must be 3-20 characters', '{error:"Name must be 3-20 characters"}'],
-      ['Invalid email address', '{error:"Invalid email address"}'],
-      ['Age must be >= 0', '{error:"Age must be >= 0"}'],
-      ['Must have 1-5 tags', '{error:"Must have 1-5 tags"}'],
-      ['Contains "quotes"', '{error:"Contains \\"quotes\\""}'],
-      // Arrow function expressions (Zod v4)
-      [
-        '()=>`[${Date.now()}]: Validation failure.`',
-        '{error:()=>`[${Date.now()}]: Validation failure.`}',
-      ],
-      [
-        '(iss) => iss.input === undefined ? "Field is required." : "Invalid input."',
-        '{error:(iss) => iss.input === undefined ? "Field is required." : "Invalid input."}',
-      ],
-      ['()=>"error"', '{error:()=>"error"}'],
-      // Text that only starts like an arrow function (#644)
-      ['(see docs) => too short', '{error:"(see docs) => too short"}'],
-    ])(`error('%s') -> '%s'`, (input, expected) => {
-      expect(error(input)).toBe(expected)
-    })
-  })
-  describe('isArrowFunction (#644)', () => {
-    it.concurrent.each([
-      ['()=>"error"', true],
-      ['(issue) => `bad ${issue.code}`', true],
-      ['  (iss) => iss.input === undefined ? "required" : "invalid"', true],
-      ['({ code }) => code', true],
-      ['(issue, fallback = "bad") => fallback', true],
-      ['(issue: { code: string }) => issue.code', true],
-      ['(issue) => { return issue.code }', true],
-      ['((issue) => issue.code)', true],
-      // Text: a parenthesised phrase and `=>`, which is no parameter list and no body.
-      ['(see docs) => too short', false],
-      ['(note) => see the docs', false],
-      ['(a, b) =>', false],
-      // More than the one function.
-      ['(issue) => "a"; process.exit(1)', false],
-      ['(issue) => "a") + ((other) => "b"', false],
-      ['Must be a string', false],
-      ['issue => issue.code', false],
-    ])('isArrowFunction(%o) -> %s', (message, expected) => {
-      expect(isArrowFunction(message)).toBe(expected)
-    })
-  })
   describe('canonicalJson', () => {
     it.concurrent.each([
       [{ b: 2, a: 1 }, '{"a":1,"b":2}'],
@@ -548,18 +235,6 @@ export * from './user'
       ['x', '"x"'],
     ])('canonicalJson(%o) -> %s', (value, expected) => {
       expect(canonicalJson(value)).toBe(expected)
-    })
-  })
-  describe('issueMessage', () => {
-    it.concurrent.each([
-      ['dep failed', 'issue', '"dep failed"'],
-      ['Contains "quotes"', 'issue', '"Contains \\"quotes\\""'],
-      ['(issue) => `bad ${issue.code}`', 'issue', '((issue) => `bad ${issue.code}`)(issue)'],
-      ['()=>"error"', "{code:'custom',input:val}", '(()=>"error")({code:\'custom\',input:val})'],
-      // Text that only starts like an arrow function (#644)
-      ['(see docs) => no duplicates', 'issue', '"(see docs) => no duplicates"'],
-    ])(`issueMessage('%s', '%s') -> '%s'`, (message, issue, expected) => {
-      expect(issueMessage(message, issue)).toBe(expected)
     })
   })
   // renderNamedImport
@@ -596,36 +271,6 @@ export * from './user'
       ['a', 'A'],
     ])(`capitalize('%s') -> '%s'`, (input, expected) => {
       expect(capitalize(input)).toBe(expected)
-    })
-  })
-  // makeInferRequestType
-  describe('makeInferRequestType', () => {
-    it.concurrent('generates type for simple path', () => {
-      const result = makeInferRequestType(
-        'api',
-        {
-          runtimePath: '.users',
-          typeofPrefix: '',
-          bracketSuffix: '',
-          hasBracket: false,
-        },
-        'get',
-      )
-      expect(result).toBe('InferRequestType<typeof api.users.$get>')
-    })
-
-    it.concurrent('generates type for bracket path', () => {
-      const result = makeInferRequestType(
-        'api',
-        {
-          runtimePath: '',
-          typeofPrefix: '.users',
-          bracketSuffix: "[':id']",
-          hasBracket: true,
-        },
-        'post',
-      )
-      expect(result).toBe("InferRequestType<typeof api.users[':id']['$post']>")
     })
   })
   // zodToOpenAPISchema

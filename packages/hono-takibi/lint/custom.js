@@ -643,6 +643,70 @@ export default {
         }
       },
     },
+    // Purpose: a function of `utils` stands alone, so it can be read and tested by itself: the
+    //          module imports nothing, declares nothing but exported functions, and none of
+    //          them calls another. A function that needs a constant or another function is a
+    //          `helper`.
+    // NG:      import { IDENTIFIER_PATTERN } from '../constants/index.js'
+    // NG:      const CACHE = new Map<string, string>()
+    // NG:      export function makeSafeKey(key: string) { return makeStringLiteral(key) }
+    // OK:      export function capitalize(text: string) { return `${text.charAt(0).toUpperCase()}${text.slice(1)}` }
+    'standalone-function': {
+      meta: { docs: { description: 'a function of `utils` depends on nothing of the project' } },
+      create(context) {
+        const names = new Set()
+        return {
+          Program(node) {
+            for (const statement of node.body) {
+              if (statement.type === 'ImportDeclaration') {
+                context.report({
+                  node: statement,
+                  message:
+                    '`utils` imports nothing: a function that needs a constant or another module belongs in `helper`.',
+                })
+              } else if (
+                statement.type === 'ExportNamedDeclaration' &&
+                statement.declaration?.type === 'FunctionDeclaration'
+              ) {
+                names.add(statement.declaration.id.name)
+              } else {
+                context.report({
+                  node: statement,
+                  message:
+                    '`utils` declares only exported functions: a function that needs a module-level constant or a private function belongs in `helper`.',
+                })
+              }
+            }
+          },
+          Identifier(node) {
+            if (!names.has(node.name)) return
+            const { parent } = node
+            if (parent.type === 'FunctionDeclaration' && parent.id === node) return
+            if (
+              parent.type === 'MemberExpression' &&
+              parent.property === node &&
+              !parent.computed
+            ) {
+              return
+            }
+            if (parent.type === 'Property' && parent.key === node && !parent.shorthand) return
+            const owner = context.sourceCode
+              .getAncestors(node)
+              .find(
+                (ancestor) =>
+                  ancestor.type === 'FunctionDeclaration' &&
+                  ancestor.parent.type !== 'BlockStatement',
+              )
+            // A function may call itself: that is still one function.
+            if (owner?.id.name === node.name) return
+            context.report({
+              node,
+              message: `\`${node.name}\` is another function of \`utils\`: a function that calls one belongs in \`helper\`.`,
+            })
+          },
+        }
+      },
+    },
     // Purpose: keep the document the generators are given the one `SwaggerParser.bundle()` read.
     //          A step that rewrites it where it is read hides what the document says from every
     //          generator at once, and grows with each document that is met.

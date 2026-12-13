@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 
 import { isHttpMethod, isOperation } from '../../../guard/index.js'
+import { routeName as makeRouteName } from '../../../helper/identifier.js'
 import {
   entryNames,
   groupNameOf,
@@ -10,7 +11,6 @@ import {
   pathGroupOf,
 } from '../../../helper/index.js'
 import type { OpenAPI } from '../../../openapi/index.js'
-import { routeName as makeRouteName } from '../../../utils/index.js'
 
 /** The handler files the operations of a document are written to, in document order. */
 function handlerFilesOf(openapi: OpenAPI) {

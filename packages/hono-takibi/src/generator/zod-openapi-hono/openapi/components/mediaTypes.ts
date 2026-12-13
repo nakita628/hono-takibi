@@ -1,11 +1,8 @@
 import { isMedia, isRefObject } from '../../../../guard/index.js'
+import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeRef } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
-import {
-  ensureSuffix,
-  toIdentifierPascalCase,
-  zodToOpenAPISchema,
-} from '../../../../utils/index.js'
+import { ensureSuffix, zodToOpenAPISchema } from '../../../../utils/index.js'
 import { zodToOpenAPI } from '../../../zod-to-openapi/index.js'
 
 /**

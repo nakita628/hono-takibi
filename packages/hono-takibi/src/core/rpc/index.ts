@@ -7,6 +7,7 @@ import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import type { WriteOptions } from '../../file/index.js'
 import { isOpenAPIPaths, isOperationLike, isRecord } from '../../guard/index.js'
+import { routeName } from '../../helper/identifier.js'
 import {
   formatPath,
   isReservedWord,
@@ -17,8 +18,8 @@ import {
   parsePathItem,
 } from '../../helper/index.js'
 import type { Grouping } from '../../helper/index.js'
+import { makeInferRequestType } from '../../helper/rpc.js'
 import type { OpenAPI, OpenAPIPaths } from '../../openapi/index.js'
-import { makeInferRequestType, routeName } from '../../utils/index.js'
 
 /**
  * Builds a JSDoc block from operation `summary` / `description` plus the HTTP route line.

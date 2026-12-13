@@ -7,15 +7,10 @@ import { GenerateError } from '../../error/index.js'
 import type { WriteOptions } from '../../file/index.js'
 import { zodToOpenAPI } from '../../generator/zod-to-openapi/index.js'
 import { isRecord } from '../../guard/index.js'
+import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { ast, makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
-import {
-  ensureSuffix,
-  makeBarrel,
-  toIdentifierPascalCase,
-  uncapitalize,
-  zodToOpenAPISchema,
-} from '../../utils/index.js'
+import { ensureSuffix, makeBarrel, uncapitalize, zodToOpenAPISchema } from '../../utils/index.js'
 
 export function mediaTypes(
   // oxlint-disable-next-line no-shadow -- the parameter is the section this function emits

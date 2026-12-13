@@ -17,6 +17,7 @@ import {
   isRequestBody,
   isStringRef,
 } from '../../guard/index.js'
+import { makeSafeKey, toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeParameterSchema as makeZodParameterSchema } from '../../helper/openapi.js'
 import { parseModule, textOf } from '../../helper/syntax.js'
 import { makeSchemaTypeString } from '../../helper/type.js'
@@ -30,13 +31,7 @@ import type {
   Responses,
   Schema,
 } from '../../openapi/index.js'
-import {
-  makeSafeKey,
-  makeStringLiteral,
-  statusCodeToNumber,
-  toHonoPath,
-  toIdentifierPascalCase,
-} from '../../utils/index.js'
+import { makeStringLiteral, statusCodeToNumber, toHonoPath } from '../../utils/index.js'
 
 /**
  * DeepReadonly utility type that recursively makes all properties readonly.
