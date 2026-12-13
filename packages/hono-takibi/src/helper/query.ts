@@ -1,11 +1,11 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
 import { HTTP_METHODS } from '../constants/index.js'
 import { emit } from '../emit/index.js'
 import { GenerateError } from '../error/index.js'
-import type { WriteOptions } from '../file/index.js'
 import { hasNoContentResponse, isOpenAPIPaths, isOperationLike, isRecord } from '../guard/index.js'
 import type { OpenAPI, OpenAPIPaths } from '../openapi/index.js'
 import {
@@ -1588,7 +1588,14 @@ export function makeQueryHooks(
   clientName = 'client',
   grouping?: Grouping,
   basePath?: string,
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   return Effect.gen(function* () {
     const pathsMaybe = openAPI.paths

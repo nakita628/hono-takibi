@@ -1,10 +1,10 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import type { WriteOptions } from '../../file/index.js'
 import { parametersCode } from '../../generator/zod-openapi-hono/openapi/components/parameters.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -25,7 +25,14 @@ export function parameters(
   },
   readonly?: boolean,
   schemas?: Components['schemas'],
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   return Effect.gen(function* () {
     if (!parameters) return yield* new GenerateError({ message: 'No parameters found' })

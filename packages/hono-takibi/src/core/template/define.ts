@@ -1,8 +1,8 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
-import type { WriteOptions } from '../../file/index.js'
 import { readFile, writeFile } from '../../file/index.js'
 import { fmt } from '../../format/index.js'
 import { app, appGroups } from '../../generator/zod-openapi-hono/app/index.js'
@@ -23,7 +23,14 @@ export function defineTemplate(
   readonly?: boolean,
   split = false,
   componentsPackage?: (fromFile: string) => string | undefined,
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   const target = output.endsWith('.ts') ? output : path.join(output, 'index.ts')
   // The generated route/handler directory always sits next to the app entry

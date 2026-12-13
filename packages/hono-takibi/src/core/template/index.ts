@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
-import type { WriteOptions } from '../../file/index.js'
 import { readFile, writeFile } from '../../file/index.js'
 import { fmt } from '../../format/index.js'
 import { app, appGroups } from '../../generator/zod-openapi-hono/app/index.js'
@@ -24,7 +24,14 @@ export function template(
   routeHandler: boolean,
   // testFramework: 'vitest' | 'vite-plus' | 'bun' = 'vitest',
   split = false,
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   return Effect.gen(function* () {
     const target = makeAppEntryFile(output, false)

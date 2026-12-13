@@ -1,4 +1,5 @@
-import type { WriteOptions } from '../../file/index.js'
+import type { FormatConfig } from 'oxfmt'
+
 import { makeQueryHooks } from '../../helper/index.js'
 import type { Grouping } from '../../helper/index.js'
 import type { OpenAPI } from '../../openapi/index.js'
@@ -178,7 +179,14 @@ export function hooks(
     readonly grouping?: Grouping
     readonly basePath?: string
   },
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   return makeQueryHooks(
     openAPI,
