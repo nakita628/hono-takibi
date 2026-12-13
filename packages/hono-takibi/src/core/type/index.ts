@@ -16,6 +16,7 @@ import {
   isRequestBody,
   isStringRef,
 } from '../../guard/index.js'
+import { normalizeOpenAPI } from '../../helper/document.js'
 import { makeSafeKey, toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeParameterSchema as makeZodParameterSchema } from '../../helper/openapi.js'
 import { parseModule, textOf } from '../../helper/syntax.js'
@@ -76,8 +77,13 @@ type Aliases = {
 
 /**
  * Generates TypeScript type declarations from OpenAPI specification.
+ *
+ * The document is read as the routes read it, so that the two say the same of one schema:
+ * a `$ref` into a component schema (`#/components/schemas/Box/properties/label`) is the
+ * component the routes declare for it, not `unknown` (#717).
  */
-export function type(openAPI: OpenAPI, output: `${string}.ts`, readonly?: boolean) {
+export function type(document: OpenAPI, output: `${string}.ts`, readonly?: boolean) {
+  const openAPI = normalizeOpenAPI(document)
   const aliases: Aliases = {
     components: openAPI.components,
     names: new Map(),
