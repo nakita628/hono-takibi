@@ -122,6 +122,40 @@ export function pathGroupOf(path: string) {
   return groupNameOf(name !== '' ? name : '__root')
 }
 
+/**
+ * The groups of a split app, in the order their first route stands in the document: the
+ * handler files where the handlers register their routes themselves, and the group of each
+ * path otherwise, `__root` among them when the root has a route. Empty when the app is not
+ * split.
+ *
+ * `app` and the merge of its file name the bindings of the entry from these, through
+ * `entryNames`, so that no group is shadowed by one.
+ */
+export function appGroups(
+  openapi: OpenAPI,
+  inline: boolean,
+  inlineHandlerFileNames: readonly string[] | undefined,
+  split: boolean,
+): readonly string[] {
+  if (!split) return []
+  const names = inline
+    ? (
+        inlineHandlerFileNames ??
+        // The handler files the operations are written to, in document order.
+        Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
+          Object.entries(pathItem).flatMap(([method, operation]) =>
+            isHttpMethod(method) && isOperation(operation) ? [makeHandlerFileName(path)] : [],
+          ),
+        )
+      ).map((file) => groupNameOf(handlerNameOf(file)))
+    : Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
+        Object.entries(pathItem).flatMap(([method, operation]) =>
+          isHttpMethod(method) && isOperation(operation) ? [pathGroupOf(path)] : [],
+        ),
+      )
+  return [...new Set(names)]
+}
+
 function isTsFileName(file: string): file is `${string}.ts` {
   return file.endsWith('.ts')
 }
