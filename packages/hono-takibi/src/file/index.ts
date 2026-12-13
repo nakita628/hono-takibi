@@ -1,17 +1,6 @@
 import { Effect, FileSystem } from 'effect'
-import type { FormatConfig } from 'oxfmt'
 
 import { fullySpecify } from '../helper/specifier.js'
-import type { ImportStyle } from '../helper/specifier.js'
-
-/**
- * How the files of a run are written: the `format` of the config, and the import style its
- * `pathAlias` asks for. Left out, a file is formatted with the defaults and written as it is.
- */
-export type WriteOptions = {
-  readonly format?: FormatConfig
-  readonly importStyle?: ImportStyle
-}
 
 export function unlink(path: string) {
   return Effect.gen(function* () {
@@ -64,7 +53,15 @@ export function readFile(path: string) {
  * import `style` (a `#` `pathAlias`) a module's specifiers are completed to their files first,
  * and the file is recorded for the pass that completes the ones whose target came later.
  */
-export function writeFile(path: string, content: string, style?: ImportStyle) {
+export function writeFile(
+  path: string,
+  content: string,
+  style?: {
+    readonly fullySpecified: boolean
+    readonly alias?: { readonly prefix: string; readonly directory: string }
+    readonly written?: Set<string>
+  },
+) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const isModule = style?.fullySpecified === true && path.endsWith('.ts')

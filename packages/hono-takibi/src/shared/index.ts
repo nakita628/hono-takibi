@@ -3,6 +3,7 @@ import path from 'node:path'
 import SwaggerParser from '@apidevtools/swagger-parser'
 import type { PlatformError } from 'effect'
 import { Effect, FileSystem, Schema } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
 // Test code generation is deprecated: hono-takibi no longer generates test files.
 // import type { Config, TestConfig } from '../config/index.js'
@@ -36,7 +37,6 @@ import {
 } from '../core/index.js'
 import { GenerateError } from '../error/index.js'
 import type { FormatError } from '../error/index.js'
-import type { WriteOptions } from '../file/index.js'
 import { exists, readdir, unlink } from '../file/index.js'
 import {
   appEntryDirectory,
@@ -52,6 +52,19 @@ import {
 import type { Grouping } from '../helper/index.js'
 import { isImportsAlias, respecifyWritten } from '../helper/specifier.js'
 import type { OpenAPI } from '../openapi/index.js'
+
+/**
+ * How the files of a run are written: the `format` of the config, and the import style its
+ * `pathAlias` asks for. Left out, a file is formatted with the defaults and written as it is.
+ */
+type WriteOptions = {
+  readonly format?: FormatConfig
+  readonly importStyle?: {
+    readonly fullySpecified: boolean
+    readonly alias?: { readonly prefix: string; readonly directory: string }
+    readonly written?: Set<string>
+  }
+}
 
 type Job = {
   readonly name: string

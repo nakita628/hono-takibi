@@ -2,9 +2,9 @@ import path from 'node:path'
 
 import { Effect } from 'effect'
 import type { Node } from 'oxc-parser'
+import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
-import type { WriteOptions } from '../../file/index.js'
 import {
   isFormMediaType,
   isHttpMethod,
@@ -82,7 +82,14 @@ export function type(
   openAPI: OpenAPI,
   output: `${string}.ts`,
   readonly?: boolean,
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   const aliases: Aliases = {
     components: openAPI.components,

@@ -1,10 +1,10 @@
 import { basename, dirname, join } from 'node:path'
 
 import { Effect } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import type { WriteOptions } from '../../file/index.js'
 import { makeImports, makeRouteEntries } from '../../helper/index.js'
 import type { OpenAPI } from '../../openapi/index.js'
 import { makeBarrel } from '../../utils/index.js'
@@ -23,7 +23,14 @@ export function route(
     }
   },
   readonly?: boolean,
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   return Effect.gen(function* () {
     if (!routes?.output) return yield* new GenerateError({ message: 'routes.output is required' })

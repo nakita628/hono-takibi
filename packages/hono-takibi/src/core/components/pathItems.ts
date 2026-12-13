@@ -1,10 +1,10 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import type { WriteOptions } from '../../file/index.js'
 import { isPathItem } from '../../guard/index.js'
 import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeConst, makeImports, makePathItem } from '../../helper/index.js'
@@ -25,7 +25,14 @@ export function pathItems(
     }
   },
   readonly?: boolean,
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   return Effect.gen(function* () {
     if (!pathItemsConfig?.output) {

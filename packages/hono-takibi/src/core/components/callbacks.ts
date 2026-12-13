@@ -1,10 +1,10 @@
 import path from 'node:path'
 
 import { Effect } from 'effect'
+import type { FormatConfig } from 'oxfmt'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import type { WriteOptions } from '../../file/index.js'
 import { isCallbacks } from '../../guard/index.js'
 import { makeCallback, makeConst, makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -23,7 +23,14 @@ export function callbacks(
     }
   },
   readonly?: boolean,
-  write: WriteOptions = {},
+  write: {
+    readonly format?: FormatConfig
+    readonly importStyle?: {
+      readonly fullySpecified: boolean
+      readonly alias?: { readonly prefix: string; readonly directory: string }
+      readonly written?: Set<string>
+    }
+  } = {},
 ) {
   return Effect.gen(function* () {
     if (!callbacks) return yield* new GenerateError({ message: 'No callbacks found' })

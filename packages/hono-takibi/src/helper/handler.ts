@@ -3,7 +3,6 @@ import { basename, dirname, relative } from 'node:path'
 import { Effect } from 'effect'
 
 import { COMPONENT_NAMES } from '../constants/index.js'
-import type { WriteOptions } from '../file/index.js'
 import { mkdir, readdir, readFile, writeFile } from '../file/index.js'
 import { fmt } from '../format/index.js'
 // Test code generation is deprecated: hono-takibi no longer generates test files.
@@ -25,6 +24,20 @@ import { groupNameOf } from './group.js'
 import type { Grouping } from './group.js'
 import { routeName } from './identifier.js'
 import { appEntryDirectory } from './path.js'
+
+/**
+ * How the files of a run are written: the `format` of the config, and the import style its
+ * `pathAlias` asks for. Left out, a file is formatted with the defaults and written as it is.
+ */
+type WriteOptions = {
+  // The config `fmt` takes, named through it: this module is at its limit of imports.
+  readonly format?: Parameters<typeof fmt>[1]
+  readonly importStyle?: {
+    readonly fullySpecified: boolean
+    readonly alias?: { readonly prefix: string; readonly directory: string }
+    readonly written?: Set<string>
+  }
+}
 
 function sanitizeHandlerSegment(segment: string) {
   return segment
