@@ -1911,3 +1911,74 @@ describe('type: a $ref into a component property (#717)', () => {
     }
   })
 })
+
+describe('type: a $ref into #/paths (#718)', () => {
+  it('is the type of the schema the pointer names, as the routes write it', async () => {
+    const classifier =
+      '#/paths/~1projects/get/responses/200/content/application~1json/schema/properties/classifier'
+    const openapi = {
+      openapi: '3.0.3',
+      info: { title: 'path ref type', version: '1.0.0' },
+      paths: {
+        '/projects': {
+          get: {
+            operationId: 'listProjects',
+            responses: {
+              '200': {
+                description: 'ok',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: {
+                        classifier: { type: 'string', enum: ['APPLICATION', 'LIBRARY'] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/components': {
+          post: {
+            operationId: 'createComponent',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['classifier'],
+                    properties: { classifier: { $ref: classifier } },
+                  },
+                },
+              },
+            },
+            responses: {
+              '201': { description: 'created' },
+              '400': {
+                description: 'bad',
+                content: {
+                  'application/json': {
+                    schema: { anyOf: [{ $ref: classifier }, { type: 'string' }] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    } as OpenAPI
+    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'takibi-type-'))
+    try {
+      const out = nodePath.join(dir, 'index.d.ts') as `${string}.ts`
+      await Effect.runPromise(Effect.provide(type(openapi, out), NodeFileSystem.layer))
+      expect(fs.readFileSync(out, 'utf8')).toBe(
+        "declare const routes: import('@hono/zod-openapi').OpenAPIHono<\n  import('hono/types').Env,\n  {\n    '/projects': {\n      $get: {\n        input: {}\n        output: { classifier?: 'APPLICATION' | 'LIBRARY' }\n        outputFormat: 'json'\n        status: 200\n      }\n    }\n  } & {\n    '/components': {\n      $post:\n        | {\n            input: { json: { classifier: 'APPLICATION' | 'LIBRARY' } }\n            output: {}\n            outputFormat: string\n            status: 201\n          }\n        | {\n            input: { json: { classifier: 'APPLICATION' | 'LIBRARY' } }\n            output: 'APPLICATION' | 'LIBRARY' | string\n            outputFormat: 'json'\n            status: 400\n          }\n    }\n  },\n  '/'\n>\nexport default routes\n",
+      )
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
