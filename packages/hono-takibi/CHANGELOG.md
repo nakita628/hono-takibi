@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.36.0](https://github.com/nakita628/hono-takibi/compare/v0.35.27...v0.36.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config:** the `package` of an output says its package, and no `package.json` is looked for ([#734](https://github.com/nakita628/hono-takibi/issues/734))
+
+### Features
+
+* **config:** the `package` of an output says its package, and no `package.json` is looked for ([#734](https://github.com/nakita628/hono-takibi/issues/734)) ([5051718](https://github.com/nakita628/hono-takibi/commit/505171830b20dd97e3f65ee0ed0ff6306ae6b9de))
+
 ## [0.35.27](https://github.com/nakita628/hono-takibi/compare/v0.35.26...v0.35.27) (2026-12-13)
 
 
