@@ -12,13 +12,7 @@ import { INPUT_EXTENSIONS } from '../constants/index.js'
 import { isRecord } from '../guard/index.js'
 import { appEntryOutput, isInsideDirectory } from '../helper/index.js'
 import { parseOpenAPI } from '../openapi/index.js'
-import {
-  cleanSplitOutputs,
-  makeJob,
-  withWriteOptions,
-  outsideSources,
-  checkComponentOutputs,
-} from '../shared/index.js'
+import { cleanSplitOutputs, makeJob, withWriteOptions, outsideSources } from '../shared/index.js'
 
 type ViteDevServer = {
   watcher: {
@@ -283,10 +277,6 @@ function runAllGenerationTasks(config: Config) {
     const parsed = yield* Effect.result(parseOpenAPI(config.input))
     if (Result.isFailure(parsed)) {
       return { logs: [`❌ parseOpenAPI: ${parsed.failure.message}`], changed: false }
-    }
-    const checked = yield* Effect.result(checkComponentOutputs(parsed.success, config))
-    if (Result.isFailure(checked)) {
-      return { logs: [`❌ config: ${checked.failure.message}`], changed: false }
     }
     const jobs = makeJob(parsed.success, config)
     const outputPaths = jobs.map((job) => job.output)

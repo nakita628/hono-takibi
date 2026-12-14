@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { FormatError } from '../error/index.js'
 // oxlint-disable-next-line import/no-namespace -- the type of the whole module, which `vi.importActual` hands back
 import type * as OpenAPIModule from '../openapi/index.js'
-import type { OpenAPI } from '../openapi/index.js'
 import { honoTakibiVite } from './index.js'
 
 type ViteDevServer = {
@@ -796,46 +795,6 @@ describe('honoTakibiVite', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     expect(sendSpy).not.toHaveBeenCalledWith({ type: 'full-reload' })
-    logSpy.mockRestore()
-  })
-
-  // The check of the outputs runs before the jobs; its failure is logged like a document's.
-  // 出力の検査はジョブの前に走り、失敗はドキュメントの失敗と同じように記録される。
-  it('logs a config error when routes refer to a component kind no output holds', async () => {
-    const { parseOpenAPI } = await import('../openapi/index.js')
-    vi.mocked(parseOpenAPI).mockReturnValueOnce(
-      Effect.succeed({
-        openapi: '3.1.0',
-        info: { title: 'Pets', version: '1.0.0' },
-        paths: {
-          '/pets': {
-            get: {
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: { 'application/json': { schema: { $ref: '#/components/schemas/Pet' } } },
-                },
-              },
-            },
-          },
-        },
-        components: { schemas: { Pet: { type: 'object' } } },
-      } as unknown as OpenAPI),
-    )
-    const configuration = {
-      input: 'openapi.yaml',
-      routes: { output: path.join(testState.sandboxDirectory, 'out/routes'), split: true },
-    }
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const { server } = createMockViteDevServer(configuration)
-
-    const plugin = honoTakibiVite()
-    plugin.configureServer(server)
-    await waitFor(() => {
-      expect(logSpy).toHaveBeenCalledWith(
-        '❌ config: routes imports components.schemas, which no output holds: set components.output, or components.schemas, so that the files it imports are written.',
-      )
-    })
     logSpy.mockRestore()
   })
 

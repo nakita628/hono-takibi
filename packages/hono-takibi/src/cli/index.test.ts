@@ -1199,51 +1199,6 @@ export const getItemsRoute = createRoute({
     ])
   })
 
-  // Routes that refer to a component kind no output holds stop the run before anything is
-  // written, with the field to set.
-  // どの出力も保持しない種類のコンポーネントを routes が参照していれば、何も書き出す前に実行を
-  // 止め、設定すべきフィールドを示す。
-  it('rejects routes that refer to a component kind no output holds', async () => {
-    const dir = useTmpDir('cli-config-unheld-')
-    fs.writeFileSync(
-      path.join(dir, 'openapi.json'),
-      JSON.stringify({
-        ...minimalOpenapi,
-        paths: {
-          '/items': {
-            get: {
-              operationId: 'getItems',
-              responses: {
-                '200': {
-                  description: 'OK',
-                  content: {
-                    'application/json': { schema: { $ref: '#/components/schemas/Item' } },
-                  },
-                },
-              },
-            },
-          },
-        },
-        components: { schemas: { Item: { type: 'object' } } },
-      }),
-    )
-    fs.writeFileSync(
-      path.join(dir, 'hono-takibi.config.ts'),
-      `export default {
-        input: './openapi.json',
-        routes: { output: './src/routes', split: true },
-      }`,
-    )
-
-    const result = await runCli([])
-
-    expect(result.ok).toBe(false)
-    expect(result.stderr).toBe(
-      '\nERROR\n  routes imports components.schemas, which no output holds: set components.output, or components.schemas, so that the files it imports are written.',
-    )
-    expect(fs.existsSync(path.join(dir, 'src/routes'))).toBe(false)
-  })
-
   // A file written into another package imports the client by `client.package`; one that
   // names the same `package` is in the package of the client and imports it relatively.
   // 別のパッケージに書き出されるファイルは `client.package` でクライアントを import する。同じ

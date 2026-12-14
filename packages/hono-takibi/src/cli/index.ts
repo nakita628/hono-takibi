@@ -69,14 +69,11 @@ function loadConfig(configPath: string, reload: boolean) {
 
 function runJobs(config: Effect.Success<ReturnType<typeof loadConfig>>) {
   return Effect.gen(function* () {
-    const [
-      { parseOpenAPI },
-      { checkComponentOutputs, cleanSplitOutputs, makeJob, withWriteOptions },
-    ] = yield* Effect.promise(() =>
-      Promise.all([import('../openapi/index.js'), import('../shared/index.js')]),
-    )
+    const [{ parseOpenAPI }, { cleanSplitOutputs, makeJob, withWriteOptions }] =
+      yield* Effect.promise(() =>
+        Promise.all([import('../openapi/index.js'), import('../shared/index.js')]),
+      )
     const openAPI = yield* parseOpenAPI(config.input)
-    yield* checkComponentOutputs(openAPI, config)
     const jobs = makeJob(openAPI, config)
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
     const messages = yield* withWriteOptions(

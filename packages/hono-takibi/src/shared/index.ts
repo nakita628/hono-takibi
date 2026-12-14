@@ -202,69 +202,6 @@ export function outsideSources(input: string) {
 //   }
 // }
 
-/** The component kinds the `$ref`s under `node` point at: `#/components/<kind>/...`. */
-function refKinds(node: unknown, found = new Set<string>()): ReadonlySet<string> {
-  if (Array.isArray(node)) {
-    for (const item of node) refKinds(item, found)
-  } else if (typeof node === 'object' && node !== null) {
-    for (const [key, value] of Object.entries(node)) {
-      const kind =
-        key === '$ref' && typeof value === 'string'
-          ? /^#\/components\/(\w+)\//u.exec(value)?.[1]
-          : undefined
-      if (kind !== undefined) found.add(kind)
-      else refKinds(value, found)
-    }
-  }
-  return found
-}
-
-/**
- * Which component kinds the generated files of each output import, read from the document:
- * a file imports a kind exactly where what it is generated from holds a `$ref` to it. Routes
- * are generated from `paths`, webhooks from `webhooks`, and each component kind from its
- * own section.
- */
-export function referencedKinds(openAPI: OpenAPI) {
-  return new Map([
-    ['routes', refKinds(openAPI.paths)],
-    ['webhooks', refKinds(openAPI.webhooks)],
-    ...COMPONENT_NAMES.map(
-      (kind) => [`components.${kind}`, refKinds(openAPI.components?.[kind])] as const,
-    ),
-  ])
-}
-
-/**
- * Fails when the routes or the webhooks refer to a component kind no output holds. A routes
- * or webhooks file imports every component kind its operations refer to, from the output
- * that holds it, and a kind no output holds would be imported from a file that is never
- * written: the single `output` inlines what it refers to, `routes` does not.
- */
-export function checkComponentOutputs(openAPI: OpenAPI, config: Config) {
-  const referenced = referencedKinds(openAPI)
-  const held: ReadonlySet<string> = new Set(
-    COMPONENT_NAMES.filter((kind) => config.components?.[kind] !== undefined),
-  )
-  const unheld =
-    config.components?.output === undefined
-      ? (['routes', 'webhooks'] as const).flatMap((from) => {
-          if (config[from] === undefined) return []
-          const kinds = [...(referenced.get(from) ?? [])]
-            .filter((kind) => !held.has(kind))
-            .map((kind) => `components.${kind}`)
-          return kinds.length === 0 ? [] : [[from, kinds] as const]
-        })[0]
-      : undefined
-  if (unheld === undefined) return Effect.void
-  const [from, kinds] = unheld
-  return Effect.fail(
-    new GenerateError({
-      message: `${from} imports ${kinds.join(' and ')}, which no output holds: set components.output, or ${kinds.join(' and ')}, so that the files it imports are written.`,
-    }),
-  )
-}
-
 /**
  * Runs the jobs of a config with the `WriteOptions` it asks for: its `format`, and the import
  * style of its `pathAlias`. A `#` alias is package.json `imports`, which Node resolves without
