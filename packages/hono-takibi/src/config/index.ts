@@ -288,7 +288,7 @@ const ConfigSchema = Schema.Struct({
         ).annotate({
           title: 'Package name',
           description:
-            'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+            'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
           examples: ['@packages/routes'],
         }),
       ),
@@ -329,7 +329,7 @@ const ConfigSchema = Schema.Struct({
         ).annotate({
           title: 'Package name',
           description:
-            'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+            'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
           examples: ['@packages/routes'],
         }),
       ),
@@ -398,7 +398,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -438,7 +438,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -483,7 +483,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -523,7 +523,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -563,7 +563,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -608,7 +608,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -648,7 +648,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -688,7 +688,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -728,7 +728,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -768,7 +768,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -813,7 +813,7 @@ const ConfigSchema = Schema.Struct({
             ).annotate({
               title: 'Package name',
               description:
-                'Module the generated files of other packages import `output` from: the name of the package it is written into. Files in the same package import it relatively, or under `pathAlias`.',
+                'Module the generated files of other packages import `output` from: the name of the package it is written into. An output that names the same `package` imports it relatively, or under `pathAlias`; every other output imports it by this name.',
               examples: ['@packages/routes'],
             }),
           ),
@@ -972,7 +972,7 @@ const ConfigSchema = Schema.Struct({
         ).annotate({
           title: 'Package name',
           description:
-            'Module the generated files of other packages import the client from: the name of the package the client is written into. A file written into the package of the client imports it relatively, as it does without this. A package is what the nearest `package.json` above a file delimits.',
+            'Module the generated files of other packages import the client from: the name of the package the client is written into. `rpc` and the hooks that name the same `package` import it relatively, as they do without this; the others import it by this name.',
           examples: ['@packages/client'],
         }),
       ),
@@ -1028,6 +1028,18 @@ const ConfigSchema = Schema.Struct({
       docs: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))).annotate({
         description: 'Emit the operation summary and description as JSDoc.',
       }),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
+        }),
+      ),
       split: Schema.optionalKey(
         Schema.Never.annotate({
           message:
@@ -1066,6 +1078,18 @@ const ConfigSchema = Schema.Struct({
             'client was removed: the generated client is exported as `client`, and a group of a split app as `<group>Client`.',
         }),
       ),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
+        }),
+      ),
       split: Schema.optionalKey(
         Schema.Never.annotate({
           message:
@@ -1096,6 +1120,18 @@ const ConfigSchema = Schema.Struct({
         Schema.Never.annotate({
           message:
             'client was removed: the generated client is exported as `client`, and a group of a split app as `<group>Client`.',
+        }),
+      ),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
         }),
       ),
       split: Schema.optionalKey(
@@ -1130,6 +1166,18 @@ const ConfigSchema = Schema.Struct({
             'client was removed: the generated client is exported as `client`, and a group of a split app as `<group>Client`.',
         }),
       ),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
+        }),
+      ),
       split: Schema.optionalKey(
         Schema.Never.annotate({
           message:
@@ -1160,6 +1208,18 @@ const ConfigSchema = Schema.Struct({
         Schema.Never.annotate({
           message:
             'client was removed: the generated client is exported as `client`, and a group of a split app as `<group>Client`.',
+        }),
+      ),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
         }),
       ),
       split: Schema.optionalKey(
@@ -1194,6 +1254,18 @@ const ConfigSchema = Schema.Struct({
             'client was removed: the generated client is exported as `client`, and a group of a split app as `<group>Client`.',
         }),
       ),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
+        }),
+      ),
       split: Schema.optionalKey(
         Schema.Never.annotate({
           message:
@@ -1226,6 +1298,18 @@ const ConfigSchema = Schema.Struct({
             'client was removed: the generated client is exported as `client`, and a group of a split app as `<group>Client`.',
         }),
       ),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
+        }),
+      ),
       split: Schema.optionalKey(
         Schema.Never.annotate({
           message:
@@ -1256,6 +1340,18 @@ const ConfigSchema = Schema.Struct({
         Schema.Never.annotate({
           message:
             'client was removed: the generated client is exported as `client`, and a group of a split app as `<group>Client`.',
+        }),
+      ),
+      package: Schema.optionalKey(
+        Schema.String.check(
+          Schema.isPattern(/^[^\s'"`\\]+$/u, {
+            message: 'must be a module specifier, with no whitespace or quotes',
+          }),
+        ).annotate({
+          title: 'Package name',
+          description:
+            'The name of the package `output` is written into, when that is not the package of the config. With the `client.package` of the client it imports the client relatively; with any other name, or none, it imports a client that names a `package` by that name.',
+          examples: ['@packages/client'],
         }),
       ),
       split: Schema.optionalKey(

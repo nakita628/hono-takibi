@@ -57,10 +57,10 @@ const generateCase = ({ name, dir }) =>
     ]) {
       rmSync(output, { recursive: true, force: true })
     }
-    // A seed/ dir holds what must be there before the generator runs — a package.json
-    // that makes an output directory a package of its own, for `client.package`.
-    // seed/ には、生成器の実行前に存在していなければならないものを置く。出力ディレクトリを
-    // 独立したパッケージにする package.json などで、`client.package` のためにある。
+    // A seed/ dir holds what the generated files need beside them — a package.json that
+    // makes an output directory a package of its own, so that a `package` name resolves.
+    // seed/ には、生成されたファイルの隣に必要なものを置く。出力ディレクトリを独立した
+    // パッケージにする package.json などで、`package` の名前を解決できるようにする。
     const seed = path.join(dir, 'seed')
     if (existsSync(seed)) {
       cpSync(seed, path.join(testRoot, '__generated__', name), { recursive: true })

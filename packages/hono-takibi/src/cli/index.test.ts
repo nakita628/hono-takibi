@@ -1167,11 +1167,6 @@ export const client = hcWithType('/', { init: { credentials: 'include' } })
         },
       }),
     )
-    fs.mkdirSync(path.join(dir, 'src/components'), { recursive: true })
-    fs.writeFileSync(
-      path.join(dir, 'src/components/package.json'),
-      '{ "name": "@packages/components" }',
-    )
     fs.writeFileSync(
       path.join(dir, 'hono-takibi.config.ts'),
       `export default {
@@ -1204,64 +1199,13 @@ export const getItemsRoute = createRoute({
     ])
   })
 
-  // A target in another package that names no package stops the run before anything is
-  // written, with the field to set.
-  // package のない別パッケージの出力先は、何も書き出す前に実行を止め、設定すべきフィールドを示す。
-  it('rejects a split output in another package that names no package', async () => {
-    const dir = useTmpDir('cli-config-package-missing-')
-    fs.writeFileSync(
-      path.join(dir, 'openapi.json'),
-      JSON.stringify({
-        ...minimalOpenapi,
-        paths: {
-          '/items': {
-            get: {
-              operationId: 'getItems',
-              responses: {
-                '200': {
-                  description: 'OK',
-                  content: {
-                    'application/json': { schema: { $ref: '#/components/schemas/Item' } },
-                  },
-                },
-              },
-            },
-          },
-        },
-        components: { schemas: { Item: { type: 'object' } } },
-      }),
-    )
-    fs.mkdirSync(path.join(dir, 'src/schemas'), { recursive: true })
-    fs.writeFileSync(path.join(dir, 'src/schemas/package.json'), '{ "name": "@packages/schemas" }')
-    fs.writeFileSync(
-      path.join(dir, 'hono-takibi.config.ts'),
-      `export default {
-        input: './openapi.json',
-        routes: { output: './src/routes', split: true },
-        components: { schemas: { output: './src/schemas', split: true } },
-      }`,
-    )
-
-    const result = await runCli([])
-
-    expect(result.ok).toBe(false)
-    expect(result.stderr).toBe(
-      '\nERROR\n  routes imports components.schemas from another package: set components.schemas.package to the name of the package ./src/schemas is written into.',
-    )
-    expect(fs.existsSync(path.join(dir, 'src/routes'))).toBe(false)
-  })
-
-  // The client is the one file whose package matters: a file written into another
-  // package imports it by `client.package`, worked out from the nearest package.json.
-  // パッケージが問題になるのはクライアントだけである。別のパッケージに書き出されるファイルは、
-  // 最寄りの package.json から判定して `client.package` でクライアントを import する。
+  // A file written into another package imports the client by `client.package`; one that
+  // names the same `package` is in the package of the client and imports it relatively.
+  // 別のパッケージに書き出されるファイルは `client.package` でクライアントを import する。同じ
+  // `package` を名乗るファイルはクライアントのパッケージにあり、相対パスで import する。
   it('imports the client by client.package from a file in another package', async () => {
     const dir = useTmpDir('cli-config-package-')
     fs.writeFileSync(path.join(dir, 'openapi.json'), JSON.stringify(minimalOpenapi))
-    fs.mkdirSync(path.join(dir, 'client'))
-    fs.mkdirSync(path.join(dir, 'web'))
-    fs.writeFileSync(path.join(dir, 'client/package.json'), '{ "name": "@packages/client" }')
-    fs.writeFileSync(path.join(dir, 'web/package.json'), '{ "name": "@packages/web" }')
     fs.writeFileSync(
       path.join(dir, 'hono-takibi.config.ts'),
       `export default {
@@ -1269,7 +1213,7 @@ export const getItemsRoute = createRoute({
         output: './src/index.ts',
         template: { define: true },
         client: { output: './client/src/lib/client.ts', import: '@packages/server', package: '@packages/client' },
-        swr: { output: './client/src/swr.ts' },
+        swr: { output: './client/src/swr.ts', package: '@packages/client' },
         'tanstack-query': { output: './web/src/hooks.ts' },
       }`,
     )
@@ -1827,63 +1771,6 @@ describe('hono-takibi --watch', { timeout: 300_000 }, () => {
       await expect(
         writeUntil(path.join(spec, 'openapi.json'), JSON.stringify(minimalOpenapi), () =>
           fs.existsSync(routes),
-        ),
-      ).resolves.toBe(true)
-    } finally {
-      await Effect.runPromise(Fiber.interrupt(cli.fiber))
-    }
-  })
-
-  // A `$ref` can point at a file anywhere on disk, so the directory the document sits in
-  // does not cover every edit that changes the output.
-  // `$ref` はディスク上のどこにあるファイルでも指せるため、ドキュメントのある
-  // ディレクトリだけでは、出力を変える編集をすべて拾えない。
-  it('reruns when a file referenced from outside the input directory changes', async () => {
-    const dir = useTmpDir('cli-watch-outside-ref-')
-    const shared = path.join(dir, 'shared', 'item.json')
-    const routes = path.join(dir, 'routes.ts')
-    fs.mkdirSync(path.join(dir, 'spec'))
-    fs.mkdirSync(path.join(dir, 'shared'))
-    fs.writeFileSync(
-      shared,
-      JSON.stringify({ type: 'object', properties: { id: { type: 'string' } } }),
-    )
-    fs.writeFileSync(
-      path.join(dir, 'spec', 'openapi.json'),
-      JSON.stringify({
-        ...minimalOpenapi,
-        paths: {
-          '/items': {
-            get: {
-              operationId: 'getItems',
-              responses: {
-                '200': {
-                  description: 'OK',
-                  content: { 'application/json': { schema: { $ref: '../shared/item.json' } } },
-                },
-              },
-            },
-          },
-        },
-      }),
-    )
-    fs.writeFileSync(
-      path.join(dir, 'hono-takibi.config.ts'),
-      `export default { input: './spec/openapi.json', output: './routes.ts' }`,
-    )
-
-    const cli = startCli(['--watch'])
-    try {
-      await expect(until(() => cli.output().includes('👀 Watching'))).resolves.toBe(true)
-      expect(cli.output()).toBe(
-        `🔥 Generated code written to ./routes.ts\n\n👀 Watching ${path.join(dir, 'spec')}, ${shared} and hono-takibi.config.ts — Ctrl-C to stop`,
-      )
-
-      await expect(
-        writeUntil(
-          shared,
-          JSON.stringify({ type: 'object', properties: { renamed: { type: 'number' } } }),
-          () => fs.readFileSync(routes, 'utf8').includes('renamed'),
         ),
       ).resolves.toBe(true)
     } finally {

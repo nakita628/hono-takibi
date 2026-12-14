@@ -108,11 +108,11 @@ client: {
   import: '@packages/server', // → import type { api } from '@packages/server'
   package: '@packages/client', // → import { client } from '@packages/client' (in other packages)
 },
-swr: { output: '../client/src/hooks/swr.ts' }, // same package → '../lib'
+swr: { output: '../client/src/hooks/swr.ts', package: '@packages/client' }, // same package → '../lib'
 'tanstack-query': { output: '../web/src/api/hooks.ts' }, // other package → '@packages/client'
 ```
 
-A package is what the nearest `package.json` above a file delimits. `@packages/server` needs an `exports` (or `main`) pointing at the app entry; no build is needed for the types. The hooks' package needs `hono` installed.
+Which outputs are one package is what the config says: `rpc` and the hooks that name the `package` of the client import it relatively, and the others import it by that name. No `package.json` is looked for. `@packages/server` needs an `exports` (or `main`) pointing at the app entry; no build is needed for the types. The hooks' package needs `hono` installed.
 
 ## Larger applications
 

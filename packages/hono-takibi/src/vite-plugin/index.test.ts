@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { FormatError } from '../error/index.js'
 // oxlint-disable-next-line import/no-namespace -- the type of the whole module, which `vi.importActual` hands back
 import type * as OpenAPIModule from '../openapi/index.js'
-import type { OpenAPI } from '../openapi/index.js'
 import { honoTakibiVite } from './index.js'
 
 type ViteDevServer = {
@@ -611,59 +610,6 @@ describe('honoTakibiVite', () => {
     expect(parseOpenAPI).not.toHaveBeenCalled()
   })
 
-  // A `$ref` can point at a file anywhere on disk, so the input directory does not cover
-  // every edit that changes the output. The file is handed to the watcher by name and an
-  // edit to it regenerates.
-  // `$ref` はディスク上のどこにあるファイルでも指せるため、入力ディレクトリだけでは
-  // 出力を変える編集をすべて拾えない。そのファイルは名前で watcher に渡され、
-  // 編集されると再生成が走る。
-  it('regenerates when a file referenced from outside the input directory changes', async () => {
-    const root = process.cwd()
-    const sharedPath = path.join(root, 'shared/item.yaml')
-    await fsp.mkdir(path.join(root, 'spec'), { recursive: true })
-    await fsp.mkdir(path.join(root, 'shared'), { recursive: true })
-    await fsp.writeFile(sharedPath, 'type: object\n', 'utf8')
-    await fsp.writeFile(
-      path.join(root, 'spec/openapi.yaml'),
-      [
-        'openapi: 3.1.0',
-        'info: { title: A, version: "1" }',
-        'paths: {}',
-        'components:',
-        '  schemas:',
-        '    Item:',
-        "      $ref: '../shared/item.yaml'",
-        '',
-      ].join('\n'),
-      'utf8',
-    )
-    const configuration = {
-      input: 'spec/openapi.yaml',
-      routes: { output: path.join(testState.sandboxDirectory, 'out/route'), split: true },
-    }
-    const { server, reloaded } = createMockViteDevServer(configuration)
-    let watcherCallback: ((eventType: string, filePath: string) => void | Promise<void>) | undefined
-    server.watcher.on = (_event: 'all', callback) => {
-      watcherCallback = callback
-    }
-    const addSpy = vi.fn<(paths: string | readonly string[]) => void>()
-    server.watcher.add = addSpy
-    const { parseOpenAPI } = await import('../openapi/index.js')
-
-    const plugin = honoTakibiVite()
-    plugin.configureServer(server)
-    await reloaded
-    expect(addSpy).toHaveBeenCalledWith([sharedPath])
-    vi.mocked(parseOpenAPI).mockClear()
-
-    await fsp.writeFile(sharedPath, 'type: string\n', 'utf8')
-    if (watcherCallback) await watcherCallback('change', sharedPath)
-
-    await waitFor(() => {
-      expect(parseOpenAPI).toHaveBeenCalled()
-    })
-  })
-
   it('ignores non-yaml/json/tsp files inside input directory', async () => {
     const configuration = {
       input: 'openapi.yaml',
@@ -796,50 +742,6 @@ describe('honoTakibiVite', () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
 
     expect(sendSpy).not.toHaveBeenCalledWith({ type: 'full-reload' })
-    logSpy.mockRestore()
-  })
-
-  // The package check runs before the jobs; its failure is logged like a document's.
-  // パッケージの検査はジョブの前に走り、失敗はドキュメントの失敗と同じように記録される。
-  it('logs a config error when a split output in another package names no package', async () => {
-    const { parseOpenAPI } = await import('../openapi/index.js')
-    vi.mocked(parseOpenAPI).mockReturnValueOnce(
-      Effect.succeed({
-        openapi: '3.1.0',
-        info: { title: 'Pets', version: '1.0.0' },
-        paths: {
-          '/pets': {
-            get: {
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: { 'application/json': { schema: { $ref: '#/components/schemas/Pet' } } },
-                },
-              },
-            },
-          },
-        },
-        components: { schemas: { Pet: { type: 'object' } } },
-      } as unknown as OpenAPI),
-    )
-    const schemas = path.join(testState.sandboxDirectory, 'out/schemas')
-    fs.mkdirSync(schemas, { recursive: true })
-    fs.writeFileSync(path.join(schemas, 'package.json'), '{ "name": "@packages/schemas" }')
-    const configuration = {
-      input: 'openapi.yaml',
-      routes: { output: path.join(testState.sandboxDirectory, 'out/routes'), split: true },
-      components: { schemas: { output: schemas, split: true } },
-    }
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
-    const { server } = createMockViteDevServer(configuration)
-
-    const plugin = honoTakibiVite()
-    plugin.configureServer(server)
-    await waitFor(() => {
-      expect(logSpy).toHaveBeenCalledWith(
-        `❌ config: routes imports components.schemas from another package: set components.schemas.package to the name of the package ${schemas} is written into.`,
-      )
-    })
     logSpy.mockRestore()
   })
 

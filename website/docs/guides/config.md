@@ -71,7 +71,7 @@ Prefer a Vite dev server? Use the [Vite plugin](/docs/guides/vite-plugin) instea
 - `output` inlines the components its routes refer to. `routes` and `webhooks` import them instead, so every component kind the operations refer to needs an output that holds it: `components.output`, or `components.<kind>`. Without one, generation fails naming the kind, rather than writing an import of a file that does not exist.
 - A `split` directory belongs to the generator: its `.ts` files are removed before each run. Keep hand-written code elsewhere.
 - `basePath` must start with `/`. `client.import` and every `package` must be module specifiers.
-- Generated files import one another relatively, under `pathAlias` when the target is in the directory of the app entry, and by the target's `package` from another package. A target in another package without a `package` is an error.
+- Generated files import one another relatively, under `pathAlias` when the target is in the directory of the app entry, and by the target's `package` from another package. Which outputs are one package is what the config says: outputs that name the same `package` are one package, and those that name none are the package of the config. No `package.json` is looked for, so an output written into another package without a `package` is imported relatively.
 - A `pathAlias` starting with `#` is read as package.json `imports`, the alias Node resolves itself. Node, tsc and esbuild do not search for extensions or resolve a directory to its `index.ts` through `imports`, so every import between generated files is written fully specified: `#/handlers/index.ts`, `#/routes.ts`, `export * from './users.ts'`. See [`#` path alias](./template.md#path-alias-with-imports).
 - The `client` block needs `template`.
 - `rpc` and the hooks need the `client` block: they import the generated client, relatively or by `client.package` from another package.
@@ -118,7 +118,8 @@ export default defineConfig({
 
   // How generated files import one another: relatively inside a package, under `pathAlias`
   // when the target is in the directory of the app entry, and by `package` from another
-  // package (the nearest package.json above an output delimits its package).
+  // package (outputs that name the same `package` are one package; those that name none
+  // are the package of the config).
   routes: {
     output: './src/routes',
     split: true,
@@ -218,6 +219,7 @@ export default defineConfig({
     output: './src/rpc.ts',
     parseResponse: true,
     docs: false, // operation summary/description as JSDoc
+    // package: '@packages/client', // monorepo: written into the package of the client
   },
 
   swr: { output: './src/swr.ts' },

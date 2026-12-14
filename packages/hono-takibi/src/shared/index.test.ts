@@ -8,13 +8,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { parseConfig } from '../config/index.js'
 import type { OpenAPI } from '../openapi/index.js'
-import {
-  cleanSplitOutputs,
-  makeJob,
-  outsideSources,
-  packageRoots,
-  referencedKinds,
-} from './index.js'
+import { cleanSplitOutputs, makeJob } from './index.js'
 
 const openAPI = {
   openapi: '3.0.0',
@@ -1207,164 +1201,13 @@ describe('cleanSplitOutputs', () => {
   })
 })
 
-describe('outsideSources', () => {
-  const directories: string[] = []
-  function makeDirectory() {
-    const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'takibi-sources-')))
-    directories.push(directory)
-    return directory
-  }
-  afterEach(() => {
-    for (const directory of directories.splice(0)) {
-      fs.rmSync(directory, { recursive: true, force: true })
-    }
-  })
-
-  // The document itself is already covered by the watcher on its directory, so a
-  // document that refers to nothing else leaves nothing more to watch.
-  // ドキュメント自身は、そのディレクトリの監視で既に拾える。他のファイルを参照して
-  // いなければ、追加で監視するものは無い。
-  it('names nothing when the document has no external reference', async () => {
-    const directory = makeDirectory()
-    const input = path.join(directory, 'openapi.json')
-    fs.writeFileSync(
-      input,
-      JSON.stringify({ openapi: '3.1.0', info: { title: 'A', version: '1' }, paths: {} }),
-    )
-
-    await expect(
-      Effect.runPromise(Effect.provide(outsideSources(input), NodeFileSystem.layer)),
-    ).resolves.toStrictEqual([])
-  })
-
-  // A `$ref` that leaves the document's directory is exactly the file a watcher on that
-  // directory would miss, so it has to be named with its real location.
-  // ドキュメントのディレクトリの外に出る `$ref` は、そのディレクトリの監視では
-  // 見落とすファイルそのものなので、実際の場所で列挙されなければならない。
-  it('names a file a $ref reaches outside the document directory', async () => {
-    const directory = makeDirectory()
-    fs.mkdirSync(path.join(directory, 'spec'))
-    fs.mkdirSync(path.join(directory, 'shared'))
-    const input = path.join(directory, 'spec', 'openapi.json')
-    const shared = path.join(directory, 'shared', 'item.json')
-    fs.writeFileSync(shared, JSON.stringify({ type: 'object' }))
-    fs.writeFileSync(
-      input,
-      JSON.stringify({
-        openapi: '3.1.0',
-        info: { title: 'A', version: '1' },
-        paths: {},
-        components: { schemas: { Item: { $ref: '../shared/item.json' } } },
-      }),
-    )
-
-    await expect(
-      Effect.runPromise(Effect.provide(outsideSources(input), NodeFileSystem.layer)),
-    ).resolves.toStrictEqual([shared])
-  })
-
-  // A document that does not parse cannot say what it refers to; the caller decides what
-  // to watch instead, so this has to fail rather than answer with a partial list.
-  // パースできないドキュメントは参照先を答えられない。代わりに何を監視するかは
-  // 呼び出し側が決めるので、部分的な一覧を返さず失敗しなければならない。
-  it('fails when the document cannot be parsed', async () => {
-    const directory = makeDirectory()
-    const input = path.join(directory, 'openapi.json')
-    fs.writeFileSync(input, '{ not json')
-
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(outsideSources(input), NodeFileSystem.layer)),
-    )
-    expect(error.message)
-      .toBe(`Error parsing ${input}: unexpected end of the stream within a flow collection (1:11)
-
- 1 | { not json
----------------^`)
-  })
-
-  // TypeSpec imports are followed through the source text: a relative file, a directory
-  // standing for its `main.tsp`, and an import of an import. A package import is a
-  // library under node_modules and is not something the user edits.
-  // TypeSpec の import はソースの文字列からたどる。相対パスのファイル、`main.tsp` を
-  // 表すディレクトリ、import 先のさらに先の import が対象。パッケージの import は
-  // node_modules 配下のライブラリであり、利用者が編集するものではない。
-  it('follows relative TypeSpec imports and leaves package imports out', async () => {
-    const directory = makeDirectory()
-    fs.mkdirSync(path.join(directory, 'spec'))
-    fs.mkdirSync(path.join(directory, 'models'))
-    fs.mkdirSync(path.join(directory, 'common'))
-    const input = path.join(directory, 'spec', 'main.tsp')
-    const user = path.join(directory, 'models', 'user.tsp')
-    const id = path.join(directory, 'models', 'id.tsp')
-    const common = path.join(directory, 'common', 'main.tsp')
-    fs.writeFileSync(
-      input,
-      'import "@typespec/http";\nimport "../models/user.tsp";\nimport "../common";\n',
-    )
-    fs.writeFileSync(user, 'import "./id.tsp";\nmodel User {}\n')
-    fs.writeFileSync(id, 'scalar Id extends string;\n')
-    fs.writeFileSync(common, 'model Common {}\n')
-
-    await expect(
-      Effect.runPromise(Effect.provide(outsideSources(input), NodeFileSystem.layer)),
-    ).resolves.toStrictEqual([common, id, user])
-  })
-
-  // Two files importing each other must not send the walk round in circles.
-  // 互いに import し合う 2 つのファイルで、探索が循環してはならない。
-  it('stops on TypeSpec files that import each other', async () => {
-    const directory = makeDirectory()
-    fs.mkdirSync(path.join(directory, 'spec'))
-    fs.mkdirSync(path.join(directory, 'models'))
-    const input = path.join(directory, 'spec', 'a.tsp')
-    const other = path.join(directory, 'models', 'b.tsp')
-    fs.writeFileSync(input, 'import "../models/b.tsp";\n')
-    fs.writeFileSync(other, 'import "../spec/a.tsp";\n')
-
-    await expect(
-      Effect.runPromise(Effect.provide(outsideSources(input), NodeFileSystem.layer)),
-    ).resolves.toStrictEqual([other])
-  })
-
-  // A file beside the document, or below it, is one the watcher on the directory
-  // already sees; naming it again would watch it twice.
-  // ドキュメントと同じ場所、またはその下にあるファイルは、ディレクトリの監視で既に
-  // 見えている。ここでも挙げると二重に監視することになる。
-  it('leaves out a referenced file under the document directory', async () => {
-    const directory = makeDirectory()
-    fs.mkdirSync(path.join(directory, 'schemas'))
-    const input = path.join(directory, 'openapi.json')
-    fs.writeFileSync(
-      path.join(directory, 'schemas', 'item.json'),
-      JSON.stringify({ type: 'object' }),
-    )
-    fs.writeFileSync(
-      input,
-      JSON.stringify({
-        openapi: '3.1.0',
-        info: { title: 'A', version: '1' },
-        paths: {},
-        components: { schemas: { Item: { $ref: './schemas/item.json' } } },
-      }),
-    )
-
-    await expect(
-      Effect.runPromise(Effect.provide(outsideSources(input), NodeFileSystem.layer)),
-    ).resolves.toStrictEqual([])
-  })
-})
-
 // Runs every job of the config and reads what was written under src.
 // 設定のすべてのジョブを実行し、src の下に書き出されたものを読み取る。
-async function generateClientJobs(
-  dir: string,
-  config: object,
-  packageRoot?: (file: string) => string | undefined,
-) {
+async function generateClientJobs(dir: string, config: object) {
   const cfg = await Effect.runPromise(
     Effect.provide(parseConfig({ input: 'openapi.yaml', ...config }), NodeFileSystem.layer),
   )
-  const jobs = makeJob(openAPI, cfg, packageRoot)
+  const jobs = makeJob(openAPI, cfg)
   // The app entry is what the client and the rpc file are written against, so the jobs
   // run in the order they are made.
   // アプリのエントリは、クライアントと rpc ファイルの前提になる。そのため、ジョブは作られた
@@ -1572,19 +1415,13 @@ export async function getHealth(options?: ClientRequestOptions) {
   // クライアントと同じパッケージのファイルは従来どおり相対パスで import する。
   it('imports the client by client.package from another package', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'client-job-package-'))
-    const packageRoot = (file: string) =>
-      file.startsWith(`${tmpDir}/web/`) ? `${tmpDir}/web` : `${tmpDir}/server`
-    const out = await generateClientJobs(
-      tmpDir,
-      {
-        output: `${tmpDir}/server/src/routes.ts`,
-        template: { routeHandler: true },
-        client: { output: `${tmpDir}/server/src/lib/client.ts`, package: '@packages/client' },
-        rpc: { output: `${tmpDir}/web/src/rpc.ts` },
-        swr: { output: `${tmpDir}/server/src/swr.ts` },
-      },
-      packageRoot,
-    )
+    const out = await generateClientJobs(tmpDir, {
+      output: `${tmpDir}/server/src/routes.ts`,
+      template: { routeHandler: true },
+      client: { output: `${tmpDir}/server/src/lib/client.ts`, package: '@packages/client' },
+      rpc: { output: `${tmpDir}/web/src/rpc.ts` },
+      swr: { output: `${tmpDir}/server/src/swr.ts`, package: '@packages/client' },
+    })
     expect(out.read('web/src/rpc.ts'))
       .toBe(`import type { InferRequestType, ClientRequestOptions } from 'hono/client'
 import { client } from '@packages/client'
@@ -1603,19 +1440,23 @@ export async function getHealth(options?: ClientRequestOptions) {
     expect(out.imports('server/src/swr.ts')).toStrictEqual(["'./lib'"])
   })
 
-  // Without a package root to tell the files apart, every file is in the package of the
-  // client, and `client.package` changes nothing.
-  // パッケージの境界が分からなければ、すべてのファイルはクライアントと同じパッケージにあるものと
-  // して扱われ、`client.package` は何も変えない。
-  it('imports the client relatively when no package root is known', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'client-job-package-none-'))
+  // The config says which outputs are one package, and no package.json is looked for: an
+  // output that names the `package` of the client imports it relatively, and one that names
+  // none imports it by that name, wherever the two are written.
+  // どの出力が同じパッケージかは設定が決め、package.json は探さない。クライアントと同じ
+  // `package` を名乗る出力は相対パスで、名乗らない出力はその名前で、書き出し先にかかわらず
+  // クライアントを import する。
+  it('takes the package of an output from the config alone', async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'client-job-package-config-'))
     const out = await generateClientJobs(tmpDir, {
       output: `${tmpDir}/src/routes.ts`,
       template: { routeHandler: true },
       client: { output: `${tmpDir}/src/lib/client.ts`, package: '@packages/client' },
-      rpc: { output: `${tmpDir}/src/rpc.ts` },
+      rpc: { output: `${tmpDir}/src/rpc.ts`, package: '@packages/client' },
+      swr: { output: `${tmpDir}/src/swr.ts` },
     })
     expect(out.imports('src/rpc.ts')).toStrictEqual(["'./lib'"])
+    expect(out.imports('src/swr.ts')).toStrictEqual(["'@packages/client'"])
   })
 
   // The alias is the alias of the package of the app: a file written into another package
@@ -1624,20 +1465,14 @@ export async function getHealth(options?: ClientRequestOptions) {
   // `client.package` がなくてもエイリアスではなく相対パスでクライアントを import する。
   it('keeps the path alias inside the package of the app', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'client-job-alias-package-'))
-    const packageRoot = (file: string) =>
-      file.startsWith(`${tmpDir}/web/`) ? `${tmpDir}/web` : `${tmpDir}/server`
-    const out = await generateClientJobs(
-      tmpDir,
-      {
-        output: `${tmpDir}/server/src/routes.ts`,
-        pathAlias: '@/',
-        template: { routeHandler: true },
-        client: { output: `${tmpDir}/server/src/lib/client.ts` },
-        rpc: { output: `${tmpDir}/web/src/rpc.ts` },
-        swr: { output: `${tmpDir}/server/src/swr.ts` },
-      },
-      packageRoot,
-    )
+    const out = await generateClientJobs(tmpDir, {
+      output: `${tmpDir}/server/src/routes.ts`,
+      pathAlias: '@/',
+      template: { routeHandler: true },
+      client: { output: `${tmpDir}/server/src/lib/client.ts` },
+      rpc: { output: `${tmpDir}/web/src/rpc.ts`, package: '@packages/web' },
+      swr: { output: `${tmpDir}/server/src/swr.ts` },
+    })
     expect(out.read('server/src/lib/client.ts')).toBe(`import { hc } from 'hono/client'
 import type { api } from '@/index'
 
@@ -1695,72 +1530,12 @@ export const client = hcWithType('/')
   })
 })
 
-describe('packageRoots: the package of every output', () => {
-  // The nearest package.json above an output delimits its package; a split directory that
-  // holds one is a package of its own.
-  // 出力の上にある最寄りの package.json がそのパッケージを区切る。package.json を持つ split
-  // ディレクトリは、それ自体が独立したパッケージである。
-  it('tells a split directory with its own package.json apart', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-'))
-    fs.mkdirSync(path.join(tmpDir, 'src/schemas'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    fs.writeFileSync(
-      path.join(tmpDir, 'src/schemas/package.json'),
-      '{ "name": "@packages/schemas" }',
-    )
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: `${tmpDir}/src/routes`, split: true },
-          components: {
-            schemas: { output: `${tmpDir}/src/schemas`, split: true, package: '@packages/schemas' },
-          },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot(`${tmpDir}/src/routes/getUsers.ts`)).toBe(tmpDir)
-    expect(packageRoot(`${tmpDir}/src/schemas/user.ts`)).toBe(`${tmpDir}/src/schemas`)
-  })
-
-  // A split directory is a directory whatever its name: one with a dot in it is still looked
-  // up for its own package.json, not taken for a file.
-  // split ディレクトリは名前にかかわらずディレクトリである。ドットを含む名前でも、ファイルとは
-  // 見なさず、その中の package.json を探す。
-  it('tells a split directory with a dot in its name apart', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-dot-'))
-    fs.mkdirSync(path.join(tmpDir, 'src/api.v2'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    fs.writeFileSync(path.join(tmpDir, 'src/api.v2/package.json'), '{ "name": "@packages/v2" }')
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: `${tmpDir}/src/routes`, split: true },
-          components: {
-            schemas: { output: `${tmpDir}/src/api.v2`, split: true, package: '@packages/v2' },
-          },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot(`${tmpDir}/src/api.v2`)).toBe(`${tmpDir}/src/api.v2`)
-    expect(packageRoot(`${tmpDir}/src/api.v2/user.ts`)).toBe(`${tmpDir}/src/api.v2`)
-    expect(packageRoot(`${tmpDir}/src/routes/getUsers.ts`)).toBe(tmpDir)
-  })
-
-  // Without a package.json anywhere above, every output is in the one package: the alias
-  // applies and nothing is imported by name.
-  // 上に package.json がなければ、すべての出力は 1 つのパッケージにある。エイリアスが効き、
+describe('makeJob: the package of every output', () => {
+  // With no `package` named, every output is in the one package: the alias applies and
+  // nothing is imported by name.
+  // `package` を名乗る出力がなければ、すべての出力は 1 つのパッケージにある。エイリアスが効き、
   // 名前で import されるものはない。
-  it('treats every output as one package when no package.json is above', async () => {
+  it('treats every output as one package when none names a package', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-none-'))
     const cfg = await Effect.runPromise(
       Effect.provide(
@@ -1769,19 +1544,13 @@ describe('packageRoots: the package of every output', () => {
           pathAlias: '@/',
           routes: { output: `${tmpDir}/src/routes`, split: true },
           components: {
-            schemas: { output: `${tmpDir}/src/schemas`, split: true, package: '@packages/schemas' },
+            schemas: { output: `${tmpDir}/src/schemas`, split: true },
           },
         }),
         NodeFileSystem.layer,
       ),
     )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot(`${tmpDir}/src/routes/getUsers.ts`)).toBe(
-      packageRoot(`${tmpDir}/src/schemas/user.ts`),
-    )
-    const jobs = makeJob(openAPI, cfg, packageRoot)
+    const jobs = makeJob(openAPI, cfg)
     for (const job of jobs) {
       // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
       await Effect.runPromise(Effect.provide(job.run(job.output), NodeFileSystem.layer))
@@ -1825,11 +1594,7 @@ export const getUsersIdRoute = createRoute({
         NodeFileSystem.layer,
       ),
     )
-    const jobs = makeJob(
-      openAPI,
-      cfg,
-      await Effect.runPromise(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
+    const jobs = makeJob(openAPI, cfg)
     for (const job of jobs) {
       // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
       await Effect.runPromise(Effect.provide(job.run(job.output), NodeFileSystem.layer))
@@ -1856,184 +1621,12 @@ export const getUsersIdRoute = createRoute({
 `)
   })
 
-  // An output that is no .ts file, the docs for one, is a file all the same: the
-  // package.json is looked for beside it, not under it.
-  // .ts でない出力(ドキュメントなど)もファイルである。package.json はその隣を探し、
-  // その下は探さない。
-  it('takes an output with another extension for a file', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-docs-'))
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          output: `${tmpDir}/src/routes.ts`,
-          docs: { output: `${tmpDir}/docs/api.md` },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot(`${tmpDir}/docs/api.md`)).toBe(tmpDir)
-  })
-
-  // A file cannot import another package without a name for it.
-  // 名前がなければ、別のパッケージを import することはできない。
-  it('fails when a target in another package names no package', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-missing-'))
-    fs.mkdirSync(path.join(tmpDir, 'src/schemas'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    fs.writeFileSync(
-      path.join(tmpDir, 'src/schemas/package.json'),
-      '{ "name": "@packages/schemas" }',
-    )
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: `${tmpDir}/src/routes`, split: true },
-          components: { schemas: { output: `${tmpDir}/src/schemas`, split: true } },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      `routes imports components.schemas from another package: set components.schemas.package to the name of the package ${tmpDir}/src/schemas is written into.`,
-    )
-  })
-
-  // The client cannot import the app from another package without client.import.
-  // client.import がなければ、クライアントは別のパッケージのアプリを import できない。
-  it('fails when the client is in another package and names no client.import', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-client-'))
-    fs.mkdirSync(path.join(tmpDir, 'client/src'), { recursive: true })
-    fs.mkdirSync(path.join(tmpDir, 'server/src'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'client/package.json'), '{ "name": "@packages/client" }')
-    fs.writeFileSync(path.join(tmpDir, 'server/package.json'), '{ "name": "@packages/server" }')
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          output: `${tmpDir}/server/src/routes.ts`,
-          template: { routeHandler: true },
-          client: { output: `${tmpDir}/client/src/client.ts`, package: '@packages/client' },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      'client imports the app from another package: set client.import to the name of the package the app is written into.',
-    )
-  })
-
-  // A routes file imports the components its operations refer to. With no output to hold
-  // them, the import would name a file that is never written, so the generator says so
-  // instead of writing it.
-  // routes ファイルは、操作が参照する components を import する。それを保持する出力が
-  // なければ、import は書き出されないファイルを指すことになるため、生成器はそれを書かずに
-  // 報告する。
-  it('fails when routes refer to a component kind no output holds', async () => {
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({ input: 'openapi.yaml', routes: { output: './src/routes.ts' } }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      'routes imports components.schemas, which no output holds: set components.output, or components.schemas, so that the files it imports are written.',
-    )
-  })
-
-  // The same for a split routes directory: each file imports what its route refers to.
-  // 分割された routes ディレクトリでも同じである。各ファイルは、そのルートが参照するものを
-  // import する。
-  it('fails when split routes refer to a component kind no output holds', async () => {
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({ input: 'openapi.yaml', routes: { output: './src/routes', split: true } }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      'routes imports components.schemas, which no output holds: set components.output, or components.schemas, so that the files it imports are written.',
-    )
-  })
-
-  // One components file holds every kind.
-  // 1つの components ファイルがすべての種類を保持する。
-  it('passes when a single components output holds what the routes refer to', async () => {
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: './src/routes.ts' },
-          components: { output: './src/components.ts' },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot('./src/routes.ts')).toBe(path.resolve())
-  })
-
-  // The output of the kind referred to is enough.
-  // 参照される種類の出力があれば足りる。
-  it('passes when the output of the kind referred to is set', async () => {
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: './src/routes.ts' },
-          components: { schemas: { output: './src/schemas.ts' } },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot('./src/routes.ts')).toBe(path.resolve())
-  })
-
-  // The single `output` inlines what it refers to, so it needs no components output.
-  // 単一の `output` は参照するものを inline 展開するため、components の出力を必要としない。
-  it('passes for the single output, which inlines what it refers to', async () => {
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({ input: 'openapi.yaml', output: './src/routes.ts' }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot('./src/routes.ts')).toBe(path.resolve())
-  })
-
   // The scaffold imports routes in another package by their package: the handlers and the
   // app entry alike.
   // scaffold は、別パッケージの routes をその package で import する。ハンドラも app entry も同様。
   it('scaffolds handlers that import routes by their package', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-routes-'))
     fs.mkdirSync(path.join(tmpDir, 'src/routes'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    fs.writeFileSync(path.join(tmpDir, 'src/routes/package.json'), '{ "name": "@packages/routes" }')
     const cfg = await Effect.runPromise(
       Effect.provide(
         parseConfig({
@@ -2046,11 +1639,7 @@ export const getUsersIdRoute = createRoute({
         NodeFileSystem.layer,
       ),
     )
-    const jobs = makeJob(
-      openAPI,
-      cfg,
-      await Effect.runPromise(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
+    const jobs = makeJob(openAPI, cfg)
     for (const job of jobs) {
       // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
       await Effect.runPromise(Effect.provide(job.run(job.output), NodeFileSystem.layer))
@@ -2081,11 +1670,6 @@ export default app
   it('imports the single components file by components.package', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-components-'))
     fs.mkdirSync(path.join(tmpDir, 'src/components'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    fs.writeFileSync(
-      path.join(tmpDir, 'src/components/package.json'),
-      '{ "name": "@packages/components" }',
-    )
     const cfg = await Effect.runPromise(
       Effect.provide(
         parseConfig({
@@ -2099,11 +1683,7 @@ export default app
         NodeFileSystem.layer,
       ),
     )
-    const jobs = makeJob(
-      openAPI,
-      cfg,
-      await Effect.runPromise(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
+    const jobs = makeJob(openAPI, cfg)
     for (const job of jobs) {
       // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
       await Effect.runPromise(Effect.provide(job.run(job.output), NodeFileSystem.layer))
@@ -2130,32 +1710,6 @@ export const getUsersIdRoute = createRoute({
 `)
   })
 
-  it('fails when the single components file is in another package without a package', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-components-missing-'))
-    fs.mkdirSync(path.join(tmpDir, 'src/components'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    fs.writeFileSync(
-      path.join(tmpDir, 'src/components/package.json'),
-      '{ "name": "@packages/components" }',
-    )
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: `${tmpDir}/src/routes`, split: true },
-          components: { output: `${tmpDir}/src/components/index.ts` },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      `routes imports components.output from another package: set components.output.package to the name of the package ${tmpDir}/src/components/index.ts is written into.`,
-    )
-  })
-
   // With define, route and handler are one file, and it imports the components: by
   // components.package when they are in another package.
   // define ではルートとハンドラが 1 ファイルで、そこが components を import する。別パッケージなら
@@ -2164,8 +1718,6 @@ export const getUsersIdRoute = createRoute({
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-define-'))
     fs.mkdirSync(path.join(tmpDir, 'server/src'), { recursive: true })
     fs.mkdirSync(path.join(tmpDir, 'shared'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'server/package.json'), '{ "name": "@x/server" }')
-    fs.writeFileSync(path.join(tmpDir, 'shared/package.json'), '{ "name": "@x/shared" }')
     const cfg = await Effect.runPromise(
       Effect.provide(
         parseConfig({
@@ -2177,11 +1729,7 @@ export const getUsersIdRoute = createRoute({
         NodeFileSystem.layer,
       ),
     )
-    const jobs = makeJob(
-      openAPI,
-      cfg,
-      await Effect.runPromise(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
+    const jobs = makeJob(openAPI, cfg)
     for (const job of jobs) {
       // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
       await Effect.runPromise(Effect.provide(job.run(job.output), NodeFileSystem.layer))
@@ -2230,91 +1778,11 @@ export const getUsersIdRoute = defineOpenAPIRoute({
     ])
   })
 
-  // Only the imports that are written need a package: schemas import no other kind, so a
-  // schemas package of its own does not need the examples beside the app to name one.
-  // package が要るのは実際に書かれる import だけである。schemas はほかの種類を import しないので、
-  // 独立した schemas パッケージがあっても、アプリ側の examples に package は要らない。
-  it('asks for no package on an import that is never written', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-unwritten-'))
-    fs.mkdirSync(path.join(tmpDir, 'server/src'), { recursive: true })
-    fs.mkdirSync(path.join(tmpDir, 'shared/schemas'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'server/package.json'), '{ "name": "@x/server" }')
-    fs.writeFileSync(path.join(tmpDir, 'shared/package.json'), '{ "name": "@x/shared" }')
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: `${tmpDir}/server/src/routes`, split: true },
-          components: {
-            schemas: { output: `${tmpDir}/shared/schemas`, split: true, package: '@x/shared' },
-            examples: { output: `${tmpDir}/server/src/examples`, split: true },
-          },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    const packageRoot = await Effect.runPromise(
-      Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer),
-    )
-    expect(packageRoot(`${tmpDir}/shared/schemas`)).toBe(`${tmpDir}/shared`)
-    expect(packageRoot(`${tmpDir}/server/src/examples`)).toBe(`${tmpDir}/server`)
-  })
-
-  // The other way round the import is written, and the package is asked for: responses
-  // import examples.
-  // 逆向きでは import が書かれるので、package を求める。responses は examples を import する。
-  it('asks for a package on an import that is written', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-written-'))
-    fs.mkdirSync(path.join(tmpDir, 'server/src'), { recursive: true })
-    fs.mkdirSync(path.join(tmpDir, 'shared/responses'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'server/package.json'), '{ "name": "@x/server" }')
-    fs.writeFileSync(path.join(tmpDir, 'shared/package.json'), '{ "name": "@x/shared" }')
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          components: {
-            responses: { output: `${tmpDir}/shared/responses`, split: true, package: '@x/shared' },
-            examples: { output: `${tmpDir}/server/src/examples`, split: true },
-          },
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    // A response that points at an example: the responses import the examples.
-    const withExample = {
-      ...openAPI,
-      components: {
-        ...openAPI.components,
-        examples: { Ok: { value: 'ok' } },
-        responses: {
-          Ok: {
-            description: 'OK',
-            content: {
-              'application/json': { examples: { ok: { $ref: '#/components/examples/Ok' } } },
-            },
-          },
-        },
-      },
-    } as unknown as OpenAPI
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(packageRoots(withExample, cfg), NodeFileSystem.layer)),
-    )
-    expect(error.message).toBe(
-      `components.responses imports components.examples from another package: set components.examples.package to the name of the package ${tmpDir}/server/src/examples is written into.`,
-    )
-  })
-
   // Components in another package are imported by their package.
   // 別パッケージのコンポーネントは、その package で import する。
   it('imports a component by its package from another package', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-roots-jobs-'))
     fs.mkdirSync(path.join(tmpDir, 'src/schemas'), { recursive: true })
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ "name": "app" }')
-    fs.writeFileSync(
-      path.join(tmpDir, 'src/schemas/package.json'),
-      '{ "name": "@packages/schemas" }',
-    )
     const cfg = await Effect.runPromise(
       Effect.provide(
         parseConfig({
@@ -2327,11 +1795,7 @@ export const getUsersIdRoute = defineOpenAPIRoute({
         NodeFileSystem.layer,
       ),
     )
-    const jobs = makeJob(
-      openAPI,
-      cfg,
-      await Effect.runPromise(Effect.provide(packageRoots(openAPI, cfg), NodeFileSystem.layer)),
-    )
+    const jobs = makeJob(openAPI, cfg)
     for (const job of jobs) {
       // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
       await Effect.runPromise(Effect.provide(job.run(job.output), NodeFileSystem.layer))
@@ -3028,153 +2492,5 @@ export default app
     await generateAgain(openAPI, tmpDir, true)
     const read = await generateAgain(openAPI, tmpDir, true)
     expect(read('src/lib/index.ts')).toBe("export * from './client'\n")
-  })
-})
-
-// packageRoots asks for a package only where referencedKinds, read from the document's
-// `$ref`s, says an import is written. An import the generators write and referencedKinds
-// misses would cross a package boundary unchecked, so every kind is split here from a
-// document whose components refer to one another, and every import written is checked.
-// packageRoots は、ドキュメントの `$ref` から求めた referencedKinds が import ありと言う箇所に
-// だけ package を求める。生成器が書くのに referencedKinds が見落とす import は、検査されないまま
-// パッケージ境界をまたぎうる。そこで、互いに参照し合う components を持つドキュメントから全種類を
-// 分割生成し、書かれた import をすべて照合する。
-describe('referencedKinds covers every import the generators write', () => {
-  const COMPONENTS = [
-    'schemas',
-    'responses',
-    'parameters',
-    'examples',
-    'requestBodies',
-    'headers',
-    'securitySchemes',
-    'links',
-    'callbacks',
-    'pathItems',
-  ] as const
-  const document = {
-    openapi: '3.1.0',
-    info: { title: 'refs', version: '1.0.0' },
-    paths: {
-      '/users/{id}': {
-        get: {
-          operationId: 'getUser',
-          parameters: [{ $ref: '#/components/parameters/Id' }],
-          responses: { 200: { $ref: '#/components/responses/User' } },
-          callbacks: { onEvent: { $ref: '#/components/callbacks/OnEvent' } },
-        },
-        post: {
-          operationId: 'postUser',
-          requestBody: { $ref: '#/components/requestBodies/User' },
-          responses: { 201: { $ref: '#/components/responses/User' } },
-        },
-      },
-      '/items': { $ref: '#/components/pathItems/Items' },
-    },
-    components: {
-      schemas: {
-        User: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
-      },
-      examples: { User: { value: { id: '1' } } },
-      headers: { Trace: { schema: { $ref: '#/components/schemas/User' } } },
-      links: { Self: { operationId: 'getUser' } },
-      securitySchemes: { Bearer: { type: 'http', scheme: 'bearer' } },
-      parameters: {
-        Id: {
-          name: 'id',
-          in: 'path',
-          required: true,
-          schema: { type: 'string' },
-          examples: { one: { $ref: '#/components/examples/User' } },
-        },
-      },
-      requestBodies: {
-        User: {
-          content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } },
-        },
-      },
-      responses: {
-        User: {
-          description: 'OK',
-          headers: { 'x-trace': { $ref: '#/components/headers/Trace' } },
-          links: { self: { $ref: '#/components/links/Self' } },
-          content: {
-            'application/json': {
-              schema: { $ref: '#/components/schemas/User' },
-              examples: { one: { $ref: '#/components/examples/User' } },
-            },
-          },
-        },
-      },
-      callbacks: {
-        OnEvent: {
-          '{$request.body#/url}': {
-            post: {
-              requestBody: { $ref: '#/components/requestBodies/User' },
-              responses: { 200: { $ref: '#/components/responses/User' } },
-            },
-          },
-        },
-      },
-      pathItems: {
-        Items: {
-          get: {
-            operationId: 'getItems',
-            parameters: [{ $ref: '#/components/parameters/Id' }],
-            responses: { 200: { $ref: '#/components/responses/User' } },
-          },
-        },
-      },
-    },
-  } as unknown as OpenAPI
-
-  it('every kind each split output imports is referenced', async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'referenced-kinds-'))
-    const cfg = await Effect.runPromise(
-      Effect.provide(
-        parseConfig({
-          input: 'openapi.yaml',
-          routes: { output: `${tmpDir}/routes`, split: true },
-          components: Object.fromEntries(
-            COMPONENTS.map((kind) => [kind, { output: `${tmpDir}/${kind}`, split: true }]),
-          ),
-        }),
-        NodeFileSystem.layer,
-      ),
-    )
-    for (const job of makeJob(document, cfg)) {
-      // oxlint-disable-next-line no-await-in-loop -- the jobs run one after the other
-      await Effect.runPromise(Effect.provide(job.run(job.output), NodeFileSystem.layer))
-    }
-    const referenced = referencedKinds(document)
-    const imported = (directory: string) => {
-      const kinds = fs
-        .readdirSync(path.join(tmpDir, directory))
-        .filter((file) => file.endsWith('.ts'))
-        .flatMap((file) =>
-          [
-            ...fs
-              .readFileSync(path.join(tmpDir, directory, file), 'utf8')
-              .matchAll(/from '\.\.\/(\w+)'/gu),
-          ].map((match) => match[1] ?? ''),
-        )
-      return [...new Set(kinds)].filter(
-        (kind) => kind !== directory && COMPONENTS.some((name) => name === kind),
-      )
-    }
-    const outputs = [
-      ['routes', 'routes'],
-      ...COMPONENTS.map((kind) => [kind, `components.${kind}`] as const),
-    ] as const
-    // The document has to make outputs import other kinds, or this checks nothing.
-    expect(outputs.filter(([directory]) => imported(directory).length > 0).length).toBeGreaterThan(
-      4,
-    )
-    for (const [directory, name] of outputs) {
-      const kinds = referenced.get(name) ?? new Set<string>()
-      expect({ [name]: imported(directory).filter((kind) => !kinds.has(kind)) }).toStrictEqual({
-        [name]: [],
-      })
-    }
   })
 })

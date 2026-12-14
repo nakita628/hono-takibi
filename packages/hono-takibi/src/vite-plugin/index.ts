@@ -12,13 +12,7 @@ import { INPUT_EXTENSIONS } from '../constants/index.js'
 import { isRecord } from '../guard/index.js'
 import { appEntryOutput, isInsideDirectory } from '../helper/index.js'
 import { parseOpenAPI } from '../openapi/index.js'
-import {
-  cleanSplitOutputs,
-  makeJob,
-  withWriteOptions,
-  outsideSources,
-  packageRoots,
-} from '../shared/index.js'
+import { cleanSplitOutputs, makeJob, withWriteOptions } from '../shared/index.js'
 
 type ViteDevServer = {
   watcher: {
@@ -183,18 +177,15 @@ function listWatchedInputFiles(
 }
 
 /**
- * Hashes the contents of all watched input files: those under the input directory and
- * the ones the document reads from `outside` it.
+ * Hashes the contents of all watched input files: those under the input directory.
  *
  * Returns null when the set cannot be read reliably, so callers treat
  * "unknown" as "changed" and regenerate.
  */
-function hashWatchedInputs(directory: string, outside: readonly string[]) {
+function hashWatchedInputs(directory: string) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const files = [
-      ...new Set([...(yield* listWatchedInputFiles(directory)), ...outside]),
-    ].toSorted()
+    const files = (yield* listWatchedInputFiles(directory)).toSorted()
     if (files.length === 0) return null
     const contents = yield* Effect.all(
       files.map((file) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => null))),
@@ -284,11 +275,7 @@ function runAllGenerationTasks(config: Config) {
     if (Result.isFailure(parsed)) {
       return { logs: [`❌ parseOpenAPI: ${parsed.failure.message}`], changed: false }
     }
-    const packagesResult = yield* Effect.result(packageRoots(parsed.success, config))
-    if (Result.isFailure(packagesResult)) {
-      return { logs: [`❌ config: ${packagesResult.failure.message}`], changed: false }
-    }
-    const jobs = makeJob(parsed.success, config, packagesResult.success)
+    const jobs = makeJob(parsed.success, config)
     const outputPaths = jobs.map((job) => job.output)
     const beforeSnapshot = yield* snapshotOutputs(outputPaths)
     // The same clean the CLI runs, so one config cannot leave two different directories
@@ -424,13 +411,11 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
   const pluginState: {
     current: Config | null
     inputDirectory: string | null
-    outside: readonly string[]
     lastInputHash: string | null
     runQueue: Promise<void>
   } = {
     current: null,
     inputDirectory: null,
-    outside: [],
     lastInputHash: null,
     runQueue: Promise.resolve(),
   }
@@ -450,31 +435,8 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
     }
     return changed
   }
-  // Generation is over by the time this runs and nothing here feeds it: the list only
-  // decides which edits bring the next generation about. The document is what names the
-  // files, so the list is known once it has been read; one that cannot be read keeps the
-  // list it had. The hash is taken again because it has to cover the same files the next
-  // comparison will.
-  const watchOutsideSources = async (server?: ViteDevServer) => {
-    if (!pluginState.current || !pluginState.inputDirectory) return
-    const outside = await Effect.runPromise(
-      outsideSources(pluginState.current.input).pipe(
-        Effect.orElseSucceed(() => pluginState.outside),
-        Effect.provide(NodeFileSystem.layer),
-      ),
-    )
-    if (outside.join('\n') === pluginState.outside.join('\n')) return
-    pluginState.outside = outside
-    if (server && outside.length > 0) server.watcher.add(outside)
-    pluginState.lastInputHash = await Effect.runPromise(
-      hashWatchedInputs(pluginState.inputDirectory, outside).pipe(
-        Effect.provide(NodeFileSystem.layer),
-      ),
-    )
-  }
   const runGenerationAndReload = async (server?: ViteDevServer) => {
     const changed = await runGeneration()
-    await watchOutsideSources(server)
     if (server && changed) server.ws.send({ type: 'full-reload' })
   }
   // Skipping additionally requires every declared output to exist, so deleting
@@ -483,7 +445,7 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
     if (!pluginState.inputDirectory || !pluginState.current) return
     const { inputHash, outputsExist } = await Effect.runPromise(
       Effect.all({
-        inputHash: hashWatchedInputs(pluginState.inputDirectory, pluginState.outside),
+        inputHash: hashWatchedInputs(pluginState.inputDirectory),
         outputsExist: allOutputsExist(pluginState.current),
       }).pipe(Effect.provide(NodeFileSystem.layer)),
     )
@@ -526,14 +488,9 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
     }
     pluginState.current = nextConfiguration.success
     const inputDirectory = addInputGlobsToWatcher(server, pluginState.current.input)
-    // The list belongs to the document the previous config named; a document somewhere
-    // else starts from nothing until it has been read.
-    if (inputDirectory !== pluginState.inputDirectory) pluginState.outside = []
     pluginState.inputDirectory = inputDirectory
     pluginState.lastInputHash = await Effect.runPromise(
-      hashWatchedInputs(inputDirectory, pluginState.outside).pipe(
-        Effect.provide(NodeFileSystem.layer),
-      ),
+      hashWatchedInputs(inputDirectory).pipe(Effect.provide(NodeFileSystem.layer)),
     )
     await runGenerationAndReload(server)
   }
@@ -605,10 +562,9 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
           return
         }
         if (
-          pluginState.outside.includes(absoluteChangedPath) ||
-          (pluginState.inputDirectory &&
-            isInsideDirectory(pluginState.inputDirectory, absoluteChangedPath) &&
-            isWatchedInputFile(absoluteChangedPath))
+          pluginState.inputDirectory &&
+          isInsideDirectory(pluginState.inputDirectory, absoluteChangedPath) &&
+          isWatchedInputFile(absoluteChangedPath)
         ) {
           debouncedRunGeneration()
         }
@@ -627,9 +583,7 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
         const inputDirectory = addInputGlobsToWatcher(server, pluginState.current.input)
         pluginState.inputDirectory = inputDirectory
         pluginState.lastInputHash = await Effect.runPromise(
-          hashWatchedInputs(inputDirectory, pluginState.outside).pipe(
-            Effect.provide(NodeFileSystem.layer),
-          ),
+          hashWatchedInputs(inputDirectory).pipe(Effect.provide(NodeFileSystem.layer)),
         )
         await enqueueRun(() => runGenerationAndReload(server))
       })().catch((error: unknown) => {
