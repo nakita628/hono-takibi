@@ -386,10 +386,6 @@ function makeStubFileContent(
   return `${importStatements}\n\n${handler.contents.join('\n\n')}`
 }
 
-function makeBarrelContent(fileNames: readonly string[]) {
-  return fileNames.map((fileName) => `export * from './${basename(fileName, '.ts')}'`).join('\n')
-}
-
 /** oxfmt, keeping the source as-is when it will not parse what we just built. */
 function fmtOrKeep(source: string, write: WriteOptions) {
   return fmt(source, write.format).pipe(Effect.orElseSucceed(() => source))
@@ -428,7 +424,10 @@ function writeMerged(
 /** Writes the `index.ts` that re-exports every handler file, keeping hand-added lines. */
 function writeBarrel(handlerPath: string, fileNames: readonly string[], write: WriteOptions) {
   return Effect.gen(function* () {
-    const generated = yield* fmt(makeBarrelContent(fileNames), write.format)
+    const generated = yield* fmt(
+      fileNames.map((fileName) => `export * from './${basename(fileName, '.ts')}'`).join('\n'),
+      write.format,
+    )
     const barrelPath = `${handlerPath}/index.ts`
     const existing = yield* readFile(barrelPath)
     yield* writeFile(

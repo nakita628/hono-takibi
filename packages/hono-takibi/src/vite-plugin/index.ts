@@ -252,16 +252,6 @@ function snapshotOutputs(outputPaths: readonly string[]) {
   })
 }
 
-function sameOutputSnapshot(
-  before: ReadonlyMap<string, number>,
-  after: ReadonlyMap<string, number>,
-) {
-  return (
-    before.size === after.size &&
-    [...before].every(([file, mtimeMs]) => after.get(file) === mtimeMs)
-  )
-}
-
 /**
  * Runs one generation pass and reports a log line per job.
  *
@@ -299,7 +289,12 @@ function runAllGenerationTasks(config: Config) {
       ),
     )
     const afterSnapshot = yield* snapshotOutputs(outputPaths)
-    return { logs, changed: !sameOutputSnapshot(beforeSnapshot, afterSnapshot) }
+    return {
+      logs,
+      changed:
+        beforeSnapshot.size !== afterSnapshot.size ||
+        [...beforeSnapshot].some(([file, mtimeMs]) => afterSnapshot.get(file) !== mtimeMs),
+    }
   })
 }
 

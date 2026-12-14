@@ -308,18 +308,14 @@ function makeBoundedFormat(schema: Schema) {
     const max = maxLength ?? Math.max(min, 20)
     return `faker.internet.password({ length: faker.number.int({ min: ${min}, max: ${max} }) })`
   }
-  const frame = (lookupFrames(format) ?? []).find(
-    ({ head, tail }) => maxLength === undefined || maxLength - head.length - tail.length >= 1,
-  )
+  const frame = (
+    Object.hasOwn(BOUNDED_FORMATS, format) ? (BOUNDED_FORMATS[format] ?? []) : []
+  ).find(({ head, tail }) => maxLength === undefined || maxLength - head.length - tail.length >= 1)
   if (frame === undefined) return undefined
   const fixed = frame.head.length + frame.tail.length
   const min = Math.max(1, (minLength ?? 0) - fixed)
   const max = maxLength === undefined ? Math.max(min, 20) : maxLength - fixed
   return `\`${frame.head}\${faker.string.alpha({ length: { min: ${min}, max: ${max} }, casing: 'lower' })}${frame.tail}\``
-}
-
-function lookupFrames(format: string) {
-  return Object.hasOwn(BOUNDED_FORMATS, format) ? BOUNDED_FORMATS[format] : undefined
 }
 
 // Reads a schema's own example: `example` (OpenAPI 3.0), else the first entry
@@ -544,7 +540,8 @@ const HASH_BYTES: { readonly [k: string]: number } = {
 }
 
 function hashFaker(schema: Schema) {
-  const bytes = lookupBytes(schema['x-hashAlg'])
+  const alg = schema['x-hashAlg']
+  const bytes = alg !== undefined && Object.hasOwn(HASH_BYTES, alg) ? HASH_BYTES[alg] : undefined
   if (bytes === undefined) return undefined
   const enc = schema['x-hashEnc'] ?? 'hex'
   if (enc === 'hex') {
@@ -554,10 +551,6 @@ function hashFaker(schema: Schema) {
   return enc === 'base64'
     ? base64
     : `${base64}.replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')`
-}
-
-function lookupBytes(alg: string | undefined) {
-  return alg !== undefined && Object.hasOwn(HASH_BYTES, alg) ? HASH_BYTES[alg] : undefined
 }
 
 function makeVendorFormat(schema: Schema) {
@@ -688,10 +681,6 @@ function exclusiveVariants(
 // The keys a subschema requires; a boolean schema requires none.
 function requiredOf(sub: Schema | boolean | undefined) {
   return typeof sub === 'object' ? (sub.required ?? []) : []
-}
-
-function conditionalRequired(schema: Schema) {
-  return [...requiredOf(schema.then), ...requiredOf(schema.else)]
 }
 
 export function schemaToFaker(
@@ -837,7 +826,11 @@ function schemaValue(
   // Beside `allOf` the properties are one member more of the composition below (#606).
   const composed = schema.allOf !== undefined && schema.allOf.length > 0
   if (schema.type === 'object' && schema.properties && !composed) {
-    const required = [...(schema.required ?? []), ...conditionalRequired(schema)]
+    const required = [
+      ...(schema.required ?? []),
+      ...requiredOf(schema.then),
+      ...requiredOf(schema.else),
+    ]
     const optional = Object.keys(schema.properties).filter((k) => !required.includes(k))
     const missing = Math.max(0, (schema.minProperties ?? 0) - required.length)
     const props = renderProps(schema.properties, [...required, ...optional.slice(0, missing)])

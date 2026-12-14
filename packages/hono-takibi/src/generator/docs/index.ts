@@ -627,10 +627,6 @@ function isHiddenProperty(
   return target !== undefined && isHidden(target.schema, direction)
 }
 
-function isNullSchema(schema: Schema) {
-  return schema.type === 'null' || (Array.isArray(schema.type) && primaryType(schema) === undefined)
-}
-
 function makeExampleFromSchema(
   schema: Schema,
   doc: OpenAPI,
@@ -656,7 +652,10 @@ function makeExampleFromSchema(
 
   if (schema.enum && schema.enum.length > 0) return schema.enum[0]
 
-  const variant = variantsOf(schema).find((entry) => !isNullSchema(entry.schema))
+  const variant = variantsOf(schema).find(
+    ({ schema: entry }) =>
+      entry.type !== 'null' && !(Array.isArray(entry.type) && primaryType(entry) === undefined),
+  )
   const extra = schema.additionalProperties
 
   if (
@@ -1161,10 +1160,6 @@ function acceptedMediaType(operation: Operation, doc: OpenAPI) {
   )
 }
 
-function makeFullPath(basePath: string, pathStr: string) {
-  return `${basePath.replace(/\/+$/u, '')}${pathStr}`
-}
-
 function makeCodeSample(
   endpoint: Endpoint,
   doc: OpenAPI,
@@ -1230,7 +1225,7 @@ function makeCodeSample(
       return value === '' ? placeholder : value
     },
   )
-  const fullPath = makeFullPath(options.basePath, samplePath)
+  const fullPath = `${options.basePath.replace(/\/+$/u, '')}${samplePath}`
   const target = query.length > 0 ? `${fullPath}?${query.join('&')}` : fullPath
 
   if (curl) {

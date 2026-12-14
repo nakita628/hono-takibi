@@ -80,22 +80,6 @@ function typeScriptPath(output: string) {
   )
 }
 
-function runTakibi(
-  openAPI: OpenAPI,
-  output: string,
-  componentsOptions: Parameters<typeof takibi>[2],
-) {
-  return Effect.gen(function* () {
-    return yield* takibi(openAPI, yield* typeScriptPath(output), componentsOptions)
-  })
-}
-
-function runType(openAPI: OpenAPI, output: string, readonly?: boolean) {
-  return Effect.gen(function* () {
-    return yield* type(openAPI, yield* typeScriptPath(output), readonly)
-  })
-}
-
 function cleanSplitDirectory(directory: string) {
   return Effect.gen(function* () {
     const names = yield* readdir(directory)
@@ -159,20 +143,6 @@ export function withWriteOptions<Value, Failure, Requirements>(
     yield* respecifyWritten(importStyle)
     return result
   }).pipe(Effect.provideService(WriteOptions, { format, importStyle }))
-}
-
-/**
- * Runs a generator that calls the app through its clients (`client`, `rpc`, the hooks) under
- * the grouping of the app, read when the job runs: the grouping of a split app whose
- * handlers register their routes themselves is read from the handler files.
- */
-function withGrouping<Value, Failure, Requirements>(
-  grouping: Effect.Effect<Grouping | undefined, PlatformError.PlatformError, FileSystem.FileSystem>,
-  run: (grouping: Grouping | undefined) => Effect.Effect<Value, Failure, Requirements>,
-) {
-  return Effect.gen(function* () {
-    return yield* run(yield* grouping)
-  })
 }
 
 export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
@@ -331,25 +301,29 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
           name: 'zod-openapi',
           output: config.output,
           split: false,
-          run: (output: string) =>
-            runTakibi(openAPI, output, {
-              ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
-              exportSchemas: config.exportSchemas,
-              exportSchemasTypes: config.exportSchemasTypes,
-              exportResponses: config.exportResponses,
-              exportParameters: config.exportParameters,
-              exportParametersTypes: config.exportParametersTypes,
-              exportExamples: config.exportExamples,
-              exportRequestBodies: config.exportRequestBodies,
-              exportHeaders: config.exportHeaders,
-              exportHeadersTypes: config.exportHeadersTypes,
-              exportSecuritySchemes: config.exportSecuritySchemes,
-              exportLinks: config.exportLinks,
-              exportCallbacks: config.exportCallbacks,
-              exportPathItems: config.exportPathItems,
-              exportMediaTypes: config.exportMediaTypes,
-              exportMediaTypesTypes: config.exportMediaTypesTypes,
-            }),
+          run(output: string) {
+            return Effect.gen(function* () {
+              const file = yield* typeScriptPath(output)
+              return yield* takibi(openAPI, file, {
+                ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
+                exportSchemas: config.exportSchemas,
+                exportSchemasTypes: config.exportSchemasTypes,
+                exportResponses: config.exportResponses,
+                exportParameters: config.exportParameters,
+                exportParametersTypes: config.exportParametersTypes,
+                exportExamples: config.exportExamples,
+                exportRequestBodies: config.exportRequestBodies,
+                exportHeaders: config.exportHeaders,
+                exportHeadersTypes: config.exportHeadersTypes,
+                exportSecuritySchemes: config.exportSecuritySchemes,
+                exportLinks: config.exportLinks,
+                exportCallbacks: config.exportCallbacks,
+                exportPathItems: config.exportPathItems,
+                exportMediaTypes: config.exportMediaTypes,
+                exportMediaTypesTypes: config.exportMediaTypesTypes,
+              })
+            })
+          },
         }
       : undefined,
     config.webhooks
@@ -558,7 +532,12 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
           name: 'type',
           output: config.type.output,
           split: false,
-          run: (output: string) => runType(openAPI, output, config.type?.readonly),
+          run(output: string) {
+            return Effect.gen(function* () {
+              const file = yield* typeScriptPath(output)
+              return yield* type(openAPI, file, config.type?.readonly)
+            })
+          },
         }
       : undefined,
     generatedClient && config.template && appOutput
@@ -566,9 +545,10 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
           name: 'client',
           output: generatedClient.output,
           split: false,
-          run: (output: string) =>
-            withGrouping(grouping, (groupOf) =>
-              client(
+          run(output: string) {
+            return Effect.gen(function* () {
+              const groupOf = yield* grouping
+              return yield* client(
                 openAPI,
                 output,
                 generatedClient.import ??
@@ -580,8 +560,9 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
                   ? undefined
                   : path.join(path.dirname(output), 'index.ts'),
                 generatedClient.credentials,
-              ),
-            ),
+              )
+            })
+          },
         }
       : undefined,
     config.rpc
@@ -589,9 +570,10 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
           name: 'rpc',
           output: config.rpc.output,
           split: false,
-          run: (output: string) =>
-            withGrouping(grouping, (groupOf) =>
-              rpc(
+          run(output: string) {
+            return Effect.gen(function* () {
+              const groupOf = yield* grouping
+              return yield* rpc(
                 openAPI,
                 output,
                 clientImport(output, config.rpc?.package),
@@ -600,8 +582,9 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
                 config.basePath,
                 config.rpc?.docs ?? false,
                 groupOf,
-              ),
-            ),
+              )
+            })
+          },
         }
       : undefined,
     ...HOOK_LIBRARIES.map((library) => {
@@ -611,13 +594,15 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             name: library,
             output: cfg.output,
             split: false,
-            run: (output: string) =>
-              withGrouping(grouping, (groupOf) =>
-                hooks(openAPI, output, clientImport(output, cfg.package), library, {
+            run(output: string) {
+              return Effect.gen(function* () {
+                const groupOf = yield* grouping
+                return yield* hooks(openAPI, output, clientImport(output, cfg.package), library, {
                   ...(groupOf === undefined ? {} : { grouping: groupOf }),
                   basePath: config.basePath,
-                }),
-              ),
+                })
+              })
+            },
           }
         : undefined
     }),

@@ -246,7 +246,7 @@ function makeInputType(
       (p) => !operationLevelResolved.some((own) => own.name === p.name && own.in === p.in),
     ),
   ]
-  const pathParams = makePathParams(openApiPath)
+  const pathParams = [...openApiPath.matchAll(/\{([^}]+)\}/gu)].flatMap((m) => m[1] ?? [])
   const paramPart =
     pathParams.length > 0
       ? makeParamPart(
@@ -271,10 +271,6 @@ function makeInputType(
     (p): p is string => p !== undefined,
   )
   return parts.length === 0 ? '{}' : parts.join('&')
-}
-
-function makePathParams(openApiPath: string): readonly string[] {
-  return [...openApiPath.matchAll(/\{([^}]+)\}/gu)].flatMap((m) => m[1] ?? [])
 }
 
 function makeParamPart(params: readonly Parameter[], aliases: Aliases) {

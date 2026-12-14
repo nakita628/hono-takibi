@@ -151,6 +151,19 @@ export default defineConfig({
       // OK:      function toKey(name: string) { return name.toLowerCase() }
       // OK:      const handler: RouteHandler<typeof route> = async (c) => c.json({})
       'custom/function-declaration': 'error',
+      // Purpose: keep a step that is one short expression where it is used. A private function
+      //          that returns three lines or fewer and is named in one place gives the reader a
+      //          jump and nothing else.
+      //          A comment above it says why it has a name, a type guard narrows only as a
+      //          function, and an Effect program is a named function by `effect-gen-return`.
+      // NG:      function makeFullPath(base: string, path: string) { return `${base}${path}` }
+      //          const fullPath = makeFullPath(options.basePath, samplePath)
+      // OK:      const fullPath = `${options.basePath}${samplePath}`
+      // OK:      /** Headers curl sets by itself. */
+      //          function isReservedHeader(name: string) { return RESERVED.includes(name) }
+      // OK:      function isParameter(value: unknown): value is Parameter { return isRecord(value) }
+      // OK:      function load(path: string) { return Effect.gen(function* () { ... }) }
+      'custom/no-single-use-wrapper': 'error',
       // Purpose: make a function that answers yes/no read as a question at the call site.
       // NG:      function nullable(schema: Schema) { return schema.nullable === true }
       // OK:      function isNullable(schema: Schema) { return schema.nullable === true }
@@ -1109,6 +1122,7 @@ export default defineConfig({
           // spell a fixture out; the structural rules describe `src`, not the suite.
           'custom/effect-gen-return': 'off',
           'custom/function-declaration': 'off',
+          'custom/no-single-use-wrapper': 'off',
           'custom/predicate-is-name': 'off',
           'custom/standalone-function': 'off',
           // `let` declared per suite and assigned in a hook is the shape of a fixture,

@@ -126,12 +126,6 @@ function topologicalSort(
   return result
 }
 
-function detectCircularSchemas(schemas: { readonly [k: string]: Schema }) {
-  return cyclicNodes(
-    new Map(Object.entries(schemas).map(([name, schema]) => [name, [...collectRefs(schema)]])),
-  )
-}
-
 // Collects every `#/components/schemas/X` reference reachable by walking an
 // arbitrary OpenAPI node (parameters, request bodies, responses, headers,
 // nested schemas — including `additionalProperties` and `not`). A generic walk
@@ -418,13 +412,6 @@ function jsonMediaType(content: Content | undefined) {
     : types.find((type) => /^application\/(?:[\w.-]+\+)?json(?:;|$)/u.test(type))
 }
 
-function isBigintSchema(schema: Schema) {
-  return (
-    normalizeTypes(schema.type).includes('integer') &&
-    (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint')
-  )
-}
-
 function resolveSchemaRef(schema: Schema | undefined, schemas: { readonly [k: string]: Schema }) {
   if (!schema?.$ref) return schema
   const name = schema.$ref.split('/').at(-1)
@@ -460,7 +447,12 @@ function exampleCode(
   if (isLiteral && (typeof example === 'string' || typeof example === 'number')) {
     return `${JSON.stringify(example)} as const`
   }
-  if (typeof example === 'number' && resolved && isBigintSchema(resolved)) {
+  if (
+    typeof example === 'number' &&
+    resolved &&
+    normalizeTypes(resolved.type).includes('integer') &&
+    (resolved.format === 'int64' || resolved.format === 'uint64' || resolved.format === 'bigint')
+  ) {
     return Number.isInteger(example) ? `${BigInt(example)}n` : JSON.stringify(example)
   }
   if (Array.isArray(example)) {
@@ -918,7 +910,9 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
     collectAllDependencies(ref, schemas, allDeps)
   }
   const sortedRefs = topologicalSort(allDeps, schemas)
-  const circularSchemas = detectCircularSchemas(schemas)
+  const circularSchemas = cyclicNodes(
+    new Map(Object.entries(schemas).map(([name, schema]) => [name, [...collectRefs(schema)]])),
+  )
   const mockFunctions = sortedRefs.flatMap((refName) => {
     const schema = schemas[refName]
     return schema === undefined

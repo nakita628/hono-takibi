@@ -224,13 +224,6 @@ function watchCycle(configPath: string, current: Ref.Ref<string | undefined>) {
   })
 }
 
-function watchConfig(configPath: string, target: string | undefined) {
-  return Effect.gen(function* () {
-    const current = yield* Ref.make(target)
-    return yield* Effect.forever(watchCycle(configPath, current))
-  })
-}
-
 function generate(args: Command.Command.Config.Infer<typeof commandLine>) {
   return Effect.gen(function* () {
     const input = Option.getOrUndefined(args.input)
@@ -264,7 +257,8 @@ function generate(args: Command.Command.Config.Infer<typeof commandLine>) {
     }
     const resolvedConfig = configPath ?? DEFAULT_CONFIG_FILE
     if (args.watch) {
-      return yield* watchConfig(resolvedConfig, yield* reportConfigPass(resolvedConfig, false))
+      const current = yield* Ref.make(yield* reportConfigPass(resolvedConfig, false))
+      return yield* Effect.forever(watchCycle(resolvedConfig, current))
     }
     const first = yield* runConfigPass(resolvedConfig, false).pipe(
       Effect.catchTag('ConfigError', (error) =>

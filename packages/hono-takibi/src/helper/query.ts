@@ -96,10 +96,6 @@ function makeResponseTypeFromClient(
   return `Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<${makeTypeAccess(clientName, method, pathStr, hasBasePath)}>>>>>` as const
 }
 
-function makeArgsType(clientName: string, method: string, pathStr: string, hasBasePath = false) {
-  return `InferRequestType<${makeTypeAccess(clientName, method, pathStr, hasBasePath)}>` as const
-}
-
 // GET is the resource's default read, so its query-side names carry only the path (`useUsers`,
 // `getUsersQueryKey`). The other safe method that yields query hooks — QUERY (OpenAPI 3.2,
 // `createRoute({ method: 'query' })`, `client.x.$query`) — keeps its method in the names
@@ -1018,7 +1014,8 @@ function makeHookCode(
     ...deps.toParameterLikes(op.parameters),
   ]
   const excludedArgs = KEY_EXCLUDED_ARGS.filter((kind) => params.some((p) => p.in === kind))
-  const argsType = makeArgsType(clientName, method, pathStr, hasBasePath)
+  const argsType =
+    `InferRequestType<${makeTypeAccess(clientName, method, pathStr, hasBasePath)}>` as const
   const runtimeAccess = makeRuntimeAccess(clientName, method, pathStr, hasBasePath)
   const responseType = makeResponseTypeFromClient(clientName, method, pathStr, hasBasePath)
   // parseResponse returns undefined for 204/205 No Content responses
