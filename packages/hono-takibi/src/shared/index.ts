@@ -37,7 +37,7 @@ import {
 } from '../core/index.js'
 import { GenerateError } from '../error/index.js'
 import type { FormatError } from '../error/index.js'
-import { exists, readdir, unlink } from '../file/index.js'
+import { readdir, unlink } from '../file/index.js'
 import {
   appEntryDirectory,
   makeAppEntryFile,
@@ -202,24 +202,6 @@ export function outsideSources(input: string) {
 //   }
 // }
 
-/** The directory of the nearest `package.json` above `file`, or `undefined` when there is none. */
-function packageRootOf(file: string) {
-  return Effect.gen(function* () {
-    const directories: string[] = []
-    for (let dir = path.dirname(path.resolve(file)); ; dir = path.dirname(dir)) {
-      directories.push(dir)
-      if (path.dirname(dir) === dir) break
-    }
-    // A directory that is not there yet, or a path under a file, holds no package.json.
-    const found = yield* Effect.forEach(directories, (dir) =>
-      exists(path.join(dir, 'package.json')).pipe(Effect.orElseSucceed(() => false)),
-    )
-    return directories.find((_, index) => found[index])
-  })
-}
-
-type Target = { readonly output: string; readonly package?: string; readonly split?: boolean }
-
 /** The component kinds the `$ref`s under `node` point at: `#/components/<kind>/...`. */
 function refKinds(node: unknown, found = new Set<string>()): ReadonlySet<string> {
   if (Array.isArray(node)) {
@@ -253,193 +235,64 @@ export function referencedKinds(openAPI: OpenAPI) {
   ])
 }
 
-/** Whether a file written by `from` imports the component target named `name`. */
-function importsComponent(
-  referenced: ReadonlyMap<string, ReadonlySet<string>>,
-  from: string,
-  name: string,
-) {
-  // The scaffold with define writes the routes, and imports what they refer to.
-  const kinds = referenced.get(from === 'template' ? 'routes' : from)
-  if (kinds === undefined) return false
-  // A single components file holds every kind.
-  if (name === 'components.output') return kinds.size > 0
-  return kinds.has(name.replace(/^components\./u, ''))
-}
-
-/** The targets of a config that other generated files import, by the name the config gives them. */
-function importTargets(config: Config) {
-  const kinds = COMPONENT_NAMES.flatMap((kind) => {
-    const value = config.components?.[kind]
-    return value ? [[`components.${kind}`, value] as const] : []
-  })
-  const componentTargets: readonly (readonly [string, Target])[] = config.components?.output
-    ? [
-        [
-          'components.output',
-          {
-            output: config.components.output,
-            ...(config.components.package === undefined
-              ? {}
-              : { package: config.components.package }),
-          },
-        ],
-      ]
-    : kinds
-  const routes: Target | undefined =
-    config.routes ??
-    (config.output !== undefined && config.template?.define !== true
-      ? { output: config.output }
-      : undefined)
-  const hookTargets: readonly (readonly [string, Target])[] = HOOK_LIBRARIES.flatMap((kind) => {
-    const value = config[kind]
-    return value ? [[kind, value] as const] : []
-  })
-  return {
-    routes,
-    webhooks: config.webhooks,
-    components: componentTargets,
-    client: config.client,
-    rpc: config.rpc,
-    hooks: hookTargets,
-  }
+/**
+ * Fails when the routes or the webhooks refer to a component kind no output holds. A routes
+ * or webhooks file imports every component kind its operations refer to, from the output
+ * that holds it, and a kind no output holds would be imported from a file that is never
+ * written: the single `output` inlines what it refers to, `routes` does not.
+ */
+export function checkComponentOutputs(openAPI: OpenAPI, config: Config) {
+  const referenced = referencedKinds(openAPI)
+  const held: ReadonlySet<string> = new Set(
+    COMPONENT_NAMES.filter((kind) => config.components?.[kind] !== undefined),
+  )
+  const unheld =
+    config.components?.output === undefined
+      ? (['routes', 'webhooks'] as const).flatMap((from) => {
+          if (config[from] === undefined) return []
+          const kinds = [...(referenced.get(from) ?? [])]
+            .filter((kind) => !held.has(kind))
+            .map((kind) => `components.${kind}`)
+          return kinds.length === 0 ? [] : [[from, kinds] as const]
+        })[0]
+      : undefined
+  if (unheld === undefined) return Effect.void
+  const [from, kinds] = unheld
+  return Effect.fail(
+    new GenerateError({
+      message: `${from} imports ${kinds.join(' and ')}, which no output holds: set components.output, or ${kinds.join(' and ')}, so that the files it imports are written.`,
+    }),
+  )
 }
 
 /**
- * The package each generated file is written into, as `makeJob` wants it: a file imports
- * another one of its package relatively, and one of another package by that one's
- * `package`. A package is what the nearest `package.json` above an output delimits, and
- * a generated file belongs to the package of the output it is written under.
- *
- * Fails when a file would import another package that names no `package`: the import
- * could not be written.
+ * The package a generated file is written into, as the config names it: the `package` of
+ * the output the file is, or is under. A file of no output that names one is in the package
+ * of the config. No `package.json` is looked for: which outputs are a package of their own
+ * is what the config says.
  */
-export function packageRoots(openAPI: OpenAPI, config: Config) {
-  return Effect.gen(function* () {
-    const referenced = referencedKinds(openAPI)
-    const targets = importTargets(config)
-    const appOutput = appEntryOutput(config)
-    const defineOn = config.template?.define === true
-    const appEntry = appOutput === undefined ? undefined : makeAppEntryFile(appOutput, defineOn)
-    // The directories generated files are written into: a split output is a directory of
-    // its own, every other output is a file in one.
-    const splitDirectory = (target: Target | undefined) =>
-      target !== undefined && 'split' in target && target.split
-        ? path.resolve(target.output)
-        : undefined
-    const files = [
-      appEntry,
-      targets.client?.output,
-      targets.rpc?.output,
-      ...targets.hooks.map(([, target]) => target.output),
-      config.type?.output,
-      config.mock?.output,
-      config.docs?.output,
-    ].filter((output) => output !== undefined)
-    const directories = [
-      ...new Set([
-        ...files.map((file) => path.dirname(path.resolve(file))),
-        ...[
-          targets.routes,
-          targets.webhooks,
-          ...targets.components.map(([, target]) => target),
-        ].map(
-          (target) =>
-            splitDirectory(target) ??
-            (target === undefined ? undefined : path.dirname(path.resolve(target.output))),
-        ),
-      ]),
-    ].filter((dir) => dir !== undefined)
-    const roots = yield* Effect.forEach(directories, (dir) => packageRootOf(path.join(dir, 'x')))
-    const known = directories.map((dir, index) => [dir, roots[index]] as const)
-    const packageRoot = (file: string) => {
-      const resolved = path.resolve(file)
-      // An output that is a known directory is asked about as that directory; anything
-      // else is a file in one.
-      const dir = known.some(([candidate]) => candidate === resolved)
-        ? resolved
-        : path.dirname(resolved)
-      // The longest known directory the file sits under: a split directory inside `src`
-      // may be a package of its own.
-      const match = known
-        .filter(([candidate]) => dir === candidate || isInsideDirectory(candidate, dir))
-        .toSorted((a, b) => b[0].length - a[0].length)[0]
-      return match?.[1]
-    }
-    // Who imports whom: every edge that crosses a package needs the target's `package`.
-    const scaffold: Target | undefined =
-      appEntry !== undefined && config.template !== undefined ? { output: appEntry } : undefined
-    // The scaffold imports components only with define, where route and handler are one file.
-    const importers: readonly (readonly [string, Target | undefined])[] = [
-      ['routes', targets.routes],
-      ['webhooks', targets.webhooks],
-      ...targets.components,
-      ...(defineOn ? [['template', scaffold] as const] : []),
-    ]
-    const clientTarget = targets.client
-    const edges: readonly (readonly [string, Target, string, Target])[] = [
-      ...importers.flatMap(([from, importer]) =>
-        importer === undefined
-          ? []
-          : targets.components
-              .filter(([name]) => name !== from && importsComponent(referenced, from, name))
-              .map(([name, target]) => [from, importer, name, target] as const),
-      ),
-      ...(scaffold !== undefined && targets.routes !== undefined
-        ? [['template', scaffold, 'routes', targets.routes] as const]
-        : []),
-      ...(clientTarget === undefined
-        ? []
-        : [
-            ...(targets.rpc === undefined
-              ? []
-              : [['rpc', targets.rpc, 'client', clientTarget] as const]),
-            ...targets.hooks.map(
-              ([name, target]) => [name, target, 'client', clientTarget] as const,
-            ),
-          ]),
-    ]
-    // A routes or webhooks file imports every component kind its operations refer to, from
-    // the output that holds it. A kind no output holds would be imported from a file that is
-    // never written: the single `output` inlines what it refers to, `routes` does not.
-    const held = (name: string) =>
-      targets.components.some(([target]) => target === 'components.output' || target === name)
-    const unheld = (['routes', 'webhooks'] as const).flatMap((from) => {
-      if (config[from] === undefined) return []
-      const kinds = [...(referenced.get(from) ?? [])]
-        .filter((kind) => !held(`components.${kind}`))
-        .map((kind) => `components.${kind}`)
-      return kinds.length === 0 ? [] : [[from, kinds] as const]
-    })[0]
-    if (unheld !== undefined) {
-      const [from, kinds] = unheld
-      return yield* new GenerateError({
-        message: `${from} imports ${kinds.join(' and ')}, which no output holds: set components.output, or ${kinds.join(' and ')}, so that the files it imports are written.`,
-      })
-    }
-    const missing = edges.find(
-      ([, importer, , target]) =>
-        packageRoot(importer.output) !== packageRoot(target.output) && target.package === undefined,
-    )
-    if (missing !== undefined) {
-      const [from, , name, target] = missing
-      return yield* new GenerateError({
-        message: `${from} imports ${name} from another package: set ${name}.package to the name of the package ${target.output} is written into.`,
-      })
-    }
-    if (
-      clientTarget !== undefined &&
-      appEntry !== undefined &&
-      clientTarget.import === undefined &&
-      packageRoot(clientTarget.output) !== packageRoot(appEntry)
-    ) {
-      return yield* new GenerateError({
-        message:
-          'client imports the app from another package: set client.import to the name of the package the app is written into.',
-      })
-    }
-    return packageRoot
-  })
+function makePackageOf(config: Config) {
+  const named = [
+    config.routes,
+    config.webhooks,
+    config.components?.output === undefined
+      ? undefined
+      : { output: config.components.output, package: config.components.package },
+    ...COMPONENT_NAMES.map((kind) => config.components?.[kind]),
+    config.client,
+    config.rpc,
+    ...HOOK_LIBRARIES.map((library) => config[library]),
+  ].flatMap((target) =>
+    target?.package === undefined ? [] : [[path.resolve(target.output), target.package] as const],
+  )
+  return (file: string) => {
+    const resolved = path.resolve(file)
+    // The longest output the file is under: a split directory inside another one names
+    // its own package.
+    return named
+      .filter(([output]) => output === resolved || isInsideDirectory(output, resolved))
+      .toSorted((a, b) => b[0].length - a[0].length)[0]?.[1]
+  }
 }
 
 /**
@@ -492,13 +345,7 @@ function withGrouping<Value, Failure, Requirements>(
   })
 }
 
-export function makeJob(
-  openAPI: OpenAPI,
-  config: Config,
-  // The package root of a generated file, when it is known. Left out, every file is taken
-  // to be in the package of the client.
-  packageRoot: (file: string) => string | undefined = () => undefined,
-): readonly Job[] {
+export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
   const defineOn = config.template?.define === true
   const appOutput = appEntryOutput(config)
   const isSplit = config.template?.split === true
@@ -550,24 +397,25 @@ export function makeJob(
   })()
   // How a generated file imports a target: relatively inside its package, under the path
   // alias when the target is in the directory of the app entry, and by the target's
-  // `package` from another package (`packageRoots` has seen to it that one is named).
+  // `package` from another package.
+  const packageOf = makePackageOf(config)
   const specifierOf =
     (target: { readonly output: string; readonly package?: string }) => (from: string) => {
-      const sameRoot = packageRoot(from) === packageRoot(target.output)
-      return !sameRoot && target.package !== undefined
+      const samePackage = packageOf(from) === target.package
+      return !samePackage && target.package !== undefined
         ? target.package
         : makeGeneratedImport(
             from,
             target.output,
             appOutput,
-            sameRoot ? config.pathAlias : undefined,
+            samePackage ? config.pathAlias : undefined,
             defineOn,
           )
     }
   // The path alias is the alias of the package of the app: a file written into another
   // package does not use it.
   const aliasFor = (output: string) =>
-    appOutput !== undefined && packageRoot(output) === packageRoot(appOutput)
+    appOutput !== undefined && packageOf(output) === packageOf(appOutput)
       ? config.pathAlias
       : undefined
   // The module a generated file imports the client from: the file `client` generates,
@@ -586,13 +434,11 @@ export function makeJob(
   }
   // The routes the scaffold imports: named only when they are in another package, since a
   // relative or aliased specifier is worked out where each file is written.
-  const routesTarget: Target | undefined =
-    config.routes ?? (config.output && !defineOn ? { output: config.output } : undefined)
   const routeImport =
-    routesTarget?.package !== undefined &&
+    config.routes?.package !== undefined &&
     appOutput !== undefined &&
-    packageRoot(makeAppEntryFile(appOutput, defineOn)) !== packageRoot(routesTarget.output)
-      ? routesTarget.package
+    packageOf(makeAppEntryFile(appOutput, defineOn)) !== config.routes.package
+      ? config.routes.package
       : undefined
   const componentsOutput =
     config.components?.output ??
@@ -979,7 +825,7 @@ export function makeJob(
               isSplit,
               (from: string) =>
                 config.components?.package !== undefined &&
-                packageRoot(from) !== packageRoot(componentsOutput)
+                packageOf(from) !== packageOf(componentsOutput)
                   ? config.components.package
                   : undefined,
             ),

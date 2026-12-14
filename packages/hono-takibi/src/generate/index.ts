@@ -3,7 +3,12 @@ import { Effect } from 'effect'
 
 import { parseConfig } from '../config/index.js'
 import { parseOpenAPI } from '../openapi/index.js'
-import { cleanSplitOutputs, makeJob, packageRoots, withWriteOptions } from '../shared/index.js'
+import {
+  checkComponentOutputs,
+  cleanSplitOutputs,
+  makeJob,
+  withWriteOptions,
+} from '../shared/index.js'
 
 /**
  * Runs a config as the CLI runs `hono-takibi.config.ts`, for a program that generates code
@@ -22,7 +27,8 @@ export function generate(config: unknown) {
   return Effect.gen(function* () {
     const parsed = yield* parseConfig(config)
     const openAPI = yield* parseOpenAPI(parsed.input)
-    const jobs = makeJob(openAPI, parsed, yield* packageRoots(openAPI, parsed))
+    yield* checkComponentOutputs(openAPI, parsed)
+    const jobs = makeJob(openAPI, parsed)
     yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
     const messages = yield* withWriteOptions(
       parsed,

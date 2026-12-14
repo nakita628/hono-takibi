@@ -799,9 +799,9 @@ describe('honoTakibiVite', () => {
     logSpy.mockRestore()
   })
 
-  // The package check runs before the jobs; its failure is logged like a document's.
-  // パッケージの検査はジョブの前に走り、失敗はドキュメントの失敗と同じように記録される。
-  it('logs a config error when a split output in another package names no package', async () => {
+  // The check of the outputs runs before the jobs; its failure is logged like a document's.
+  // 出力の検査はジョブの前に走り、失敗はドキュメントの失敗と同じように記録される。
+  it('logs a config error when routes refer to a component kind no output holds', async () => {
     const { parseOpenAPI } = await import('../openapi/index.js')
     vi.mocked(parseOpenAPI).mockReturnValueOnce(
       Effect.succeed({
@@ -822,13 +822,9 @@ describe('honoTakibiVite', () => {
         components: { schemas: { Pet: { type: 'object' } } },
       } as unknown as OpenAPI),
     )
-    const schemas = path.join(testState.sandboxDirectory, 'out/schemas')
-    fs.mkdirSync(schemas, { recursive: true })
-    fs.writeFileSync(path.join(schemas, 'package.json'), '{ "name": "@packages/schemas" }')
     const configuration = {
       input: 'openapi.yaml',
       routes: { output: path.join(testState.sandboxDirectory, 'out/routes'), split: true },
-      components: { schemas: { output: schemas, split: true } },
     }
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const { server } = createMockViteDevServer(configuration)
@@ -837,7 +833,7 @@ describe('honoTakibiVite', () => {
     plugin.configureServer(server)
     await waitFor(() => {
       expect(logSpy).toHaveBeenCalledWith(
-        `❌ config: routes imports components.schemas from another package: set components.schemas.package to the name of the package ${schemas} is written into.`,
+        '❌ config: routes imports components.schemas, which no output holds: set components.output, or components.schemas, so that the files it imports are written.',
       )
     })
     logSpy.mockRestore()

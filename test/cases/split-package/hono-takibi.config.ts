@@ -3,7 +3,7 @@ import { defineConfig } from 'hono-takibi'
 // Split outputs across two packages: the schemas are a package of their own, everything
 // else is in the server's. Files in the server import the schemas by their package and one
 // another relatively; the schemas import nothing of the server. The two package.json files
-// come from seed/, so each directory is a package when the generator runs.
+// come from seed/, so each directory resolves as a package when the output is type-checked.
 export default defineConfig({
   input: '../../specs/split.yaml',
   routes: { output: '../../__generated__/split-package/server/src/routes', split: true },

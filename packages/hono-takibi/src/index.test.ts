@@ -1483,9 +1483,6 @@ export const getCommentsRoute = createRoute({
     fs.writeFileSync(path.join(testDir, 'openapi.json'), JSON.stringify(openAPI))
     fs.writeFileSync(path.join(testDir, 'hono-takibi.config.ts'), config)
 
-    // `src/schemas` is a package of its own, so the routes import it by name.
-    fs.mkdirSync(path.join(testDir, 'src/schemas'), { recursive: true })
-    fs.writeFileSync(path.join(testDir, 'src/schemas/package.json'), '{ "name": "@myorg/schemas" }')
     execSync(`node ${path.resolve(import.meta.dirname, '../dist/cli.js')}`, {
       cwd: path.resolve(testDir),
     })
@@ -1793,12 +1790,6 @@ export const getSecureRoute = createRoute({
     fs.writeFileSync(path.join(testDir, 'openapi.json'), JSON.stringify(openAPI))
     fs.writeFileSync(path.join(testDir, 'hono-takibi.config.ts'), config)
 
-    // `src/bodies` is a package of its own, so the routes import it by name.
-    fs.mkdirSync(path.join(testDir, 'src/bodies'), { recursive: true })
-    fs.writeFileSync(
-      path.join(testDir, 'src/bodies/package.json'),
-      '{ "name": "@myorg/request-bodies" }',
-    )
     execSync(`node ${path.resolve(import.meta.dirname, '../dist/cli.js')}`, {
       cwd: path.resolve(testDir),
     })

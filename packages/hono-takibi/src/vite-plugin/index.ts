@@ -17,7 +17,7 @@ import {
   makeJob,
   withWriteOptions,
   outsideSources,
-  packageRoots,
+  checkComponentOutputs,
 } from '../shared/index.js'
 
 type ViteDevServer = {
@@ -284,11 +284,11 @@ function runAllGenerationTasks(config: Config) {
     if (Result.isFailure(parsed)) {
       return { logs: [`❌ parseOpenAPI: ${parsed.failure.message}`], changed: false }
     }
-    const packagesResult = yield* Effect.result(packageRoots(parsed.success, config))
-    if (Result.isFailure(packagesResult)) {
-      return { logs: [`❌ config: ${packagesResult.failure.message}`], changed: false }
+    const checked = yield* Effect.result(checkComponentOutputs(parsed.success, config))
+    if (Result.isFailure(checked)) {
+      return { logs: [`❌ config: ${checked.failure.message}`], changed: false }
     }
-    const jobs = makeJob(parsed.success, config, packagesResult.success)
+    const jobs = makeJob(parsed.success, config)
     const outputPaths = jobs.map((job) => job.output)
     const beforeSnapshot = yield* snapshotOutputs(outputPaths)
     // The same clean the CLI runs, so one config cannot leave two different directories
