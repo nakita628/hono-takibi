@@ -266,36 +266,6 @@ export function checkComponentOutputs(openAPI: OpenAPI, config: Config) {
 }
 
 /**
- * The package a generated file is written into, as the config names it: the `package` of
- * the output the file is, or is under. A file of no output that names one is in the package
- * of the config. No `package.json` is looked for: which outputs are a package of their own
- * is what the config says.
- */
-function makePackageOf(config: Config) {
-  const named = [
-    config.routes,
-    config.webhooks,
-    config.components?.output === undefined
-      ? undefined
-      : { output: config.components.output, package: config.components.package },
-    ...COMPONENT_NAMES.map((kind) => config.components?.[kind]),
-    config.client,
-    config.rpc,
-    ...HOOK_LIBRARIES.map((library) => config[library]),
-  ].flatMap((target) =>
-    target?.package === undefined ? [] : [[path.resolve(target.output), target.package] as const],
-  )
-  return (file: string) => {
-    const resolved = path.resolve(file)
-    // The longest output the file is under: a split directory inside another one names
-    // its own package.
-    return named
-      .filter(([output]) => output === resolved || isInsideDirectory(output, resolved))
-      .toSorted((a, b) => b[0].length - a[0].length)[0]?.[1]
-  }
-}
-
-/**
  * Runs the jobs of a config with the `WriteOptions` it asks for: its `format`, and the import
  * style of its `pathAlias`. A `#` alias is package.json `imports`, which Node resolves without
  * searching for extensions or resolving a directory, so every specifier of a generated file
@@ -397,11 +367,16 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
   })()
   // How a generated file imports a target: relatively inside its package, under the path
   // alias when the target is in the directory of the app entry, and by the target's
-  // `package` from another package.
-  const packageOf = makePackageOf(config)
+  // `package` from another package. Which outputs are one package is what the config says:
+  // those that name the same `package`, and those that name none, which are the package of
+  // the config. No `package.json` is looked for.
   const specifierOf =
-    (target: { readonly output: string; readonly package?: string }) => (from: string) => {
-      const samePackage = packageOf(from) === target.package
+    (
+      target: { readonly output: string; readonly package?: string },
+      fromPackage: string | undefined,
+    ) =>
+    (from: string) => {
+      const samePackage = fromPackage === target.package
       return !samePackage && target.package !== undefined
         ? target.package
         : makeGeneratedImport(
@@ -412,39 +387,39 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             defineOn,
           )
     }
-  // The path alias is the alias of the package of the app: a file written into another
-  // package does not use it.
-  const aliasFor = (output: string) =>
-    appOutput !== undefined && packageOf(output) === packageOf(appOutput)
-      ? config.pathAlias
-      : undefined
+  // The path alias is the alias of the package of the app: a client written into another
+  // package, which names its `package`, does not use it.
+  const clientAlias =
+    appOutput !== undefined && generatedClient?.package === undefined ? config.pathAlias : undefined
   // The module a generated file imports the client from: the file `client` generates,
   // through the barrel beside it unless the file is beside it too — the barrel is for the
   // others, and may come to re-export the file that would import it.
-  const clientImport = (output: string) => {
+  const clientImport = (output: string, fromPackage: string | undefined) => {
     if (generatedClient === undefined) return ''
     // Resolved, so that one directory written two ways (`./src`, `src`, an absolute path)
     // is still the same directory.
     const isBeside =
       path.resolve(path.dirname(output)) === path.resolve(path.dirname(generatedClient.output))
-    return specifierOf({
-      output: isBeside ? generatedClient.output : (clientBarrel ?? generatedClient.output),
-      ...(generatedClient.package === undefined ? {} : { package: generatedClient.package }),
-    })(output)
+    return specifierOf(
+      {
+        output: isBeside ? generatedClient.output : (clientBarrel ?? generatedClient.output),
+        ...(generatedClient.package === undefined ? {} : { package: generatedClient.package }),
+      },
+      fromPackage,
+    )(output)
   }
   // The routes the scaffold imports: named only when they are in another package, since a
   // relative or aliased specifier is worked out where each file is written.
-  const routeImport =
-    config.routes?.package !== undefined &&
-    appOutput !== undefined &&
-    packageOf(makeAppEntryFile(appOutput, defineOn)) !== config.routes.package
-      ? config.routes.package
-      : undefined
+  const routeImport = config.routes?.package
   const componentsOutput =
     config.components?.output ??
     (defineOn && appOutput ? `${path.dirname(appOutput)}/components/index.ts` : undefined)
   const rawComponents = config.components
-  const componentsResolve:
+  // Where each kind of component is written, and how the files of an output in the package
+  // `fromPackage` import it.
+  const componentsResolveFor = (
+    fromPackage: string | undefined,
+  ):
     | {
         readonly [k: string]: {
           readonly output: string
@@ -452,36 +427,44 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
           readonly specifier: (fromFile: string) => string
         }
       }
-    | undefined = componentsOutput
-    ? Object.fromEntries(
-        COMPONENT_NAMES.map((kind) => [
-          kind,
-          {
-            output: componentsOutput,
-            specifier: specifierOf({
-              output: componentsOutput,
-              ...(config.components?.package === undefined
-                ? {}
-                : { package: config.components.package }),
-            }),
-          },
-        ]),
-      )
-    : rawComponents
+    | undefined =>
+    componentsOutput
       ? Object.fromEntries(
-          COMPONENT_NAMES.flatMap((kind) => {
-            const value = rawComponents[kind]
-            return value
-              ? ([
-                  [
-                    kind,
-                    { output: value.output, split: value.split, specifier: specifierOf(value) },
-                  ],
-                ] as const)
-              : []
-          }),
+          COMPONENT_NAMES.map((kind) => [
+            kind,
+            {
+              output: componentsOutput,
+              specifier: specifierOf(
+                {
+                  output: componentsOutput,
+                  ...(config.components?.package === undefined
+                    ? {}
+                    : { package: config.components.package }),
+                },
+                fromPackage,
+              ),
+            },
+          ]),
         )
-      : undefined
+      : rawComponents
+        ? Object.fromEntries(
+            COMPONENT_NAMES.flatMap((kind) => {
+              const value = rawComponents[kind]
+              return value
+                ? ([
+                    [
+                      kind,
+                      {
+                        output: value.output,
+                        split: value.split,
+                        specifier: specifierOf(value, fromPackage),
+                      },
+                    ],
+                  ] as const)
+                : []
+            }),
+          )
+        : undefined
   return [
     config.output && !defineOn
       ? {
@@ -518,7 +501,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             webhooks(
               openAPI,
               { output, split: config.webhooks?.split === true },
-              componentsResolve,
+              componentsResolveFor(config.webhooks?.package),
               config.readonly,
             ),
         }
@@ -557,7 +540,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               output,
               config.components?.parameters?.split === true,
               config.components?.parameters?.exportTypes === true,
-              componentsResolve,
+              componentsResolveFor(config.components?.parameters?.package),
               config.readonly,
               openAPI.components?.schemas,
             ),
@@ -574,7 +557,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               output,
               config.components?.headers?.split === true,
               config.components?.headers?.exportTypes === true,
-              componentsResolve,
+              componentsResolveFor(config.components?.headers?.package),
               config.readonly,
             ),
         }
@@ -617,7 +600,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               openAPI.components?.callbacks,
               output,
               config.components?.callbacks?.split === true,
-              componentsResolve,
+              componentsResolveFor(config.components?.callbacks?.package),
               config.readonly,
             ),
         }
@@ -631,7 +614,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             pathItems(
               openAPI.components ?? {},
               { output, split: config.components?.pathItems?.split === true },
-              componentsResolve,
+              componentsResolveFor(config.components?.pathItems?.package),
               config.readonly,
             ),
         }
@@ -647,7 +630,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               output,
               config.components?.mediaTypes?.split === true,
               config.readonly,
-              componentsResolve,
+              componentsResolveFor(config.components?.mediaTypes?.package),
             ),
         }
       : undefined,
@@ -675,7 +658,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               openAPI.components?.requestBodies,
               output,
               config.components?.requestBodies?.split === true,
-              componentsResolve,
+              componentsResolveFor(config.components?.requestBodies?.package),
               config.readonly,
               openAPI.components?.schemas,
             ),
@@ -691,7 +674,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               openAPI.components?.responses,
               output,
               config.components?.responses?.split === true,
-              componentsResolve,
+              componentsResolveFor(config.components?.responses?.package),
               config.readonly,
             ),
         }
@@ -705,7 +688,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             route(
               openAPI,
               { output, split: config.routes?.split === true },
-              componentsResolve,
+              componentsResolveFor(config.routes?.package),
               config.readonly,
             ),
         }
@@ -729,7 +712,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
                 openAPI,
                 output,
                 generatedClient.import ??
-                  makeAppEntryImport(output, appOutput, aliasFor(output), defineOn),
+                  makeAppEntryImport(output, appOutput, clientAlias, defineOn),
                 generatedClient.baseUrl,
                 config.basePath,
                 groupOf,
@@ -751,7 +734,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               rpc(
                 openAPI,
                 output,
-                clientImport(output),
+                clientImport(output, config.rpc?.package),
                 'client',
                 config.rpc?.parseResponse ?? false,
                 config.basePath,
@@ -770,7 +753,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             split: false,
             run: (output: string) =>
               withGrouping(grouping, (groupOf) =>
-                hooks(openAPI, output, clientImport(output), library, {
+                hooks(openAPI, output, clientImport(output, cfg.package), library, {
                   ...(groupOf === undefined ? {} : { grouping: groupOf }),
                   basePath: config.basePath,
                 }),
@@ -823,11 +806,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               // config.template?.testFramework,
               config.readonly,
               isSplit,
-              (from: string) =>
-                config.components?.package !== undefined &&
-                packageOf(from) !== packageOf(componentsOutput)
-                  ? config.components.package
-                  : undefined,
+              () => config.components?.package,
             ),
         }
       : config.template && !defineOn && appOutput
