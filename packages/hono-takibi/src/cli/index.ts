@@ -92,38 +92,14 @@ function runConfigPass(configPath: string, reload: boolean) {
 }
 
 /**
- * What a watch session has to keep an eye on for the documents.
- *
- * `outside` names the files the document reads from that do not sit under
- * `inputDirectory` — a `$ref` or an `import` can point anywhere on disk.
- */
-type WatchTarget = {
-  readonly inputDirectory: string
-  readonly outside: readonly string[]
-}
-
-function isSameTarget(left: WatchTarget | undefined, right: WatchTarget | undefined) {
-  return (
-    left?.inputDirectory === right?.inputDirectory &&
-    left?.outside.join('\n') === right?.outside.join('\n')
-  )
-}
-
-/**
- * Generates from a config that was read, and answers what to watch for its documents.
+ * Generates from a config that was read, and answers what to watch for its documents:
+ * the directory the input sits in.
  *
  * The directory comes from the config alone, so a pass that fails here — a document
  * that does not parse, say — still names it. Otherwise the very edit that fixes the
  * document would never be seen.
- *
- * The files outside the directory come from the document, and a broken document cannot
- * list them. `previous` is what stands in then: the fix may well belong in one of the
- * files the last readable version pointed at.
  */
-function reportJobs(
-  config: Effect.Success<ReturnType<typeof loadConfig>>,
-  previous: WatchTarget | undefined,
-) {
+function reportJobs(config: Effect.Success<ReturnType<typeof loadConfig>>) {
   return Effect.gen(function* () {
     const path = yield* Path.Path
     yield* runJobs(config).pipe(
@@ -132,33 +108,20 @@ function reportJobs(
         onSuccess: (report) => Console.log(report),
       }),
     )
-    const { outsideSources } = yield* Effect.promise(() => import('../shared/index.js'))
-    const inputDirectory = path.dirname(path.resolve(config.input))
-    const outside = yield* outsideSources(config.input).pipe(
-      Effect.orElseSucceed(() =>
-        previous?.inputDirectory === inputDirectory ? previous.outside : [],
-      ),
-    )
-    const target: WatchTarget = { inputDirectory, outside }
-    return target
+    return path.dirname(path.resolve(config.input))
   })
 }
 
 /**
  * Runs one pass and answers what to watch for the documents.
  *
- * Two separate things happen to the document here. `runJobs` generates from it, reading
- * it the way every other mode does. `outsideSources` then only asks which files it was
- * read from, so that an edit to any of them brings the session back to this function;
- * what it answers never reaches a generator.
- *
  * The answer is `undefined` only when the config itself could not be read.
  */
-function reportConfigPass(configPath: string, reload: boolean, previous: WatchTarget | undefined) {
+function reportConfigPass(configPath: string, reload: boolean) {
   return loadConfig(configPath, reload).pipe(
     Effect.matchEffect({
       onFailure: (error) => Console.error(`❌ ${error.message}`).pipe(Effect.as(undefined)),
-      onSuccess: (config) => reportJobs(config, previous),
+      onSuccess: (config) => reportJobs(config),
     }),
   )
 }
@@ -185,42 +148,15 @@ function nearestExisting(
  */
 function watchPass(
   configPath: string,
-  target: WatchTarget | undefined,
+  target: string | undefined,
   watched: string | undefined,
-  nextTarget: Ref.Ref<WatchTarget | undefined>,
+  nextTarget: Ref.Ref<string | undefined>,
 ) {
   return Effect.gen(function* () {
-    const next = (yield* reportConfigPass(configPath, true, target)) ?? target
+    const next = (yield* reportConfigPass(configPath, true)) ?? target
     yield* Ref.set(nextTarget, next)
-    if (!isSameTarget(next, target)) return false
-    return next === undefined || (yield* nearestExisting(next.inputDirectory)) === watched
-  })
-}
-
-/**
- * The edits to the files a document reads from outside its own directory.
- *
- * Each one is watched through the directory it sits in, which is how an editor's
- * write-then-rename save is still seen. A directory that is not there is skipped rather
- * than failed on: the pass that follows reports the missing file in its own words.
- */
-function outsideEvents(outside: readonly string[]) {
-  return Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const directories = [...new Set(outside.map((file) => path.dirname(file)))]
-    const present = yield* Effect.forEach(
-      directories,
-      (directory) => fs.exists(directory).pipe(Effect.orElseSucceed(() => false)),
-      { concurrency: 'unbounded' },
-    )
-    return directories
-      .filter((_, index) => present[index])
-      .map((directory) =>
-        fs
-          .watch(directory)
-          .pipe(Stream.filter((event) => outside.includes(path.join(directory, event.path)))),
-      )
+    if (next !== target) return false
+    return next === undefined || (yield* nearestExisting(next)) === watched
   })
 }
 
@@ -233,11 +169,7 @@ function outsideEvents(outside: readonly string[]) {
  * coming into being. A watcher left on a removed directory reports nothing, even after
  * the directory is back, so the round ends whenever `watched` stops being the right place.
  */
-function watchRound(
-  configPath: string,
-  target: WatchTarget | undefined,
-  watched: string | undefined,
-) {
+function watchRound(configPath: string, target: string | undefined, watched: string | undefined) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -250,9 +182,9 @@ function watchRound(
       target === undefined || watched === undefined
         ? []
         : [
-            watched === target.inputDirectory
+            watched === target
               ? fs
-                  .watch(target.inputDirectory, { recursive: true })
+                  .watch(target, { recursive: true })
                   .pipe(
                     Stream.filter((event) =>
                       INPUT_EXTENSIONS.some((extension) => event.path.endsWith(extension)),
@@ -262,16 +194,11 @@ function watchRound(
                   .watch(watched)
                   .pipe(
                     Stream.filter(
-                      (event) =>
-                        event.path ===
-                        path.relative(watched, target.inputDirectory).split(path.sep)[0],
+                      (event) => event.path === path.relative(watched, target).split(path.sep)[0],
                     ),
                   ),
           ]
-    yield* Stream.mergeAll(
-      [configEvents, ...inputEvents, ...(yield* outsideEvents(target?.outside ?? []))],
-      { concurrency: 'unbounded' },
-    ).pipe(
+    yield* Stream.mergeAll([configEvents, ...inputEvents], { concurrency: 'unbounded' }).pipe(
       Stream.debounce('200 millis'),
       Stream.runForEachWhile(() => watchPass(configPath, target, watched, nextTarget)),
     )
@@ -282,25 +209,22 @@ function watchRound(
 /**
  * Announces what a round watches, runs it, and leaves the next target in `current`.
  */
-function watchCycle(configPath: string, current: Ref.Ref<WatchTarget | undefined>) {
+function watchCycle(configPath: string, current: Ref.Ref<string | undefined>) {
   return Effect.gen(function* () {
     const target = yield* Ref.get(current)
-    const watched = target === undefined ? undefined : yield* nearestExisting(target.inputDirectory)
-    const documents = [target?.inputDirectory, ...(target?.outside ?? [])]
-      .filter((entry) => entry !== undefined)
-      .join(', ')
+    const watched = target === undefined ? undefined : yield* nearestExisting(target)
     yield* Console.log(
       target === undefined
         ? `\n👀 Watching ${configPath} — Ctrl-C to stop`
-        : watched === target.inputDirectory
-          ? `\n👀 Watching ${documents} and ${configPath} — Ctrl-C to stop`
-          : `\n👀 Watching ${configPath}, waiting for ${target.inputDirectory} — Ctrl-C to stop`,
+        : watched === target
+          ? `\n👀 Watching ${target} and ${configPath} — Ctrl-C to stop`
+          : `\n👀 Watching ${configPath}, waiting for ${target} — Ctrl-C to stop`,
     )
     yield* Ref.set(current, yield* watchRound(configPath, target, watched))
   })
 }
 
-function watchConfig(configPath: string, target: WatchTarget | undefined) {
+function watchConfig(configPath: string, target: string | undefined) {
   return Effect.gen(function* () {
     const current = yield* Ref.make(target)
     return yield* Effect.forever(watchCycle(configPath, current))
@@ -340,10 +264,7 @@ function generate(args: Command.Command.Config.Infer<typeof commandLine>) {
     }
     const resolvedConfig = configPath ?? DEFAULT_CONFIG_FILE
     if (args.watch) {
-      return yield* watchConfig(
-        resolvedConfig,
-        yield* reportConfigPass(resolvedConfig, false, undefined),
-      )
+      return yield* watchConfig(resolvedConfig, yield* reportConfigPass(resolvedConfig, false))
     }
     const first = yield* runConfigPass(resolvedConfig, false).pipe(
       Effect.catchTag('ConfigError', (error) =>
