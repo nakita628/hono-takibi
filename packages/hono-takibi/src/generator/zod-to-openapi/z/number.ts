@@ -93,7 +93,10 @@ export function number(schema: Schema) {
   // multipleOf falls back to errorMessage directly (not baseErrorArg) so the
   // invalid-type message doesn't bleed into a multipleOf constraint failure.
   const multipleOfMessage = schema['x-multipleOf-message'] ?? errorMessage
-  const multipleOfErrorArg = multipleOfMessage ? `,${error(multipleOfMessage)}` : ''
+  const multipleOfErrorArg =
+    multipleOfMessage !== undefined && multipleOfMessage !== null && multipleOfMessage !== ''
+      ? `,${error(multipleOfMessage)}`
+      : ''
   const multipleOf =
     typeof schema.multipleOf === 'number'
       ? `.multipleOf(${schema.multipleOf}${multipleOfErrorArg})`

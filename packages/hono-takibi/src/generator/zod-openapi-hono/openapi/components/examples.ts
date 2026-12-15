@@ -11,11 +11,11 @@ import type { Components } from '../../../../openapi/index.js'
  */
 export function examplesCode(components: Components, exportExamples: boolean, readonly?: boolean) {
   const { examples } = components
-  if (!examples) return ''
+  if (examples === undefined || examples === null) return ''
   const code = Object.keys(examples)
     .map((k) => {
       const example = examples[k]
-      const asConst = readonly ? ' as const' : ''
+      const asConst = readonly === true ? ' as const' : ''
       if (isRefObject(example)) {
         return `${makeConst(exportExamples, k, 'Example')}${makeRef(example.$ref)}`
       }

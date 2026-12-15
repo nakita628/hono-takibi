@@ -104,11 +104,11 @@ export async function compileTypeSpec(source: string, context: TypeSpecContext) 
       } as const
     }
     const [record] = await openapi3.getOpenAPI3(program)
-    if (!record) {
+    if (record === undefined) {
       return { ok: false, error: 'TypeSpec compile produced no OpenAPI document', markers } as const
     }
     const tsp = 'document' in record ? record.document : record.versions[0]?.document
-    if (!tsp) {
+    if (tsp === undefined) {
       return { ok: false, error: 'TypeSpec compile produced no OpenAPI document', markers } as const
     }
     // JSON round-trip drops non-serializable values the emitter may leave in

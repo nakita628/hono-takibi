@@ -1570,59 +1570,77 @@ const ConfigSchema = Schema.Struct({
           const components = config.components
           return {
             ...config,
-            ...(config.routes ? { routes: target(config.routes) } : {}),
-            ...(config.webhooks ? { webhooks: target(config.webhooks) } : {}),
-            ...(components
+            ...(config.routes !== undefined ? { routes: target(config.routes) } : {}),
+            ...(config.webhooks !== undefined ? { webhooks: target(config.webhooks) } : {}),
+            ...(components !== undefined
               ? {
                   components: {
                     ...components,
-                    ...(components.schemas ? { schemas: target(components.schemas) } : {}),
-                    ...(components.responses ? { responses: target(components.responses) } : {}),
-                    ...(components.parameters ? { parameters: target(components.parameters) } : {}),
-                    ...(components.examples ? { examples: target(components.examples) } : {}),
-                    ...(components.requestBodies
+                    ...(components.schemas !== undefined
+                      ? { schemas: target(components.schemas) }
+                      : {}),
+                    ...(components.responses !== undefined
+                      ? { responses: target(components.responses) }
+                      : {}),
+                    ...(components.parameters !== undefined
+                      ? { parameters: target(components.parameters) }
+                      : {}),
+                    ...(components.examples !== undefined
+                      ? { examples: target(components.examples) }
+                      : {}),
+                    ...(components.requestBodies !== undefined
                       ? { requestBodies: target(components.requestBodies) }
                       : {}),
-                    ...(components.headers ? { headers: target(components.headers) } : {}),
-                    ...(components.securitySchemes
+                    ...(components.headers !== undefined
+                      ? { headers: target(components.headers) }
+                      : {}),
+                    ...(components.securitySchemes !== undefined
                       ? { securitySchemes: target(components.securitySchemes) }
                       : {}),
-                    ...(components.links ? { links: target(components.links) } : {}),
-                    ...(components.callbacks ? { callbacks: target(components.callbacks) } : {}),
-                    ...(components.pathItems ? { pathItems: target(components.pathItems) } : {}),
-                    ...(components.mediaTypes ? { mediaTypes: target(components.mediaTypes) } : {}),
+                    ...(components.links !== undefined ? { links: target(components.links) } : {}),
+                    ...(components.callbacks !== undefined
+                      ? { callbacks: target(components.callbacks) }
+                      : {}),
+                    ...(components.pathItems !== undefined
+                      ? { pathItems: target(components.pathItems) }
+                      : {}),
+                    ...(components.mediaTypes !== undefined
+                      ? { mediaTypes: target(components.mediaTypes) }
+                      : {}),
                   },
                 }
               : {}),
-            ...(config.rpc ? { rpc: target(config.rpc) } : {}),
-            ...(config.swr ? { swr: target(config.swr) } : {}),
-            ...(config['tanstack-query']
+            ...(config.rpc !== undefined ? { rpc: target(config.rpc) } : {}),
+            ...(config.swr !== undefined ? { swr: target(config.swr) } : {}),
+            ...(config['tanstack-query'] !== undefined
               ? {
                   'tanstack-query': target(config['tanstack-query']),
                 }
               : {}),
-            ...(config['preact-query']
+            ...(config['preact-query'] !== undefined
               ? {
                   'preact-query': target(config['preact-query']),
                 }
               : {}),
-            ...(config['solid-query']
+            ...(config['solid-query'] !== undefined
               ? {
                   'solid-query': target(config['solid-query']),
                 }
               : {}),
-            ...(config['vue-query'] ? { 'vue-query': target(config['vue-query']) } : {}),
-            ...(config['svelte-query']
+            ...(config['vue-query'] !== undefined
+              ? { 'vue-query': target(config['vue-query']) }
+              : {}),
+            ...(config['svelte-query'] !== undefined
               ? {
                   'svelte-query': target(config['svelte-query']),
                 }
               : {}),
-            ...(config['angular-query']
+            ...(config['angular-query'] !== undefined
               ? {
                   'angular-query': target(config['angular-query']),
                 }
               : {}),
-            ...(config.mock ? { mock: target(config.mock) } : {}),
+            ...(config.mock !== undefined ? { mock: target(config.mock) } : {}),
           }
         },
         encode: (config) => config,
@@ -1640,11 +1658,11 @@ const ConfigSchema = Schema.Struct({
         ? true
         : `${missing} needs client: rpc and the hooks call the client the client block generates, with template.`
     }),
-    Schema.makeFilter((v) => !(v.output && v.routes), {
+    Schema.makeFilter((v) => !(v.output !== undefined && v.routes !== undefined), {
       message:
         'output and routes are mutually exclusive. Use output for single-file mode, or routes for separate route output.',
     }),
-    Schema.makeFilter((v) => !(v.template?.define === true && v.routes), {
+    Schema.makeFilter((v) => !(v.template?.define === true && v.routes !== undefined), {
       message:
         'template.define and routes are mutually exclusive. define derives routes/ next to the app entry (output, default src/index.ts).',
     }),

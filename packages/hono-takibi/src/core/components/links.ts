@@ -18,10 +18,12 @@ export function links(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!links) return yield* new GenerateError({ message: 'No links found' })
+    if (links === undefined || links === null) {
+      return yield* new GenerateError({ message: 'No links found' })
+    }
     const keys = Object.keys(links)
     if (keys.length === 0) return 'No links found'
-    const asConst = readonly ? ' as const' : ''
+    const asConst = readonly === true ? ' as const' : ''
     if (split) {
       const outDir = path.join(path.dirname(output), path.basename(output, '.ts'))
       yield* Effect.all(

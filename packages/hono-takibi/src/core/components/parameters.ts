@@ -26,7 +26,9 @@ export function parameters(
   schemas?: Components['schemas'],
 ) {
   return Effect.gen(function* () {
-    if (!parameters) return yield* new GenerateError({ message: 'No parameters found' })
+    if (parameters === undefined || parameters === null) {
+      return yield* new GenerateError({ message: 'No parameters found' })
+    }
     const parameterNames = Object.keys(parameters)
     if (parameterNames.length === 0) return 'No parameters found'
     if (split) {
@@ -36,7 +38,7 @@ export function parameters(
           ...Object.entries(parameters).map(([parameterName, parameter]) => {
             const singleComponent = {
               parameters: { [parameterName]: parameter },
-              ...(schemas === undefined ? {} : { schemas }),
+              ...(schemas === undefined || schemas === null ? {} : { schemas }),
             }
             const code = parametersCode(singleComponent, true, exportType, readonly)
             const filePath = path.join(outDir, `${uncapitalize(parameterName)}.ts`)
@@ -53,7 +55,7 @@ export function parameters(
       return `Generated parameters code written to ${outDir}/*.ts (index.ts included)`
     }
     const parameterDefinitions = parametersCode(
-      { parameters, ...(schemas === undefined ? {} : { schemas }) },
+      { parameters, ...(schemas === undefined || schemas === null ? {} : { schemas }) },
       true,
       exportType,
       readonly,

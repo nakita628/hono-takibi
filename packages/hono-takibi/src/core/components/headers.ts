@@ -25,7 +25,9 @@ export function headers(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!headers) return yield* new GenerateError({ message: 'No headers found' })
+    if (headers === undefined || headers === null) {
+      return yield* new GenerateError({ message: 'No headers found' })
+    }
     const headerNames = Object.keys(headers)
     if (headerNames.length === 0) return 'No headers found'
     if (split) {

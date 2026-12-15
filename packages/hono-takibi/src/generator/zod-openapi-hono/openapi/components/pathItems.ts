@@ -11,8 +11,8 @@ export function pathItemsCode(
 ) {
   const pathItemsEntries = (): readonly { readonly name: string; readonly code: string }[] => {
     const { pathItems } = components
-    if (!pathItems) return []
-    const asConst = readonly ? ' as const' : ''
+    if (pathItems === undefined || pathItems === null) return []
+    const asConst = readonly === true ? ' as const' : ''
     return Object.entries(pathItems).flatMap(([k, pathItemOrRef]) =>
       isPathItem(pathItemOrRef)
         ? [

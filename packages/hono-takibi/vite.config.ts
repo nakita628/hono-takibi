@@ -151,6 +151,19 @@ export default defineConfig({
       // OK:      function toKey(name: string) { return name.toLowerCase() }
       // OK:      const handler: RouteHandler<typeof route> = async (c) => c.json({})
       'custom/function-declaration': 'error',
+      // Purpose: keep a step that is one short expression where it is used. A private function
+      //          that returns three lines or fewer and is named in one place gives the reader a
+      //          jump and nothing else.
+      //          A comment above it says why it has a name, a type guard narrows only as a
+      //          function, and an Effect program is a named function by `effect-gen-return`.
+      // NG:      function makeFullPath(base: string, path: string) { return `${base}${path}` }
+      //          const fullPath = makeFullPath(options.basePath, samplePath)
+      // OK:      const fullPath = `${options.basePath}${samplePath}`
+      // OK:      /** Headers curl sets by itself. */
+      //          function isReservedHeader(name: string) { return RESERVED.includes(name) }
+      // OK:      function isParameter(value: unknown): value is Parameter { return isRecord(value) }
+      // OK:      function load(path: string) { return Effect.gen(function* () { ... }) }
+      'custom/no-single-use-wrapper': 'error',
       // Purpose: make a function that answers yes/no read as a question at the call site.
       // NG:      function nullable(schema: Schema) { return schema.nullable === true }
       // OK:      function isNullable(schema: Schema) { return schema.nullable === true }
@@ -228,7 +241,18 @@ export default defineConfig({
       'prefer-object-spread': 'error',
       'symbol-description': 'error',
       'typescript/no-deprecated': 'error',
-      'typescript/restrict-plus-operands': 'error',
+      // Purpose: keep `+` between two numbers or two strings: a value that may be missing is
+      //          never added, so `undefined` is not written into a string.
+      // NG:      out += source[i]              // string | undefined
+      // OK:      out += source[i] ?? ''
+      'typescript/restrict-plus-operands': [
+        'error',
+        { allowNumberAndString: false, allowBoolean: false, allowNullish: false },
+      ],
+      // Purpose: say what a value is turned into, and what "there" means, in place of `!!x`.
+      // NG:      const hasFormat = !!schema.format
+      // OK:      const hasFormat = schema.format !== undefined
+      'no-implicit-coercion': 'error',
       'typescript/no-confusing-void-expression': 'error',
       'typescript/only-throw-error': 'error',
       'typescript/prefer-promise-reject-errors': 'error',
@@ -347,10 +371,6 @@ export default defineConfig({
       radix: 'error',
       'prefer-numeric-literals': 'error',
       'prefer-exponentiation-operator': 'error',
-      // `no-implicit-coercion` is deliberately absent: its fix rewrites `!!(a && b)` to
-      // `Boolean(a && b)`, and TypeScript's aliased-condition narrowing (`const ok = !!(a && b)`
-      // implying `a` and `b` later) does not survive the call form. The rule would trade a
-      // real type guarantee for a stylistic one.
       'unicorn/no-typeof-undefined': 'error',
 
       // Control flow and declarations. `curly` is `multi-line` rather than `all` so the
@@ -589,16 +609,28 @@ export default defineConfig({
       'max-nested-callbacks': ['error', 4],
       'max-classes-per-file': ['error', 2],
 
-      // Conditions. A condition is a boolean, a string or a number that is there, or an
-      // explicit question: an `any`, an object the types call always present and a union of
-      // a schema with a boolean (`items`, `additionalProperties`) are asked with `isPresent`
-      // or compared, so `0`, `false` and `null` are never dropped by accident. An optional
-      // string stays a condition: `if (description)` means "written and not empty" in some
-      // 200 places, and that is what it should mean.
-      // A number is never a condition (`allowNumber: false`): `if (minimum)` loses `0`.
+      // Purpose: a condition is a boolean. What may be missing is asked by name, so the reader
+      //          sees whether `undefined`, `null` or `''` is the case that is meant, and `0`,
+      //          `false` and `''` are never dropped by accident. A value read from the document
+      //          is `undefined` when its key is missing and `null` when the key is written with
+      //          nothing after it (YAML), and the types of `src/openapi` say both, so both are
+      //          asked. `isPresent` is kept for a schema that may be a boolean, where `false`
+      //          is "nothing" too.
+      // NG:      if (!config) { ... }              // config: Config | undefined
+      // OK:      if (config === undefined) { ... }
+      // NG:      if (schema.pattern) { ... }       // read from the document
+      // OK:      if (schema.pattern !== undefined && schema.pattern !== null) { ... }
+      // NG:      if (schema.items) { ... }         // Schema | boolean, read from the document
+      // OK:      if (isPresent(schema.items)) { ... }
+      // NG:      if (description) { ... }          // description: string | undefined
+      // OK:      if (description !== undefined && description !== '') { ... }
+      // NG:      if (config.split) { ... }         // split?: boolean
+      // OK:      if (config.split === true) { ... }
+      // NG:      if (minimum) { ... }              // loses `0` (`allowNumber: false`)
+      // OK:      if (minimum !== undefined) { ... }
       'typescript/strict-boolean-expressions': [
         'error',
-        { allowNullableBoolean: true, allowNullableString: true, allowNumber: false },
+        { allowNullableObject: false, allowNumber: false },
       ],
       // What the types call impossible is not asked. Where the document may hold what
       // `OpenAPI` does not describe (a key with nothing after it, a `type` that is an
@@ -1109,6 +1141,7 @@ export default defineConfig({
           // spell a fixture out; the structural rules describe `src`, not the suite.
           'custom/effect-gen-return': 'off',
           'custom/function-declaration': 'off',
+          'custom/no-single-use-wrapper': 'off',
           'custom/predicate-is-name': 'off',
           'custom/standalone-function': 'off',
           // `let` declared per suite and assigned in a hook is the shape of a fixture,

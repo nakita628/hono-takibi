@@ -25,7 +25,7 @@ export function typespecBundle() {
   const htmlHandler = typeof htmlHook === 'function' ? htmlHook : htmlHook?.handler
   const wrapped: ReturnType<typeof typespecBundlePlugin> = {
     ...plugin,
-    apply: (_config, env) => !env.isSsrBuild,
+    apply: (_config, env) => env.isSsrBuild !== true,
     // The plugin resolves libraries from `config.root`/node_modules; pin it
     // to the site package root so resolution stays inside this package.
     configResolved(resolvedConfig) {
@@ -57,7 +57,7 @@ export async function injectTypeSpecImportMap(
 ) {
   const hook = plugin.transformIndexHtml
   const handler = typeof hook === 'function' ? hook : hook?.handler
-  if (!handler) return html
+  if (handler === undefined) return html
   const result = await handler.call(plugin, html, { path: '/', filename: 'index.html' })
   return typeof result === 'string' ? result : html
 }

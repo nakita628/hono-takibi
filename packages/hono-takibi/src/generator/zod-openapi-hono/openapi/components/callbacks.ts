@@ -23,8 +23,8 @@ export function callbacksCode(
   readonly?: boolean,
 ) {
   const { callbacks } = components
-  if (!callbacks) return ''
-  const asConst = readonly ? ' as const' : ''
+  if (callbacks === undefined || callbacks === null) return ''
+  const asConst = readonly === true ? ' as const' : ''
   return Object.entries(callbacks)
     .map(([k, callbackOrRef]) => {
       if (!isCallbacks(callbackOrRef)) return undefined

@@ -84,7 +84,18 @@ export default defineConfig({
       'prefer-object-spread': 'error',
       'symbol-description': 'error',
       'typescript/no-deprecated': 'error',
-      'typescript/restrict-plus-operands': 'error',
+      // Purpose: keep `+` between two numbers or two strings: a value that may be missing is
+      //          never added, so `undefined` is not written into a string.
+      // NG:      out += source[i]              // string | undefined
+      // OK:      out += source[i] ?? ''
+      'typescript/restrict-plus-operands': [
+        'error',
+        { allowNumberAndString: false, allowBoolean: false, allowNullish: false },
+      ],
+      // Purpose: say what a value is turned into, and what "there" means, in place of `!!x`.
+      // NG:      const hasFormat = !!schema.format
+      // OK:      const hasFormat = schema.format !== undefined
+      'no-implicit-coercion': 'error',
       'typescript/no-confusing-void-expression': 'error',
       'typescript/only-throw-error': 'error',
       'typescript/prefer-promise-reject-errors': 'error',
@@ -190,12 +201,19 @@ export default defineConfig({
       //          `any` stays allowed as a condition, as `any` is allowed here.
       // NG:      if (result) expect(result.data).toBe('x')   // a safeParse result is an object
       // OK:      if (result.success) expect(result.data).toBe('x')
+      // Purpose: a condition is a boolean. What may be missing is asked by name, so the reader
+      //          sees whether `undefined`, `null` or `''` is the case that is meant.
+      // NG:      if (!record) { ... }              // record: Record | undefined
+      // OK:      if (record === undefined) { ... }
+      // NG:      if (!url) return ''               // url: string | null
+      // OK:      if (url === null || url === '') return ''
+      // NG:      if (env.isSsrBuild) { ... }       // isSsrBuild?: boolean
+      // OK:      if (env.isSsrBuild === true) { ... }
       'typescript/strict-boolean-expressions': [
         'error',
         {
           allowAny: true,
-          allowNullableBoolean: true,
-          allowNullableString: true,
+          allowNullableObject: false,
           allowNumber: false,
         },
       ],

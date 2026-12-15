@@ -24,10 +24,12 @@ export function callbacks(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!callbacks) return yield* new GenerateError({ message: 'No callbacks found' })
+    if (callbacks === undefined || callbacks === null) {
+      return yield* new GenerateError({ message: 'No callbacks found' })
+    }
     const keys = Object.keys(callbacks)
     if (keys.length === 0) return 'No callbacks found'
-    const asConst = readonly ? ' as const' : ''
+    const asConst = readonly === true ? ' as const' : ''
     // What both outputs write: a `$ref` has nothing of its own, and neither has a callback
     // with no expression. The barrel of the split output lists these and no other (#607).
     const entries = Object.entries(callbacks).flatMap(([k, callbackOrRef]) => {

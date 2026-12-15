@@ -24,7 +24,9 @@ export function responses(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!responses) return yield* new GenerateError({ message: 'No responses found' })
+    if (responses === undefined || responses === null) {
+      return yield* new GenerateError({ message: 'No responses found' })
+    }
     const responseNames = Object.keys(responses)
     if (responseNames.length === 0) return 'No responses found'
     if (split) {

@@ -19,10 +19,12 @@ export function examples(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!examples) return yield* new GenerateError({ message: 'No examples found' })
+    if (examples === undefined || examples === null) {
+      return yield* new GenerateError({ message: 'No examples found' })
+    }
     const keys = Object.keys(examples)
     if (keys.length === 0) return 'No examples found'
-    const asConst = readonly ? ' as const' : ''
+    const asConst = readonly === true ? ' as const' : ''
     if (split) {
       const outDir = path.join(path.dirname(output), path.basename(output, '.ts'))
       yield* Effect.all(

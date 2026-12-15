@@ -100,7 +100,7 @@ await Promise.all(
   Array.from({ length: concurrency }, async () => {
     while (queue.length > 0) {
       const entry = queue.shift()
-      if (entry) {
+      if (entry !== undefined) {
         // oxlint-disable-next-line no-await-in-loop -- each worker drains the queue sequentially to bound concurrency
         results.push(await generateCase(entry))
       }

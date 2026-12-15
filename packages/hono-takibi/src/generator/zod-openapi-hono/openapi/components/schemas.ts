@@ -32,7 +32,7 @@ export function schemasCode(
   document?: OpenAPI,
 ) {
   const { schemas } = components
-  if (!schemas) return ''
+  if (schemas === undefined || schemas === null) return ''
   const schemaNames = Object.keys(schemas)
   if (schemaNames.length === 0) return ''
   const analysis = analyzeCircularSchemas(schemas, schemaNames, readonly, document)

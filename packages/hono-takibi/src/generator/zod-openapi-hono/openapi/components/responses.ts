@@ -23,11 +23,11 @@ export function responsesCode(
   readonly?: boolean,
 ) {
   const { responses } = components
-  if (!responses) return ''
-  const asConst = readonly ? ' as const' : ''
+  if (responses === undefined || responses === null) return ''
+  const asConst = readonly === true ? ' as const' : ''
   return Object.entries(responses)
     .map(([k, response]) => {
-      const isRef = response.$ref !== undefined
+      const isRef = response.$ref !== undefined && response.$ref !== null
       return `${makeConst(exportResponses, k, 'Response')}${makeResponses(response, undefined, components.schemas)}${isRef ? '' : asConst}`
     })
     .join('\n\n')

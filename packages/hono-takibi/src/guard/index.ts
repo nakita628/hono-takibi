@@ -81,7 +81,7 @@ export function isStringRef(v: object): v is { readonly $ref: string } {
 // A branch that is nothing but a `$ref` can be emitted as the bare identifier;
 // any sibling keyword means the reference has to be wrapped instead.
 export function isRefOnly(s: Schema) {
-  return s.$ref !== undefined && Object.keys(s).length === 1
+  return s.$ref !== undefined && s.$ref !== null && Object.keys(s).length === 1
 }
 
 /**
@@ -121,7 +121,14 @@ export function isAnnotationOnly(schema: Schema) {
  * `.default()` all report nothing — so every other shape fails closed.
  */
 export function isDiscriminableBranch(branch: Schema, discriminator: string) {
-  if (branch.allOf || branch.anyOf || branch.oneOf || branch.not) return false
+  if (
+    (branch.allOf !== undefined && branch.allOf !== null) ||
+    (branch.anyOf !== undefined && branch.anyOf !== null) ||
+    (branch.oneOf !== undefined && branch.oneOf !== null) ||
+    (branch.not !== undefined && branch.not !== null)
+  ) {
+    return false
+  }
   if (branch.type !== 'object' || typeof branch.additionalProperties === 'object') return false
   if (branch.nullable === true || branch.default !== undefined) return false
   if (!(Array.isArray(branch.required) && branch.required.includes(discriminator))) return false
@@ -213,7 +220,7 @@ export function isSingleSchema(items: Schema | readonly Schema[] | boolean): ite
 }
 
 export function isSchemaArray(
-  v: Schema | readonly Schema[] | boolean | undefined,
+  v: Schema | readonly Schema[] | boolean | undefined | null,
 ): v is readonly Schema[] {
   return Array.isArray(v)
 }
@@ -235,12 +242,20 @@ export function isPresent<T>(value: T): value is Exclude<T, undefined | null | f
  * (`true` = pass-through, `false` = reject). This narrows the union to the
  * object form so callers can recurse without `as` casts.
  */
-export function isSchemaObject(v: Schema | readonly Schema[] | boolean | undefined): v is Schema {
+export function isSchemaObject(
+  v: Schema | readonly Schema[] | boolean | undefined | null,
+): v is Schema {
   return isRecord(v)
 }
 
 export function isMediaWithSchema(v: unknown): v is { readonly schema: Schema } {
-  return typeof v === 'object' && v !== null && 'schema' in v
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    'schema' in v &&
+    v.schema !== undefined &&
+    v.schema !== null
+  )
 }
 
 /**
@@ -388,8 +403,9 @@ const OBJECT_KEYWORDS: ReadonlySet<keyof Schema> = new Set([
  */
 export function isUntypedObject(schema: Schema) {
   return (
-    schema.type === undefined &&
-    (schema.properties !== undefined || schema.additionalProperties !== undefined) &&
+    (schema.type === undefined || schema.type === null) &&
+    ((schema.properties !== undefined && schema.properties !== null) ||
+      (schema.additionalProperties !== undefined && schema.additionalProperties !== null)) &&
     TYPELESS_KEYWORDS.every((k) => schema[k] === undefined || OBJECT_KEYWORDS.has(k))
   )
 }
@@ -409,9 +425,11 @@ export function isBinaryFile(schema: Schema) {
   return (
     schema.format === 'binary' &&
     types.includes('string') &&
-    (schema.contentEncoding === undefined || schema.contentEncoding === 'binary') &&
-    schema.contentSchema === undefined &&
-    schema['x-codec'] === undefined
+    (schema.contentEncoding === undefined ||
+      schema.contentEncoding === null ||
+      schema.contentEncoding === 'binary') &&
+    (schema.contentSchema === undefined || schema.contentSchema === null) &&
+    (schema['x-codec'] === undefined || schema['x-codec'] === null)
   )
 }
 
@@ -421,7 +439,10 @@ export function isBinaryFile(schema: Schema) {
  * is how `z.toJSONSchema()` writes `.mime([...])`. `undefined` when the schema names none.
  */
 export function fileMimeTypes(schema: Schema): readonly string[] | undefined {
-  const own = schema.contentMediaType === undefined ? [] : [schema.contentMediaType]
+  const own =
+    schema.contentMediaType === undefined || schema.contentMediaType === null
+      ? []
+      : [schema.contentMediaType]
   const listed = hasMimeAlternatives(schema)
     ? schema.anyOf.flatMap((member) =>
         typeof member.contentMediaType === 'string' ? [member.contentMediaType] : [],
@@ -437,6 +458,7 @@ export function hasMimeAlternatives(
 ): schema is Schema & { readonly anyOf: readonly Schema[] } {
   return (
     schema.anyOf !== undefined &&
+    schema.anyOf !== null &&
     schema.anyOf.length > 0 &&
     schema.anyOf.every(
       (member) => typeof member.contentMediaType === 'string' && Object.keys(member).length === 1,
@@ -454,11 +476,11 @@ export function isOffsetTime(schema: Schema) {
 
 export function hasNumericConstraint(schema: Schema) {
   return (
-    schema.minimum !== undefined ||
-    schema.maximum !== undefined ||
-    schema.exclusiveMinimum !== undefined ||
-    schema.exclusiveMaximum !== undefined ||
-    schema.multipleOf !== undefined
+    (schema.minimum !== undefined && schema.minimum !== null) ||
+    (schema.maximum !== undefined && schema.maximum !== null) ||
+    (schema.exclusiveMinimum !== undefined && schema.exclusiveMinimum !== null) ||
+    (schema.exclusiveMaximum !== undefined && schema.exclusiveMaximum !== null) ||
+    (schema.multipleOf !== undefined && schema.multipleOf !== null)
   )
 }
 
@@ -507,10 +529,10 @@ export function isExamplesInput(v: unknown): v is {
 // derives from it.
 export function hasNoUserChain(schema: Schema) {
   return (
-    schema['x-preprocess'] === undefined &&
-    schema['x-transform'] === undefined &&
-    schema['x-pipe'] === undefined &&
-    schema['x-codec'] === undefined
+    (schema['x-preprocess'] === undefined || schema['x-preprocess'] === null) &&
+    (schema['x-transform'] === undefined || schema['x-transform'] === null) &&
+    (schema['x-pipe'] === undefined || schema['x-pipe'] === null) &&
+    (schema['x-codec'] === undefined || schema['x-codec'] === null)
   )
 }
 

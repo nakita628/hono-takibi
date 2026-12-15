@@ -42,7 +42,7 @@ import { inlineWireRefs, isEmptyAbsent, WIRE_FORM, makeWireGather, wireObject } 
 
 export function makeRef($ref: string) {
   const rawRef = $ref.split('/').at(-1)
-  if (!rawRef) return 'Schema'
+  if (rawRef === undefined || rawRef === '') return 'Schema'
   const decodedRef = decodePercent(rawRef)
   const section = COMPONENT_NAMES.find((name) => $ref.startsWith(COMPONENT_REF_PREFIX[name]))
   const suffix = section === undefined ? 'Schema' : COMPONENT_SUFFIXES[section]
@@ -52,11 +52,11 @@ export function makeRef($ref: string) {
 export function makeExamples(examples: {
   readonly [k: string]:
     | {
-        readonly summary?: string
-        readonly description?: string
+        readonly summary?: string | null
+        readonly description?: string | null
         readonly defaultValue?: unknown
-        readonly serializedValue?: string
-        readonly externalValue?: string
+        readonly serializedValue?: string | null
+        readonly externalValue?: string | null
         readonly value?: unknown
       }
     | {
@@ -72,8 +72,8 @@ export function makeExamples(examples: {
           | `#/components/callbacks/${string}`
           | `#/components/pathItems/${string}`
           | `#/components/mediaTypes/${string}`
-        readonly summary?: string
-        readonly description?: string
+        readonly summary?: string | null
+        readonly description?: string | null
       }
 }) {
   const result = Object.entries(examples)
@@ -83,8 +83,10 @@ export function makeExamples(examples: {
       }
       // oxlint-disable-next-line no-shadow -- the inner name is the natural one here
       const result = [
-        example.summary !== undefined ? `summary:${JSON.stringify(example.summary)}` : undefined,
-        example.description !== undefined
+        example.summary !== undefined && example.summary !== null
+          ? `summary:${JSON.stringify(example.summary)}`
+          : undefined,
+        example.description !== undefined && example.description !== null
           ? `description:${JSON.stringify(example.description)}`
           : undefined,
         'defaultValue' in example && example.defaultValue !== undefined
@@ -111,7 +113,7 @@ export function makeExamples(examples: {
 export function makeOperationResponses(
   responses: Operation['responses'] | { readonly [k: string]: unknown },
   readonly?: boolean,
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ) {
   const result = Object.entries(responses ?? {})
     .map(([statusCode, response]) => {
@@ -142,11 +144,11 @@ export function makeHeaderResponses(
  * reference names the component.
  */
 export function makeHeaderSchema(header: Header | Reference, readonly?: boolean) {
-  if ('$ref' in header && header.$ref) {
+  if ('$ref' in header && typeof header.$ref === 'string') {
     return makeRef(header.$ref)
   }
   const options = readonly === true ? { readonly: true } : undefined
-  if ('schema' in header && isPresent(header.schema)) {
+  if ('schema' in header && header.schema !== null) {
     return zodToOpenAPI(header.schema, { headers: header }, options)
   }
   const [media] = 'content' in header ? Object.values(header.content ?? {}) : []
@@ -155,7 +157,9 @@ export function makeHeaderSchema(header: Header | Reference, readonly?: boolean)
     const meta: Header = {
       ...own,
       ...(media.example === undefined ? {} : { example: media.example }),
-      ...(media.examples === undefined ? {} : { examples: media.examples }),
+      ...(media.examples === undefined || media.examples === null
+        ? {}
+        : { examples: media.examples }),
     }
     return zodToOpenAPI(media.schema, { headers: meta }, options)
   }
@@ -170,28 +174,33 @@ export function makeHeaderSchema(header: Header | Reference, readonly?: boolean)
 export function makeResponses(
   responses: Responses,
   readonly?: boolean,
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ) {
-  if (responses.$ref) {
+  if (responses.$ref !== undefined && responses.$ref !== null) {
     return makeRef(responses.$ref)
   }
   // A media type without a schema is not written. When none is left, `content` is left
   // out too: with `content: {}` @hono/zod-openapi types the response as `never`, and the
   // operation is missing from the app's type (#507).
-  const content = responses.content
-    ? makeContent(responses.content, readonly, undefined, schemas)
-    : []
+  const content =
+    responses.content !== undefined && responses.content !== null
+      ? makeContent(responses.content, readonly, undefined, schemas)
+      : []
   const result = [
-    responses.summary ? `summary:${JSON.stringify(responses.summary)}` : undefined,
+    responses.summary !== undefined && responses.summary !== null && responses.summary !== ''
+      ? `summary:${JSON.stringify(responses.summary)}`
+      : undefined,
     // OpenAPI 3.0 §Response Object: description is REQUIRED
     `description:${JSON.stringify(responses.description ?? '')}`,
     // Keys follow `openapi/index.ts` `Responses` declaration order: content before headers.
     content.length > 0 ? `content:{${content.join(',')}}` : undefined,
-    responses.headers ? `headers:${makeHeaderResponses(responses.headers, readonly)}` : undefined,
-    responses.links
+    responses.headers !== undefined && responses.headers !== null
+      ? `headers:${makeHeaderResponses(responses.headers, readonly)}`
+      : undefined,
+    responses.links !== undefined && responses.links !== null
       ? `links:{${Object.entries(responses.links)
           .map(([key, link]) =>
-            '$ref' in link && link.$ref
+            '$ref' in link && typeof link.$ref === 'string'
               ? `${JSON.stringify(key)}:${makeRef(link.$ref)}`
               : `${JSON.stringify(key)}:${makeLinkOrReference(link)}`,
           )
@@ -204,34 +213,36 @@ export function makeResponses(
 }
 
 export function makeHeadersAndReferences(headers: Header | Reference, readonly?: boolean) {
-  if ('$ref' in headers && headers.$ref) {
+  if ('$ref' in headers && typeof headers.$ref === 'string') {
     return makeRef(headers.$ref)
   }
   const result = [
-    headers.description !== undefined
+    headers.description !== undefined && headers.description !== null
       ? `description:${JSON.stringify(headers.description)}`
       : undefined,
-    'required' in headers && headers.required
+    'required' in headers && headers.required === true
       ? `required:${JSON.stringify(headers.required)}`
       : undefined,
-    'deprecated' in headers && headers.deprecated
+    'deprecated' in headers && headers.deprecated === true
       ? `deprecated:${JSON.stringify(headers.deprecated)}`
       : undefined,
     // OpenAPI 3.2 §4.8.10.1: `example` may be any JSON value (incl. 0/false/"")
     'example' in headers && headers.example !== undefined
       ? `example:${JSON.stringify(headers.example)}`
       : undefined,
-    'examples' in headers && isPresent(headers.examples)
+    'examples' in headers && headers.examples !== null
       ? `examples:${makeExamples(headers.examples)}`
       : undefined,
-    'style' in headers && headers.style ? `style:${JSON.stringify(headers.style)}` : undefined,
-    'explode' in headers && headers.explode
+    'style' in headers && typeof headers.style === 'string'
+      ? `style:${JSON.stringify(headers.style)}`
+      : undefined,
+    'explode' in headers && headers.explode === true
       ? `explode:${JSON.stringify(headers.explode)}`
       : undefined,
-    'schema' in headers && isPresent(headers.schema)
+    'schema' in headers && headers.schema !== null
       ? `schema:${zodToOpenAPI(headers.schema, { headers }, readonly === true ? { readonly: true } : undefined)}`
       : undefined,
-    'content' in headers && isPresent(headers.content)
+    'content' in headers && headers.content !== null
       ? `content:{${makeContent(headers.content, readonly).join(',')}}`
       : undefined,
   ]
@@ -258,7 +269,7 @@ export function makeLinkOrReference(linkOrReference: Link | Reference) {
       ? `description:${JSON.stringify(linkOrReference.description)}`
       : undefined,
     'server' in linkOrReference ? `server:${JSON.stringify(linkOrReference.server)}` : undefined,
-    '$ref' in linkOrReference && linkOrReference.$ref
+    '$ref' in linkOrReference && typeof linkOrReference.$ref === 'string'
       ? `$ref:${makeRef(linkOrReference.$ref)}`
       : undefined,
     'summary' in linkOrReference ? `summary:${JSON.stringify(linkOrReference.summary)}` : undefined,
@@ -333,7 +344,7 @@ export function makeContent(
   // Set for the content of a request body, whose form media types arrive as text.
   request?: { readonly schemas?: { readonly [k: string]: Schema } },
   // The component schemas, for the content of a response.
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ) {
   return Object.freeze(
     Object.entries(content)
@@ -361,17 +372,21 @@ export function makeContent(
 export function makeRequestBody(
   body: RequestBody | Reference,
   readonly?: boolean,
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ) {
-  if ('$ref' in body && body.$ref) {
+  if ('$ref' in body && typeof body.$ref === 'string') {
     return makeRef(body.$ref)
   }
   const result = [
-    body.description !== undefined ? `description:${JSON.stringify(body.description)}` : undefined,
-    'content' in body && isPresent(body.content)
-      ? `content:{${makeContent(body.content, readonly, schemas === undefined ? {} : { schemas }).join(',')}}`
+    body.description !== undefined && body.description !== null
+      ? `description:${JSON.stringify(body.description)}`
       : undefined,
-    'required' in body && body.required ? `required:${JSON.stringify(body.required)}` : undefined,
+    'content' in body && body.content !== null
+      ? `content:{${makeContent(body.content, readonly, schemas === undefined || schemas === null ? {} : { schemas }).join(',')}}`
+      : undefined,
+    'required' in body && body.required === true
+      ? `required:${JSON.stringify(body.required)}`
+      : undefined,
   ]
     .filter((v) => v !== undefined)
     .join(',')
@@ -395,25 +410,32 @@ export function makeMedia(
     ...(form === undefined ? {} : { coerce: true, form: true }),
     ...(components === undefined ? {} : { schemas: components }),
   }
-  const encodingCode = media.encoding
-    ? Object.entries(media.encoding)
-        .map(([name, encoding]) => `${JSON.stringify(name)}:{${makeEncoding(encoding, readonly)}}`)
-        .join(',')
-    : undefined
+  const encodingCode =
+    media.encoding !== undefined && media.encoding !== null
+      ? Object.entries(media.encoding)
+          .map(
+            ([name, encoding]) => `${JSON.stringify(name)}:{${makeEncoding(encoding, readonly)}}`,
+          )
+          .join(',')
+      : undefined
   const result = [
     isPresent(media.schema)
       ? `schema:${zodToOpenAPI(media.schema, undefined, Object.keys(schemaOptions).length > 0 ? schemaOptions : undefined)}`
       : undefined,
-    media.itemSchema
+    media.itemSchema !== undefined && media.itemSchema !== null
       ? `itemSchema:${zodToOpenAPI(media.itemSchema, undefined, readonly === true ? { readonly: true } : undefined)}`
       : undefined,
     media.example !== undefined ? `example:${JSON.stringify(media.example)}` : undefined,
-    media.examples ? `examples:${makeExamples(media.examples)}` : undefined,
-    encodingCode ? `encoding:{${encodingCode}}` : undefined,
-    media.prefixEncoding
+    media.examples !== undefined && media.examples !== null
+      ? `examples:${makeExamples(media.examples)}`
+      : undefined,
+    encodingCode !== undefined && encodingCode !== '' ? `encoding:{${encodingCode}}` : undefined,
+    media.prefixEncoding !== undefined && media.prefixEncoding !== null
       ? `prefixEncoding:{${makeEncoding(media.prefixEncoding, readonly)}}`
       : undefined,
-    media.itemEncoding ? `itemEncoding:{${makeEncoding(media.itemEncoding, readonly)}}` : undefined,
+    media.itemEncoding !== undefined && media.itemEncoding !== null
+      ? `itemEncoding:{${makeEncoding(media.itemEncoding, readonly)}}`
+      : undefined,
   ]
     .filter((v) => v !== undefined)
     .join(',')
@@ -421,28 +443,38 @@ export function makeMedia(
 }
 
 export function makeEncoding(encoding: Encoding, readonly?: boolean): string {
-  const nestedEncoding = encoding.encoding
-    ? Object.entries(encoding.encoding)
-        // oxlint-disable-next-line no-shadow -- the inner name is the natural one here
-        .map(([name, encoding]) => `${JSON.stringify(name)}:{${makeEncoding(encoding, readonly)}}`)
-        .join(',')
-    : undefined
-  const headersCode = encoding.headers
-    ? Object.entries(encoding.headers)
-        .map(
-          ([name, header]) =>
-            `${JSON.stringify(name)}:${makeHeadersAndReferences(header, readonly)}`,
-        )
-        .join(',')
-    : undefined
+  const nestedEncoding =
+    encoding.encoding !== undefined && encoding.encoding !== null
+      ? Object.entries(encoding.encoding)
+          .map(
+            // oxlint-disable-next-line no-shadow -- the inner name is the natural one here
+            ([name, encoding]) => `${JSON.stringify(name)}:{${makeEncoding(encoding, readonly)}}`,
+          )
+          .join(',')
+      : undefined
+  const headersCode =
+    encoding.headers !== undefined && encoding.headers !== null
+      ? Object.entries(encoding.headers)
+          .map(
+            ([name, header]) =>
+              `${JSON.stringify(name)}:${makeHeadersAndReferences(header, readonly)}`,
+          )
+          .join(',')
+      : undefined
   return [
-    encoding.contentType ? `contentType:${JSON.stringify(encoding.contentType)}` : undefined,
-    headersCode ? `headers:{${headersCode}}` : undefined,
-    nestedEncoding ? `encoding:{${nestedEncoding}}` : undefined,
-    encoding.prefixEncoding
+    encoding.contentType !== undefined &&
+    encoding.contentType !== null &&
+    encoding.contentType !== ''
+      ? `contentType:${JSON.stringify(encoding.contentType)}`
+      : undefined,
+    headersCode !== undefined && headersCode !== '' ? `headers:{${headersCode}}` : undefined,
+    nestedEncoding !== undefined && nestedEncoding !== ''
+      ? `encoding:{${nestedEncoding}}`
+      : undefined,
+    encoding.prefixEncoding !== undefined && encoding.prefixEncoding !== null
       ? `prefixEncoding:{${makeEncoding(encoding.prefixEncoding, readonly)}}`
       : undefined,
-    encoding.itemEncoding
+    encoding.itemEncoding !== undefined && encoding.itemEncoding !== null
       ? `itemEncoding:{${makeEncoding(encoding.itemEncoding, readonly)}}`
       : undefined,
   ]
@@ -451,17 +483,23 @@ export function makeEncoding(encoding: Encoding, readonly?: boolean): string {
 }
 
 export function makeRequest(
-  parameters: readonly (Parameter | Reference)[] | undefined,
-  requestBody: RequestBody | Reference | undefined,
+  parameters: readonly (Parameter | Reference)[] | undefined | null,
+  requestBody: RequestBody | Reference | undefined | null,
   readonly?: boolean,
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ) {
   const result = [
-    parameters && parameters.length > 0
+    parameters !== undefined && parameters !== null && parameters.length > 0
       ? makeRequestParams(parameters, readonly, schemas)
       : undefined,
-    (requestBody && '$ref' in requestBody && requestBody.$ref) ||
-    (requestBody && 'content' in requestBody && isPresent(requestBody.content))
+    (requestBody !== undefined &&
+      requestBody !== null &&
+      '$ref' in requestBody &&
+      typeof requestBody.$ref === 'string') ||
+    (requestBody !== undefined &&
+      requestBody !== null &&
+      'content' in requestBody &&
+      requestBody.content !== null)
       ? `body:${makeRequestBody(requestBody, readonly, schemas)}`
       : undefined,
   ]
@@ -482,9 +520,9 @@ export function makeRequest(
 export function makeParameterSchema(
   param: Parameter,
   readonly?: boolean,
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ): string {
-  if (param.schema === undefined) {
+  if (param.schema === undefined || param.schema === null) {
     // A parameter without a schema carries it under its first `content` media type, and
     // its value is one encoded document. JSON is decoded and then validated as typed.
     const [mediaType, media] = Object.entries(param.content ?? {})[0] ?? []
@@ -500,7 +538,7 @@ export function makeParameterSchema(
         ...(isJson ? { json: true } : { coerce: true }),
         ...(isForm ? { form: true, readers: [WIRE_FORM] } : {}),
         ...(readonly === true ? { readonly: true } : {}),
-        ...(schemas === undefined ? {} : { schemas }),
+        ...(schemas === undefined || schemas === null ? {} : { schemas }),
       },
     )
   }
@@ -522,7 +560,7 @@ export function makeParameterSchema(
       ...(isEmptyAbsent(param, schemas) ? { emptyAbsent: true } : {}),
       ...(isInheritedName(param) ? { inheritedAbsent: true } : {}),
       ...(readonly === true ? { readonly: true } : {}),
-      ...(schemas === undefined ? {} : { schemas }),
+      ...(schemas === undefined || schemas === null ? {} : { schemas }),
     },
   )
 }
@@ -531,7 +569,7 @@ export function makeParameterSchema(
 export function makeParameters(
   parameters: readonly (Parameter | Reference)[],
   readonly?: boolean,
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ): {
   readonly [section: string]: { readonly [k: string]: string }
 } {
@@ -539,9 +577,10 @@ export function makeParameters(
     if (!('in' in param)) return acc
     acc[param.in] = {
       ...acc[param.in],
-      [makeSafeKey(param.name)]: param.$ref
-        ? makeRef(param.$ref)
-        : makeParameterSchema(param, readonly, schemas),
+      [makeSafeKey(param.name)]:
+        param.$ref !== undefined && param.$ref !== null
+          ? makeRef(param.$ref)
+          : makeParameterSchema(param, readonly, schemas),
     }
     return acc
   }, {})
@@ -551,7 +590,7 @@ export function makeParameters(
 export function makeRequestParams(
   parameters: readonly (Parameter | Reference)[],
   readonly?: boolean,
-  schemas?: { readonly [k: string]: Schema },
+  schemas?: { readonly [k: string]: Schema } | null,
 ) {
   const paramsObject = makeParameters(parameters, readonly, schemas)
   // `filter[name]=bob` and an exploded `name=bob` are keys of the query, or of the cookies,
@@ -614,7 +653,7 @@ function makeOperationParameters(
     if (isRefObject(param)) {
       return makeRef(param.$ref)
     }
-    if (isParameter(param) && param.schema) {
+    if (isParameter(param) && param.schema !== undefined && param.schema !== null) {
       return zodToOpenAPI(
         param.schema,
         { parameters: param },
@@ -628,28 +667,42 @@ function makeOperationParameters(
 
 export function makeOperation(operation: Operation, readonly?: boolean) {
   const result = [
-    operation.tags ? `tags:${JSON.stringify(operation.tags)}` : undefined,
-    operation.summary !== undefined ? `summary:${JSON.stringify(operation.summary)}` : undefined,
-    operation.description !== undefined
+    operation.tags !== undefined && operation.tags !== null
+      ? `tags:${JSON.stringify(operation.tags)}`
+      : undefined,
+    operation.summary !== undefined && operation.summary !== null
+      ? `summary:${JSON.stringify(operation.summary)}`
+      : undefined,
+    operation.description !== undefined && operation.description !== null
       ? `description:${JSON.stringify(operation.description)}`
       : undefined,
-    operation.externalDocs ? `externalDocs:${JSON.stringify(operation.externalDocs)}` : undefined,
-    operation.operationId !== undefined
+    operation.externalDocs !== undefined && operation.externalDocs !== null
+      ? `externalDocs:${JSON.stringify(operation.externalDocs)}`
+      : undefined,
+    operation.operationId !== undefined && operation.operationId !== null
       ? `operationId:${JSON.stringify(operation.operationId)}`
       : undefined,
-    operation.parameters
+    operation.parameters !== undefined && operation.parameters !== null
       ? `parameters:${makeOperationParameters(operation.parameters, readonly)}`
       : undefined,
-    operation.requestBody
+    operation.requestBody !== undefined && operation.requestBody !== null
       ? `requestBody:${makeRequestBody(operation.requestBody, readonly)}`
       : undefined,
-    isPresent(operation.responses)
+    operation.responses !== undefined && operation.responses !== null
       ? `responses:${makeOperationResponses(operation.responses, readonly)}`
       : undefined,
-    operation.callbacks ? `callbacks:{${makeCallbacks(operation.callbacks, readonly)}}` : undefined,
-    operation.deprecated ? `deprecated:${JSON.stringify(operation.deprecated)}` : undefined,
-    operation.security ? `security:${JSON.stringify(operation.security)}` : undefined,
-    operation.servers ? `servers:${JSON.stringify(operation.servers)}` : undefined,
+    operation.callbacks !== undefined && operation.callbacks !== null
+      ? `callbacks:{${makeCallbacks(operation.callbacks, readonly)}}`
+      : undefined,
+    operation.deprecated === true
+      ? `deprecated:${JSON.stringify(operation.deprecated)}`
+      : undefined,
+    operation.security !== undefined && operation.security !== null
+      ? `security:${JSON.stringify(operation.security)}`
+      : undefined,
+    operation.servers !== undefined && operation.servers !== null
+      ? `servers:${JSON.stringify(operation.servers)}`
+      : undefined,
   ]
     .filter((v) => v !== undefined)
     .join(',')
@@ -657,32 +710,61 @@ export function makeOperation(operation: Operation, readonly?: boolean) {
 }
 
 export function makePathItem(pathItem: PathItem) {
-  const additionalOperationsCode = pathItem.additionalOperations
-    ? Object.entries(pathItem.additionalOperations)
-        .map(
-          ([operationName, operation]) =>
-            `${JSON.stringify(operationName)}:${makeOperation(operation)}`,
-        )
-        .join(',')
-    : undefined
+  const additionalOperationsCode =
+    pathItem.additionalOperations !== undefined && pathItem.additionalOperations !== null
+      ? Object.entries(pathItem.additionalOperations)
+          .map(
+            ([operationName, operation]) =>
+              `${JSON.stringify(operationName)}:${makeOperation(operation)}`,
+          )
+          .join(',')
+      : undefined
   const results = [
-    pathItem.$ref ? `$ref:${makeRef(pathItem.$ref)}` : undefined,
-    pathItem.summary !== undefined ? `summary:${JSON.stringify(pathItem.summary)}` : undefined,
-    pathItem.description !== undefined
+    pathItem.$ref !== undefined && pathItem.$ref !== null
+      ? `$ref:${makeRef(pathItem.$ref)}`
+      : undefined,
+    pathItem.summary !== undefined && pathItem.summary !== null
+      ? `summary:${JSON.stringify(pathItem.summary)}`
+      : undefined,
+    pathItem.description !== undefined && pathItem.description !== null
       ? `description:${JSON.stringify(pathItem.description)}`
       : undefined,
-    pathItem.get ? `get:${makeOperation(pathItem.get)}` : undefined,
-    pathItem.put ? `put:${makeOperation(pathItem.put)}` : undefined,
-    pathItem.post ? `post:${makeOperation(pathItem.post)}` : undefined,
-    pathItem.delete ? `delete:${makeOperation(pathItem.delete)}` : undefined,
-    pathItem.options ? `options:${makeOperation(pathItem.options)}` : undefined,
-    pathItem.head ? `head:${makeOperation(pathItem.head)}` : undefined,
-    pathItem.patch ? `patch:${makeOperation(pathItem.patch)}` : undefined,
-    pathItem.trace ? `trace:${makeOperation(pathItem.trace)}` : undefined,
-    pathItem.query ? `query:${makeOperation(pathItem.query)}` : undefined,
-    additionalOperationsCode ? `additionalOperations:{${additionalOperationsCode}}` : undefined,
-    pathItem.servers ? `servers:${JSON.stringify(pathItem.servers)}` : undefined,
-    pathItem.parameters ? `parameters:${makePathParameters(pathItem.parameters)}` : undefined,
+    pathItem.get !== undefined && pathItem.get !== null
+      ? `get:${makeOperation(pathItem.get)}`
+      : undefined,
+    pathItem.put !== undefined && pathItem.put !== null
+      ? `put:${makeOperation(pathItem.put)}`
+      : undefined,
+    pathItem.post !== undefined && pathItem.post !== null
+      ? `post:${makeOperation(pathItem.post)}`
+      : undefined,
+    pathItem.delete !== undefined && pathItem.delete !== null
+      ? `delete:${makeOperation(pathItem.delete)}`
+      : undefined,
+    pathItem.options !== undefined && pathItem.options !== null
+      ? `options:${makeOperation(pathItem.options)}`
+      : undefined,
+    pathItem.head !== undefined && pathItem.head !== null
+      ? `head:${makeOperation(pathItem.head)}`
+      : undefined,
+    pathItem.patch !== undefined && pathItem.patch !== null
+      ? `patch:${makeOperation(pathItem.patch)}`
+      : undefined,
+    pathItem.trace !== undefined && pathItem.trace !== null
+      ? `trace:${makeOperation(pathItem.trace)}`
+      : undefined,
+    pathItem.query !== undefined && pathItem.query !== null
+      ? `query:${makeOperation(pathItem.query)}`
+      : undefined,
+    additionalOperationsCode !== undefined && additionalOperationsCode !== ''
+      ? `additionalOperations:{${additionalOperationsCode}}`
+      : undefined,
+    pathItem.servers !== undefined && pathItem.servers !== null
+      ? `servers:${JSON.stringify(pathItem.servers)}`
+      : undefined,
+    pathItem.parameters !== undefined && pathItem.parameters !== null
+      ? `parameters:${makePathParameters(pathItem.parameters)}`
+      : undefined,
   ]
     .filter((v) => v !== undefined)
     .join(',')
@@ -705,19 +787,41 @@ export function makeRouteProperties(
   return [
     `method:${JSON.stringify(method)}`,
     `path:${JSON.stringify(path)}`,
-    operation.tags ? `tags:${JSON.stringify(operation.tags)}` : undefined,
-    operation.summary ? `summary:${JSON.stringify(operation.summary)}` : undefined,
-    operation.description ? `description:${JSON.stringify(operation.description)}` : undefined,
-    operation.externalDocs ? `externalDocs:${JSON.stringify(operation.externalDocs)}` : undefined,
-    operation.operationId ? `operationId:${JSON.stringify(operation.operationId)}` : undefined,
-    request ? `request:${request}` : undefined,
-    isPresent(operation.responses)
+    operation.tags !== undefined && operation.tags !== null
+      ? `tags:${JSON.stringify(operation.tags)}`
+      : undefined,
+    operation.summary !== undefined && operation.summary !== null && operation.summary !== ''
+      ? `summary:${JSON.stringify(operation.summary)}`
+      : undefined,
+    operation.description !== undefined &&
+    operation.description !== null &&
+    operation.description !== ''
+      ? `description:${JSON.stringify(operation.description)}`
+      : undefined,
+    operation.externalDocs !== undefined && operation.externalDocs !== null
+      ? `externalDocs:${JSON.stringify(operation.externalDocs)}`
+      : undefined,
+    operation.operationId !== undefined &&
+    operation.operationId !== null &&
+    operation.operationId !== ''
+      ? `operationId:${JSON.stringify(operation.operationId)}`
+      : undefined,
+    request !== undefined && request !== '' ? `request:${request}` : undefined,
+    operation.responses !== undefined && operation.responses !== null
       ? `responses:${makeOperationResponses(operation.responses, readonly, schemas)}`
       : undefined,
-    operation.callbacks ? `callbacks:{${makeCallbacks(operation.callbacks, readonly)}}` : undefined,
-    operation.deprecated ? `deprecated:${JSON.stringify(operation.deprecated)}` : undefined,
-    operation.security ? `security:${JSON.stringify(operation.security)}` : undefined,
-    operation.servers ? `servers:${JSON.stringify(operation.servers)}` : undefined,
+    operation.callbacks !== undefined && operation.callbacks !== null
+      ? `callbacks:{${makeCallbacks(operation.callbacks, readonly)}}`
+      : undefined,
+    operation.deprecated === true
+      ? `deprecated:${JSON.stringify(operation.deprecated)}`
+      : undefined,
+    operation.security !== undefined && operation.security !== null
+      ? `security:${JSON.stringify(operation.security)}`
+      : undefined,
+    operation.servers !== undefined && operation.servers !== null
+      ? `servers:${JSON.stringify(operation.servers)}`
+      : undefined,
   ]
     .filter((v) => v !== undefined)
     .join(',')
@@ -729,12 +833,12 @@ export function makeRouteProperties(
  * that names nothing is dropped.
  */
 export function resolveParameter(openapi: OpenAPI) {
-  return (parameter: Parameter | { readonly $ref?: string }): Parameter | undefined => {
+  return (parameter: Parameter | { readonly $ref?: string | null }): Parameter | undefined => {
     if ('name' in parameter && 'in' in parameter) return parameter
     const ref = '$ref' in parameter ? parameter.$ref : undefined
-    if (!ref || !isParameterRef(ref)) return undefined
+    if (ref === undefined || ref === null || ref === '' || !isParameterRef(ref)) return undefined
     const resolved = openapi.components?.parameters?.[ref.slice(ref.lastIndexOf('/') + 1)]
-    if (!resolved) return undefined
+    if (resolved === undefined) return undefined
     return { ...resolved, $ref: ref }
   }
 }
@@ -745,10 +849,10 @@ export function resolveParameter(openapi: OpenAPI) {
  */
 export function resolvePathItem(openapi: OpenAPI) {
   return (pathItem: PathItem): PathItem => {
-    if (pathItem.$ref && isPathItemRef(pathItem.$ref)) {
+    if (pathItem.$ref !== undefined && pathItem.$ref !== null && isPathItemRef(pathItem.$ref)) {
       const name = pathItem.$ref.slice(pathItem.$ref.lastIndexOf('/') + 1)
       const resolved = openapi.components?.pathItems?.[name]
-      if (resolved) {
+      if (resolved !== undefined) {
         const { $ref: _, ...siblings } = pathItem
         return { ...resolved, ...siblings }
       }
@@ -774,7 +878,7 @@ export function makeRouteEntries(
     const resolved = resolveItem(pathItem)
     return HTTP_METHODS.flatMap((method) => {
       const operation = resolved[method]
-      if (!operation?.responses) return []
+      if (operation?.responses === undefined || operation.responses === null) return []
       const parameters = [...(resolved.parameters ?? []), ...(operation.parameters ?? [])]
         .map(resolve)
         .filter((p) => p !== undefined)
@@ -786,7 +890,7 @@ export function makeRouteEntries(
         readonly,
         openapi.components?.schemas,
       )
-      const asConst = readonly ? ' as const' : ''
+      const asConst = readonly === true ? ' as const' : ''
       const entryName = routeName(method, path, openapi.paths)
       return [
         {
@@ -807,13 +911,15 @@ export function makeWebhookEntries(
   openapi: OpenAPI,
   readonly?: boolean,
 ): readonly { readonly name: string; readonly code: string }[] {
-  if (!openapi.webhooks) return []
+  if (openapi.webhooks === undefined || openapi.webhooks === null) return []
   const resolve = resolveParameter(openapi)
   return Object.entries(openapi.webhooks).flatMap(([name, pathItem]) =>
     isPresent(pathItem)
-      ? HTTP_METHODS.filter((m) => pathItem[m]?.responses).flatMap((method) => {
+      ? HTTP_METHODS.filter(
+          (m) => pathItem[m]?.responses !== undefined && pathItem[m].responses !== null,
+        ).flatMap((method) => {
           const operation = pathItem[method]
-          if (!operation) return []
+          if (operation === undefined || operation === null) return []
           const sourceParams = [...(pathItem.parameters ?? []), ...(operation.parameters ?? [])]
           const params = sourceParams.map(resolve).filter((p) => p !== undefined)
           const effective =
@@ -825,7 +931,7 @@ export function makeWebhookEntries(
             readonly,
             openapi.components?.schemas,
           )
-          const asConst = readonly ? ' as const' : ''
+          const asConst = readonly === true ? ' as const' : ''
           const pascalName = toIdentifierPascalCase(name)
           const entryName = `${pascalName.charAt(0).toLowerCase() + pascalName.slice(1)}${method.charAt(0).toUpperCase()}${method.slice(1)}`
           return [

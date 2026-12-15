@@ -11,7 +11,12 @@ export function object(
   options?: { readonly?: boolean; schemas?: { readonly [k: string]: Schema } },
 ) {
   const readonly = options?.readonly
-  if (schema.oneOf || schema.anyOf || schema.allOf || schema.not) {
+  if (
+    (schema.oneOf !== undefined && schema.oneOf !== null) ||
+    (schema.anyOf !== undefined && schema.anyOf !== null) ||
+    (schema.allOf !== undefined && schema.allOf !== null) ||
+    (schema.not !== undefined && schema.not !== null)
+  ) {
     return zodToOpenAPI(schema, undefined, options)
   }
   const errorMessage = schema['x-error-message']
@@ -33,17 +38,30 @@ export function object(
   // minProperties / maxProperties / patternProperties each have a dedicated
   // message slot, falling back to x-error-message when unset.
   const minPropertiesMessage = schema['x-minProperties-message'] ?? errorMessage
-  const minErrorArg = minPropertiesMessage ? `,${error(minPropertiesMessage)}` : ''
+  const minErrorArg =
+    minPropertiesMessage !== undefined &&
+    minPropertiesMessage !== null &&
+    minPropertiesMessage !== ''
+      ? `,${error(minPropertiesMessage)}`
+      : ''
   const maxPropertiesMessage = schema['x-maxProperties-message'] ?? errorMessage
-  const maxErrorArg = maxPropertiesMessage ? `,${error(maxPropertiesMessage)}` : ''
+  const maxErrorArg =
+    maxPropertiesMessage !== undefined &&
+    maxPropertiesMessage !== null &&
+    maxPropertiesMessage !== ''
+      ? `,${error(maxPropertiesMessage)}`
+      : ''
   const patternPropertiesMessage = schema['x-patternProperties-message'] ?? errorMessage
   const propertyNamesMessage = schema['x-propertyNames-message'] ?? errorMessage
   const dependentRequiredMessage = schema['x-dependentRequired-message']
   // The pattern message slot, if set, OVERRIDES the inner issue's message
   // (otherwise we keep Zod's native message verbatim — code/expected stay).
-  const patternPropertiesMessageOverride = patternPropertiesMessage
-    ? `,message:${issueMessage(patternPropertiesMessage, 'issue')}`
-    : ''
+  const patternPropertiesMessageOverride =
+    patternPropertiesMessage !== undefined &&
+    patternPropertiesMessage !== null &&
+    patternPropertiesMessage !== ''
+      ? `,message:${issueMessage(patternPropertiesMessage, 'issue')}`
+      : ''
   // `x-if-message` overrides the inner issue message emitted by the
   // if/then/else superRefine. Inner `path`/`code`/`expected` are preserved;
   //   x-then-message / x-else-message > x-if-message > x-error-message > undefined
@@ -53,9 +71,18 @@ export function object(
   const elseMessageSlot = schema['x-else-message']
   const thenMessage = thenMessageSlot ?? ifMessage
   const elseMessage = elseMessageSlot ?? ifMessage
-  const ifMessageOverride = ifMessage ? `,message:${issueMessage(ifMessage, 'issue')}` : ''
-  const thenOverride = thenMessage ? `,message:${issueMessage(thenMessage, 'issue')}` : ''
-  const elseOverride = elseMessage ? `,message:${issueMessage(elseMessage, 'issue')}` : ''
+  const ifMessageOverride =
+    ifMessage !== undefined && ifMessage !== null && ifMessage !== ''
+      ? `,message:${issueMessage(ifMessage, 'issue')}`
+      : ''
+  const thenOverride =
+    thenMessage !== undefined && thenMessage !== null && thenMessage !== ''
+      ? `,message:${issueMessage(thenMessage, 'issue')}`
+      : ''
+  const elseOverride =
+    elseMessage !== undefined && elseMessage !== null && elseMessage !== ''
+      ? `,message:${issueMessage(elseMessage, 'issue')}`
+      : ''
   // `x-properties-message` overrides the inner issue
   // message for per-property validation failures emitted via the object's
   // `{error}` handler. The handler is only attached when at least one of the
@@ -72,15 +99,17 @@ export function object(
   // dependentSchemas and if / then / else are asked about the whole instance: a subschema
   // that requires or constrains a key the object does not declare has to see it (#651).
   const needsLoose =
-    schema.additionalProperties === undefined &&
-    (schema.patternProperties !== undefined ||
-      schema.propertyNames !== undefined ||
-      schema.unevaluatedProperties !== undefined ||
-      schema.dependentSchemas !== undefined ||
-      schema.if !== undefined ||
+    (schema.additionalProperties === undefined || schema.additionalProperties === null) &&
+    ((schema.patternProperties !== undefined && schema.patternProperties !== null) ||
+      (schema.propertyNames !== undefined && schema.propertyNames !== null) ||
+      (schema.unevaluatedProperties !== undefined && schema.unevaluatedProperties !== null) ||
+      (schema.dependentSchemas !== undefined && schema.dependentSchemas !== null) ||
+      (schema.if !== undefined && schema.if !== null) ||
       Object.keys(schema.properties ?? {}).length === 0)
   const hasPatternProperties =
-    schema.patternProperties !== undefined && Object.keys(schema.patternProperties).length > 0
+    schema.patternProperties !== undefined &&
+    schema.patternProperties !== null &&
+    Object.keys(schema.patternProperties).length > 0
   const objectType =
     schema.additionalProperties === true
       ? 'looseObject'
@@ -96,22 +125,23 @@ export function object(
         : needsLoose
           ? 'looseObject'
           : 'object'
-  const propertiesCode = schema.properties
-    ? Object.entries(schema.properties)
-        .map(([key, propSchema]) => {
-          const isRequired = Array.isArray(schema.required) && schema.required.includes(key)
-          const safeKey = makeSafeKey(key)
-          // A property named like something every object inherits, `constructor`, is read
-          // as what the object inherits when it was not sent.
-          const z = zodToOpenAPI(propSchema, undefined, {
-            ...options,
-            ...(isRequired ? {} : { isOptional: true }),
-            ...(key in Object.prototype ? { inheritedAbsent: true } : {}),
+  const propertiesCode =
+    schema.properties !== undefined && schema.properties !== null
+      ? Object.entries(schema.properties)
+          .map(([key, propSchema]) => {
+            const isRequired = Array.isArray(schema.required) && schema.required.includes(key)
+            const safeKey = makeSafeKey(key)
+            // A property named like something every object inherits, `constructor`, is read
+            // as what the object inherits when it was not sent.
+            const z = zodToOpenAPI(propSchema, undefined, {
+              ...options,
+              ...(isRequired ? {} : { isOptional: true }),
+              ...(key in Object.prototype ? { inheritedAbsent: true } : {}),
+            })
+            return `${safeKey}:${z}`
           })
-          return `${safeKey}:${z}`
-        })
-        .join(',')
-    : ''
+          .join(',')
+      : ''
   // unrecognized_keys issue (only meaningful for strictObject). Other cases
   // keep the legacy behavior of NOT attaching {error} to the object base for
   // backward compatibility — x-error-message is consumed downstream by the
@@ -130,18 +160,34 @@ export function object(
     const hasStrictAdditional =
       objectType === 'strictObject' && Boolean(additionalPropertiesMessage)
     const hasProperties =
-      schema.properties !== undefined && Object.keys(schema.properties).length > 0
+      schema.properties !== undefined &&
+      schema.properties !== null &&
+      Object.keys(schema.properties).length > 0
     const errorMessageEffective = hasProperties ? errorMessage : undefined
-    if (!hasStrictAdditional && !propertiesMessage && !errorMessageEffective) return ''
+    if (
+      !hasStrictAdditional &&
+      (propertiesMessage === undefined || propertiesMessage === null || propertiesMessage === '') &&
+      (errorMessageEffective === undefined ||
+        errorMessageEffective === null ||
+        errorMessageEffective === '')
+    ) {
+      return ''
+    }
     const unrecExpr =
-      hasStrictAdditional && additionalPropertiesMessage
+      hasStrictAdditional &&
+      additionalPropertiesMessage !== undefined &&
+      additionalPropertiesMessage !== null &&
+      additionalPropertiesMessage !== ''
         ? issueMessage(additionalPropertiesMessage, 'issue')
         : 'undefined'
-    const otherExpr = propertiesMessage
-      ? issueMessage(propertiesMessage, 'issue')
-      : errorMessageEffective
-        ? issueMessage(errorMessageEffective, 'issue')
-        : 'undefined'
+    const otherExpr =
+      propertiesMessage !== undefined && propertiesMessage !== null && propertiesMessage !== ''
+        ? issueMessage(propertiesMessage, 'issue')
+        : errorMessageEffective !== undefined &&
+            errorMessageEffective !== null &&
+            errorMessageEffective !== ''
+          ? issueMessage(errorMessageEffective, 'issue')
+          : 'undefined'
     return `,{error:(issue)=>issue.code==='unrecognized_keys'?${unrecExpr}:${otherExpr}}`
   })()
   // For `additionalProperties: { ... }`, switch the base to `z.record(z.string(), …)`
@@ -157,7 +203,7 @@ export function object(
   // patternProperties (JSON Schema 2020-12 §10.3.2.3). The base is then looseObject, and
   // `additionalKeys` below holds the remaining keys to the schema.
   const additionalSchema =
-    typeof schema.additionalProperties === 'object'
+    typeof schema.additionalProperties === 'object' && schema.additionalProperties !== null
       ? zodToOpenAPI(schema.additionalProperties, undefined, options)
       : undefined
   const base =
@@ -176,31 +222,38 @@ export function object(
     typeof schema.maxProperties === 'number'
       ? `.refine((val)=>Object.keys(val).length<=${schema.maxProperties}${maxErrorArg})`
       : ''
-  const propertyNamesMessageField = propertyNamesMessage
-    ? `,message:${issueMessage(propertyNamesMessage, "{code:'custom',path:[k],input:o}")}`
-    : ''
-  const propertyNames = schema.propertyNames?.pattern
-    ? (() => {
-        const pat = schema.propertyNames.pattern
-        return `.superRefine((o,ctx)=>{const regex=new RegExp(${JSON.stringify(pat)});for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
-      })()
-    : schema.propertyNames?.enum
-      ? (() => {
-          const allowed = JSON.stringify(schema.propertyNames.enum)
-          return `.superRefine((o,ctx)=>{const allowed=${allowed};for(const k of Object.keys(o)){if(!allowed.includes(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
-        })()
+  const propertyNamesMessageField =
+    propertyNamesMessage !== undefined &&
+    propertyNamesMessage !== null &&
+    propertyNamesMessage !== ''
+      ? `,message:${issueMessage(propertyNamesMessage, "{code:'custom',path:[k],input:o}")}`
       : ''
+  const propertyNames =
+    schema.propertyNames?.pattern !== undefined &&
+    schema.propertyNames.pattern !== null &&
+    schema.propertyNames.pattern !== ''
+      ? (() => {
+          const pat = schema.propertyNames.pattern
+          return `.superRefine((o,ctx)=>{const regex=new RegExp(${JSON.stringify(pat)});for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
+        })()
+      : schema.propertyNames?.enum !== undefined && schema.propertyNames.enum !== null
+        ? (() => {
+            const allowed = JSON.stringify(schema.propertyNames.enum)
+            return `.superRefine((o,ctx)=>{const allowed=${allowed};for(const k of Object.keys(o)){if(!allowed.includes(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
+          })()
+        : ''
   // patternProperties builds the RegExp once per parse and propagates each
   // sub-issue's path/code/message; the pattern message slot overrides the inner
   // message when set, otherwise Zod's native message stays.
-  const patternProperties = schema.patternProperties
-    ? Object.entries(schema.patternProperties)
-        .map(([pattern, propSchema]) => {
-          const zodSchema = zodToOpenAPI(propSchema, undefined, options)
-          return `.superRefine(${objectRefinement((parse) => `const regex=new RegExp(${JSON.stringify(pattern)});const Schema=${zodSchema};for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]${patternPropertiesMessageOverride}})}}}`)})`
-        })
-        .join('')
-    : ''
+  const patternProperties =
+    schema.patternProperties !== undefined && schema.patternProperties !== null
+      ? Object.entries(schema.patternProperties)
+          .map(([pattern, propSchema]) => {
+            const zodSchema = zodToOpenAPI(propSchema, undefined, options)
+            return `.superRefine(${objectRefinement((parse) => `const regex=new RegExp(${JSON.stringify(pattern)});const Schema=${zodSchema};for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]${patternPropertiesMessageOverride}})}}}`)})`
+          })
+          .join('')
+      : ''
   // additionalProperties: false with patternProperties (#447): the base is
   // looseObject, so undeclared keys that match no pattern are rejected here
   // instead of by strictObject (which would also reject pattern-matched keys).
@@ -224,7 +277,7 @@ export function object(
     schema.additionalProperties === false && hasPatternProperties
       ? (() => {
           const messageField =
-            additionalPropertiesMessage !== undefined
+            additionalPropertiesMessage !== undefined && additionalPropertiesMessage !== null
               ? `,message:${issueMessage(additionalPropertiesMessage, "{code:'unrecognized_keys',keys,path:[],input:o}")}`
               : ''
           return `.superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>${isAdditionalKey});if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o${messageField}})}})`
@@ -241,40 +294,42 @@ export function object(
   // Emits an issue per missing dependent key with path:[d] so the JSON pointer
   // locates it; x-dependentRequired-message (or x-error-message) overrides the
   // default `requires "<dep>" when "<key>" present` message.
-  const dependentRequired = schema.dependentRequired
-    ? Object.entries(schema.dependentRequired)
-        .map(([key, deps]) => {
-          const stmts = deps
-            .map((dependency) => {
-              const fallback = dependentRequiredMessage ?? errorMessage
-              const msg = fallback ?? `requires "${dependency}" when "${key}" present`
-              const msgExpr = issueMessage(
-                msg,
-                `{code:'custom',path:[${JSON.stringify(dependency)}],input:o}`,
-              )
-              return `if(!Object.hasOwn(o,${JSON.stringify(dependency)})){ctx.addIssue({code:'custom',message:${msgExpr},path:[${JSON.stringify(dependency)}]})}`
-            })
-            .join(';')
-          return `.superRefine((o,ctx)=>{if(!Object.hasOwn(o,${JSON.stringify(key)})){return}${stmts}})`
-        })
-        .join('')
-    : ''
+  const dependentRequired =
+    schema.dependentRequired !== undefined && schema.dependentRequired !== null
+      ? Object.entries(schema.dependentRequired)
+          .map(([key, deps]) => {
+            const stmts = deps
+              .map((dependency) => {
+                const fallback = dependentRequiredMessage ?? errorMessage
+                const msg = fallback ?? `requires "${dependency}" when "${key}" present`
+                const msgExpr = issueMessage(
+                  msg,
+                  `{code:'custom',path:[${JSON.stringify(dependency)}],input:o}`,
+                )
+                return `if(!Object.hasOwn(o,${JSON.stringify(dependency)})){ctx.addIssue({code:'custom',message:${msgExpr},path:[${JSON.stringify(dependency)}]})}`
+              })
+              .join(';')
+            return `.superRefine((o,ctx)=>{if(!Object.hasOwn(o,${JSON.stringify(key)})){return}${stmts}})`
+          })
+          .join('')
+      : ''
   // dependentSchemas propagates inner issues with their original path/code/expected;
   // x-dependentSchemas-message (or x-error-message) replaces the inner message
   // (override semantics, aligned with x-allOf-message in zod-to-openapi/index.ts).
   const dependentSchemasMessage = schema['x-dependentSchemas-message'] ?? schema['x-error-message']
   const dependentSchemasMessageField =
-    dependentSchemasMessage !== undefined
+    dependentSchemasMessage !== undefined && dependentSchemasMessage !== null
       ? `,message:${issueMessage(dependentSchemasMessage, 'issue')}`
       : ''
-  const dependentSchemas = schema.dependentSchemas
-    ? Object.entries(schema.dependentSchemas)
-        .map(([key, subSchema]) => {
-          const subZod = zodToOpenAPI(subSchema, undefined, options)
-          return `.superRefine(${objectRefinement((parse) => `if(!Object.hasOwn(o,${JSON.stringify(key)})){return}const Schema=${subZod};const result=${parse('Schema', 'o')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path${dependentSchemasMessageField}})}}`)})`
-        })
-        .join('')
-    : ''
+  const dependentSchemas =
+    schema.dependentSchemas !== undefined && schema.dependentSchemas !== null
+      ? Object.entries(schema.dependentSchemas)
+          .map(([key, subSchema]) => {
+            const subZod = zodToOpenAPI(subSchema, undefined, options)
+            return `.superRefine(${objectRefinement((parse) => `if(!Object.hasOwn(o,${JSON.stringify(key)})){return}const Schema=${subZod};const result=${parse('Schema', 'o')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path${dependentSchemasMessageField}})}}`)})`
+          })
+          .join('')
+      : ''
   // if-then-else emits a superRefine whose inner issues propagate with original
   // path/code. When neither then nor else is set, no refine is emitted (no-op).
   const ifThenElse = (() => {
@@ -282,14 +337,25 @@ export function object(
     // `true` constrains nothing, like an absent one.
     const thenSchema = schema.then === true ? undefined : schema.then
     const elseSchema = schema.else === true ? undefined : schema.else
-    if (schema.if === undefined) return ''
-    if (thenSchema === undefined && elseSchema === undefined) return ''
+    if (schema.if === undefined || schema.if === null) return ''
+    if (
+      (thenSchema === undefined || thenSchema === null) &&
+      (elseSchema === undefined || elseSchema === null)
+    ) {
+      return ''
+    }
     const ifZod = zodToOpenAPI(schema.if, undefined, options)
     const thenZod =
-      thenSchema === undefined ? 'undefined' : zodToOpenAPI(thenSchema, undefined, options)
+      thenSchema === undefined || thenSchema === null
+        ? 'undefined'
+        : zodToOpenAPI(thenSchema, undefined, options)
     const elseZod =
-      elseSchema === undefined ? 'undefined' : zodToOpenAPI(elseSchema, undefined, options)
-    const useSplitBranch = thenMessageSlot !== undefined || elseMessageSlot !== undefined
+      elseSchema === undefined || elseSchema === null
+        ? 'undefined'
+        : zodToOpenAPI(elseSchema, undefined, options)
+    const useSplitBranch =
+      (thenMessageSlot !== undefined && thenMessageSlot !== null) ||
+      (elseMessageSlot !== undefined && elseMessageSlot !== null)
     if (!useSplitBranch) {
       return `.superRefine(${objectRefinement((parse) => `const If=${ifZod};const ifOk=${parse('If', 'o')}.success;const Branch=ifOk?${thenZod}:${elseZod};if(!Branch){return}const result=${parse('Branch', 'o')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:issue.path${ifMessageOverride}})}}`)})`
     }
@@ -304,5 +370,5 @@ export function object(
     errorMessage,
     options?.schemas,
   )
-  return `${base}${undeclaredKeys}${additionalKeys}${minProperties}${maxProperties}${propertyNames}${patternProperties}${dependentRequired}${dependentSchemas}${ifThenElse}${unevaluatedProperties}${readonly ? '.readonly()' : ''}`
+  return `${base}${undeclaredKeys}${additionalKeys}${minProperties}${maxProperties}${propertyNames}${patternProperties}${dependentRequired}${dependentSchemas}${ifThenElse}${unevaluatedProperties}${readonly === true ? '.readonly()' : ''}`
 }

@@ -25,10 +25,12 @@ export function webhooks(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!webhooks?.output) {
+    if (webhooks?.output === undefined || webhooks.output === '') {
       return yield* new GenerateError({ message: 'webhooks.output is required' })
     }
-    if (!openAPI.webhooks) return yield* new GenerateError({ message: 'No webhooks found' })
+    if (openAPI.webhooks === undefined || openAPI.webhooks === null) {
+      return yield* new GenerateError({ message: 'No webhooks found' })
+    }
     const { output, split = false } = webhooks
     const entries = makeWebhookEntries(openAPI, readonly)
     if (entries.length === 0) return 'No webhooks found'

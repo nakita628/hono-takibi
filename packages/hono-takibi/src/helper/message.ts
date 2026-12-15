@@ -70,10 +70,28 @@ export function issueMessage(message: string, issue: string) {
  * Combined behavior uses Zod's issue-aware function form:
  * `{ error: (issue) => issue.input === undefined ? required : type }`.
  */
-export function baseError(typeMessage: string | undefined, requiredMessage: string | undefined) {
-  if (requiredMessage === undefined && typeMessage === undefined) return '' as const
-  if (requiredMessage === undefined && typeMessage !== undefined) return error(typeMessage)
-  if (requiredMessage !== undefined && typeMessage === undefined) {
+export function baseError(
+  typeMessage: string | undefined | null,
+  requiredMessage: string | undefined | null,
+) {
+  if (
+    (requiredMessage === undefined || requiredMessage === null) &&
+    (typeMessage === undefined || typeMessage === null)
+  ) {
+    return '' as const
+  }
+  if (
+    (requiredMessage === undefined || requiredMessage === null) &&
+    typeMessage !== undefined &&
+    typeMessage !== null
+  ) {
+    return error(typeMessage)
+  }
+  if (
+    requiredMessage !== undefined &&
+    requiredMessage !== null &&
+    (typeMessage === undefined || typeMessage === null)
+  ) {
     return `{error:(issue)=>issue.input===undefined?${issueMessage(requiredMessage, 'issue')}:undefined}`
   }
   return `{error:(issue)=>issue.input===undefined?${issueMessage(requiredMessage ?? '', 'issue')}:${issueMessage(typeMessage ?? '', 'issue')}}`

@@ -24,14 +24,14 @@ export function headersCode(
   readonly?: boolean,
 ) {
   const { headers } = components
-  if (!headers) return ''
+  if (headers === undefined || headers === null) return ''
   return Object.entries(headers)
     .map(([k, header]) => {
       const schemaName = toIdentifierPascalCase(ensureSuffix(k, 'HeaderSchema'))
       // `readonly` reaches the schema of the header, where it is put on the objects and
       // arrays alone: a scalar is not wrapped, and a reference names a constant that has it
       // already.
-      if ('$ref' in header) {
+      if ('$ref' in header && typeof header.$ref === 'string') {
         const refName = makeRef(header.$ref)
         return zodToOpenAPISchema(schemaName, refName, exportHeaders, exportHeadersTypes, true)
       }

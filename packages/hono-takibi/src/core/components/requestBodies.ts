@@ -25,7 +25,9 @@ export function requestBodies(
   schemas?: Components['schemas'],
 ) {
   return Effect.gen(function* () {
-    if (!requestBodies) return yield* new GenerateError({ message: 'No requestBodies found' })
+    if (requestBodies === undefined || requestBodies === null) {
+      return yield* new GenerateError({ message: 'No requestBodies found' })
+    }
     const bodyNames = Object.keys(requestBodies)
     if (bodyNames.length === 0) return 'No requestBodies found'
     if (split) {
@@ -35,7 +37,7 @@ export function requestBodies(
           ...Object.entries(requestBodies).map(([bodyName, requestBody]) => {
             const singleComponent = {
               requestBodies: { [bodyName]: requestBody },
-              ...(schemas === undefined ? {} : { schemas }),
+              ...(schemas === undefined || schemas === null ? {} : { schemas }),
             }
             const code = requestBodiesCode(singleComponent, true, readonly)
             const filePath = path.join(outDir, `${uncapitalize(bodyName)}.ts`)
@@ -52,7 +54,7 @@ export function requestBodies(
       return `Generated requestBodies code written to ${outDir}/*.ts (index.ts included)`
     }
     const bodyDefinitions = requestBodiesCode(
-      { requestBodies, ...(schemas === undefined ? {} : { schemas }) },
+      { requestBodies, ...(schemas === undefined || schemas === null ? {} : { schemas }) },
       true,
       readonly,
     )

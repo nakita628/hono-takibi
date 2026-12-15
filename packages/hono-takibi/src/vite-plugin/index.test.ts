@@ -22,7 +22,7 @@ type ViteDevServer = {
   moduleGraph: {
     invalidateModule: (module: { id?: string } | null) => void
     invalidateAll: () => void
-    getModuleById: (moduleId: string) => { id?: string } | null
+    getModuleById: (moduleId: string) => { id?: string } | undefined
   }
   ssrLoadModule: (moduleId: string) => Promise<unknown>
 }
@@ -553,7 +553,7 @@ describe('honoTakibiVite', () => {
       if (payload?.type === 'full-reload') reloadDeferred.resolve()
     }
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await reloadDeferred.promise
   })
 
@@ -576,7 +576,9 @@ describe('honoTakibiVite', () => {
     server.ws.send = (payload) => {
       sendSpy(payload)
     }
-    if (watcherCallback) await watcherCallback('change', '/some/other/place/file.yaml')
+    if (watcherCallback !== undefined) {
+      await watcherCallback('change', '/some/other/place/file.yaml')
+    }
     await new Promise((resolve) => setTimeout(resolve, 250))
 
     expect(sendSpy).not.toHaveBeenCalled()
@@ -604,7 +606,7 @@ describe('honoTakibiVite', () => {
     vi.mocked(parseOpenAPI).mockClear()
 
     const siblingPath = path.resolve(process.cwd(), 'spec-old/openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', siblingPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', siblingPath)
     await new Promise((resolve) => setTimeout(resolve, 400))
 
     expect(parseOpenAPI).not.toHaveBeenCalled()
@@ -630,7 +632,7 @@ describe('honoTakibiVite', () => {
       sendSpy(payload)
     }
     const txtPath = path.resolve(process.cwd(), 'note.txt')
-    if (watcherCallback) await watcherCallback('change', txtPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', txtPath)
     await new Promise((resolve) => setTimeout(resolve, 250))
 
     expect(sendSpy).not.toHaveBeenCalled()
@@ -653,7 +655,7 @@ describe('honoTakibiVite', () => {
     await reloaded
 
     const configPath = path.resolve(process.cwd(), 'hono-takibi.config.ts')
-    if (watcherCallback) await watcherCallback('change', configPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', configPath)
 
     // Debounced, so the handler has not run at the moment the callback returns.
     await waitFor(() => {
@@ -696,7 +698,7 @@ describe('honoTakibiVite', () => {
         },
       })
     const configPath = path.resolve(process.cwd(), 'hono-takibi.config.ts')
-    if (watcherCallback) await watcherCallback('change', configPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', configPath)
     await fixedDeferred.promise
 
     // Removing an output is what makes the next pass change something, so the reload
@@ -707,7 +709,7 @@ describe('honoTakibiVite', () => {
       if (payload?.type === 'full-reload') regeneratedDeferred.resolve()
     }
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await regeneratedDeferred.promise
     errorSpy.mockRestore()
   })
@@ -927,7 +929,7 @@ describe('honoTakibiVite', () => {
     }
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await waitFor(() => {
       expect(logSpy).toHaveBeenCalledWith('⏭️ input unchanged - skipped regeneration')
     })
@@ -966,7 +968,7 @@ describe('honoTakibiVite', () => {
       if (payload?.type === 'full-reload') reloadDeferred.resolve()
     }
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await reloadDeferred.promise
 
     expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 1)
@@ -992,13 +994,13 @@ describe('honoTakibiVite', () => {
     const callsAfterInitialRun = vi.mocked(routeMock).mock.calls.length
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const configPath = path.resolve(process.cwd(), 'hono-takibi.config.ts')
-    if (watcherCallback) await watcherCallback('change', configPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', configPath)
     await waitFor(() => {
       expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 1)
     })
 
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await waitFor(() => {
       expect(logSpy).toHaveBeenCalledWith('⏭️ input unchanged - skipped regeneration')
     })
@@ -1027,7 +1029,7 @@ describe('honoTakibiVite', () => {
     server.ws.send = (payload) => {
       if (payload?.type === 'full-reload') firstReload.resolve()
     }
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await firstReload.promise
     expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 1)
 
@@ -1035,7 +1037,7 @@ describe('honoTakibiVite', () => {
     server.ws.send = (payload) => {
       if (payload?.type === 'full-reload') secondReload.resolve()
     }
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await secondReload.promise
     expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 2)
   })
@@ -1071,13 +1073,14 @@ describe('honoTakibiVite', () => {
     const callsAfterInitialRun = vi.mocked(routeMock).mock.calls.length
     await fsp.writeFile('openapi.yaml', 'openapi: 3.1.0\ninfo:\n  title: changed', 'utf8')
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await waitFor(() => {
       expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 1)
     })
 
     const configPath = path.resolve(process.cwd(), 'hono-takibi.config.ts')
-    const configEvent = watcherCallback ? watcherCallback('change', configPath) : undefined
+    const configEvent =
+      watcherCallback !== undefined ? watcherCallback('change', configPath) : undefined
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(configLoadState.count).toBe(0)
 
@@ -1111,7 +1114,7 @@ describe('honoTakibiVite', () => {
     }
     await fsp.writeFile('openapi.yaml', 'openapi: 3.1.0\ninfo:\n  title: changed', 'utf8')
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await reloadDeferred.promise
 
     expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 1)
@@ -1146,7 +1149,7 @@ describe('honoTakibiVite', () => {
     // the real writeFile leaves the file untouched.
     await fsp.writeFile('openapi.yaml', 'openapi: 3.1.0 # comment only', 'utf8')
     const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback) await watcherCallback('change', yamlPath)
+    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
     await waitFor(() => {
       expect(vi.mocked(core.takibi).mock.calls).toHaveLength(callsAfterInitialRun + 1)
     })

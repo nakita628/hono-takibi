@@ -49,8 +49,12 @@ export function parseOpenAPI(
       }
       const [record] = await getOpenAPI3(program)
       const document =
-        record && ('document' in record ? record.document : record.versions[0]?.document)
-      if (!document) throw new Error(`TypeSpec emitted no OpenAPI document: ${input}`)
+        record === undefined
+          ? undefined
+          : 'document' in record
+            ? record.document
+            : record.versions[0]?.document
+      if (document === undefined) throw new Error(`TypeSpec emitted no OpenAPI document: ${input}`)
       return document as OpenAPI
     },
     catch: (error) => {
@@ -68,122 +72,124 @@ export function parseOpenAPI(
 }
 
 export type OpenAPI = {
-  readonly openapi?: string
-  readonly $self?: string
+  readonly openapi?: string | null
+  readonly $self?: string | null
   readonly info?: {
-    readonly title?: string
-    readonly summary?: string
-    readonly description?: string
-    readonly termsOfService?: string
+    readonly title?: string | null
+    readonly summary?: string | null
+    readonly description?: string | null
+    readonly termsOfService?: string | null
     readonly contact?: {
-      readonly name?: string
-      readonly url?: string
-      readonly email?: string
-    }
+      readonly name?: string | null
+      readonly url?: string | null
+      readonly email?: string | null
+    } | null
     readonly license?: {
-      readonly name?: string
-      readonly identifier?: string
-      readonly url?: string
-    }
-    readonly version?: string
-  }
-  readonly jsonSchemaDialect?: string
-  readonly servers?: readonly Server[]
+      readonly name?: string | null
+      readonly identifier?: string | null
+      readonly url?: string | null
+    } | null
+    readonly version?: string | null
+  } | null
+  readonly jsonSchemaDialect?: string | null
+  readonly servers?: readonly Server[] | null
   readonly paths: PathItem
   readonly webhooks?: {
     readonly [k: string]: PathItem
-  }
-  readonly components?: Components
-  readonly security?: readonly { readonly [k: string]: readonly string[] }[]
-  readonly tags?: {
-    readonly name: string
-    readonly summary?: string
-    readonly description?: string
-    readonly externalDocs?: ExternalDocs
-    readonly parent?: string
-    readonly kind?: string
-  }[]
-  readonly externalDocs?: ExternalDocs
+  } | null
+  readonly components?: Components | null
+  readonly security?: readonly { readonly [k: string]: readonly string[] }[] | null
+  readonly tags?:
+    | {
+        readonly name: string
+        readonly summary?: string | null
+        readonly description?: string | null
+        readonly externalDocs?: ExternalDocs | null
+        readonly parent?: string | null
+        readonly kind?: string | null
+      }[]
+    | null
+  readonly externalDocs?: ExternalDocs | null
 }
 
 export type Components = {
   readonly schemas?: {
     readonly [k: string]: Schema
-  }
+  } | null
   readonly responses?: {
     readonly [k: string]: Responses
-  }
+  } | null
   readonly parameters?: {
     readonly [k: string]: Parameter
-  }
+  } | null
   readonly examples?: {
     readonly [k: string]:
       | {
-          readonly summary?: string
-          readonly description?: string
+          readonly summary?: string | null
+          readonly description?: string | null
           readonly dataValue?: unknown
-          readonly serializedValue?: string
-          readonly externalValue?: string
+          readonly serializedValue?: string | null
+          readonly externalValue?: string | null
           readonly value?: unknown
         }
       | Reference
-  }
+  } | null
   readonly requestBodies?: {
     readonly [k: string]: RequestBody
-  }
+  } | null
   readonly headers?: {
     readonly [k: string]: Header | Reference
-  }
+  } | null
   readonly securitySchemes?: {
     readonly [k: string]:
       | {
-          readonly type?: string
-          readonly description?: string
-          readonly name?: string
-          readonly in?: string
-          readonly scheme?: string
-          readonly bearerFormat?: string
-          readonly flows?: OAuthFlow
-          readonly password?: OAuthFlow
-          readonly clientCredentials?: OAuthFlow
-          readonly authorizationCode?: OAuthFlow
-          readonly deviceAuthorization?: OAuthFlow
-          readonly openIdConnectUrl?: string
-          readonly oauth2MetadataUrl?: string
-          readonly deprecated?: boolean
+          readonly type?: string | null
+          readonly description?: string | null
+          readonly name?: string | null
+          readonly in?: string | null
+          readonly scheme?: string | null
+          readonly bearerFormat?: string | null
+          readonly flows?: OAuthFlow | null
+          readonly password?: OAuthFlow | null
+          readonly clientCredentials?: OAuthFlow | null
+          readonly authorizationCode?: OAuthFlow | null
+          readonly deviceAuthorization?: OAuthFlow | null
+          readonly openIdConnectUrl?: string | null
+          readonly oauth2MetadataUrl?: string | null
+          readonly deprecated?: boolean | null
         }
       | Reference
-  }
+  } | null
   readonly links?: {
     readonly [k: string]: Link | Reference
-  }
+  } | null
   readonly callbacks?: {
     readonly [k: string]: Callbacks | Reference
-  }
+  } | null
   readonly pathItems?: {
     readonly [k: string]: PathItem
-  }
+  } | null
   readonly mediaTypes?: {
     readonly [k: string]: Media | Reference
-  }
+  } | null
 }
 
 type OAuthFlowDetail = {
-  readonly authorizationUrl?: string
-  readonly deviceAuthorizationUrl?: string
-  readonly tokenUrl?: string
-  readonly refreshUrl?: string
+  readonly authorizationUrl?: string | null
+  readonly deviceAuthorizationUrl?: string | null
+  readonly tokenUrl?: string | null
+  readonly refreshUrl?: string | null
   readonly scopes: {
     readonly [k: string]: string
   }
 }
 
 type OAuthFlow = {
-  readonly implicit?: OAuthFlowDetail
-  readonly password?: OAuthFlowDetail
-  readonly clientCredentials?: OAuthFlowDetail
-  readonly authorizationCode?: OAuthFlowDetail
-  readonly deviceAuthorization?: OAuthFlowDetail
+  readonly implicit?: OAuthFlowDetail | null
+  readonly password?: OAuthFlowDetail | null
+  readonly clientCredentials?: OAuthFlowDetail | null
+  readonly authorizationCode?: OAuthFlowDetail | null
+  readonly deviceAuthorization?: OAuthFlowDetail | null
 }
 
 export type OpenAPIPaths = {
@@ -274,68 +280,68 @@ type Ref =
 
 type Server = {
   readonly url: string
-  readonly description?: string
-  readonly name?: string
+  readonly description?: string | null
+  readonly name?: string | null
   readonly variables?: {
     readonly [k: string]: {
-      readonly enum?: readonly string[]
-      readonly default?: string
-      readonly description?: string
+      readonly enum?: readonly string[] | null
+      readonly default?: string | null
+      readonly description?: string | null
     }
-  }
+  } | null
 }
 
 export type Header = {
-  readonly description?: string
-  readonly required?: boolean
-  readonly deprecated?: boolean
+  readonly description?: string | null
+  readonly required?: boolean | null
+  readonly deprecated?: boolean | null
   readonly example?: unknown
   readonly examples?: {
     readonly [k: string]:
       | {
-          readonly summary?: string
-          readonly description?: string
+          readonly summary?: string | null
+          readonly description?: string | null
           readonly defaultValue?: unknown
-          readonly serializedValue?: string
-          readonly externalValue?: string
+          readonly serializedValue?: string | null
+          readonly externalValue?: string | null
           readonly value?: unknown
         }
       | Reference
-  }
-  style?: string
-  explode?: boolean
-  allowReserved?: boolean
-  schema?: Schema
-  content?: Content
+  } | null
+  style?: string | null
+  explode?: boolean | null
+  allowReserved?: boolean | null
+  schema?: Schema | null
+  content?: Content | null
 }
 
 export type Link = {
-  readonly operationRef?: string
-  readonly operationId?: string
+  readonly operationRef?: string | null
+  readonly operationId?: string | null
   readonly parameters?: {
     readonly [k: string]: unknown
-  }
+  } | null
   readonly requestBody?: unknown
-  readonly description?: string
-  readonly server?: Server
+  readonly description?: string | null
+  readonly server?: Server | null
 }
 
 export type Reference = {
-  readonly $ref?: Ref
-  readonly summary?: string
-  readonly description?: string
+  readonly $ref?: Ref | null
+  readonly summary?: string | null
+  readonly description?: string | null
 }
 
 export type Encoding = {
-  readonly contentType?: string
+  readonly contentType?: string | null
   readonly headers?: {
     readonly [k: string]: Header | Reference
-  }
+  } | null
   readonly encoding?: {
     readonly [k: string]: Encoding
-  }
-  readonly prefixEncoding?: Encoding
-  readonly itemEncoding?: Encoding
+  } | null
+  readonly prefixEncoding?: Encoding | null
+  readonly itemEncoding?: Encoding | null
 }
 
 export type Content = {
@@ -343,96 +349,98 @@ export type Content = {
 }
 
 export type PathItem = {
-  readonly $ref?: Ref
-  readonly summary?: string
-  readonly description?: string
-  readonly get?: Operation
-  readonly put?: Operation
-  readonly post?: Operation
-  readonly delete?: Operation
-  readonly options?: Operation
-  readonly head?: Operation
-  readonly patch?: Operation
-  readonly trace?: Operation
-  readonly query?: Operation
+  readonly $ref?: Ref | null
+  readonly summary?: string | null
+  readonly description?: string | null
+  readonly get?: Operation | null
+  readonly put?: Operation | null
+  readonly post?: Operation | null
+  readonly delete?: Operation | null
+  readonly options?: Operation | null
+  readonly head?: Operation | null
+  readonly patch?: Operation | null
+  readonly trace?: Operation | null
+  readonly query?: Operation | null
   readonly additionalOperations?: {
     readonly [k: string]: Operation
-  }
-  readonly servers?: readonly Server[]
-  readonly parameters?: readonly (Parameter | Reference)[]
+  } | null
+  readonly servers?: readonly Server[] | null
+  readonly parameters?: readonly (Parameter | Reference)[] | null
 }
 
 export type Operation = {
-  readonly tags?: readonly string[]
-  readonly summary?: string
-  readonly description?: string
+  readonly tags?: readonly string[] | null
+  readonly summary?: string | null
+  readonly description?: string | null
   readonly externalDocs?: {
-    readonly description?: string
+    readonly description?: string | null
     readonly url: string
-  }
-  readonly operationId?: string
-  readonly parameters?: readonly (Parameter | Reference)[]
-  readonly requestBody?: RequestBody | Reference
+  } | null
+  readonly operationId?: string | null
+  readonly parameters?: readonly (Parameter | Reference)[] | null
+  readonly requestBody?: RequestBody | Reference | null
   // Optional since OpenAPI 3.1: an operation may describe a request alone.
   readonly responses?: {
     readonly [k: string]: Responses
-  }
+  } | null
   readonly callbacks?: {
     readonly [k: string]: Callbacks | Reference
-  }
-  readonly deprecated?: boolean
-  readonly security?: readonly { readonly [scheme: string]: readonly string[] }[]
-  readonly servers?: readonly {
-    readonly url: string
-    readonly description?: string
-    readonly variables?: {
-      readonly [k: string]: {
-        readonly enum?: readonly string[]
-        readonly default?: string
-        readonly description?: string
-      }
-    }
-  }[]
-  readonly 'x-pagination'?: boolean
+  } | null
+  readonly deprecated?: boolean | null
+  readonly security?: readonly { readonly [scheme: string]: readonly string[] }[] | null
+  readonly servers?:
+    | readonly {
+        readonly url: string
+        readonly description?: string | null
+        readonly variables?: {
+          readonly [k: string]: {
+            readonly enum?: readonly string[] | null
+            readonly default?: string | null
+            readonly description?: string | null
+          }
+        } | null
+      }[]
+    | null
+  readonly 'x-pagination'?: boolean | null
 }
 
 export type Responses = {
-  readonly $ref?: Ref
-  readonly summary?: string
-  readonly description?: string
-  readonly content?: Content
+  readonly $ref?: Ref | null
+  readonly summary?: string | null
+  readonly description?: string | null
+  readonly content?: Content | null
   readonly headers?: {
     readonly [k: string]: Header | Reference
-  }
+  } | null
   readonly links?: {
     readonly [k: string]: Link | Reference
-  }
+  } | null
 }
 
 type Discriminator = {
-  readonly propertyName?: string
+  readonly propertyName?: string | null
   readonly mapping?: {
     readonly [k: string]: string
-  }
-  readonly defaultMapping?: string
+  } | null
+  readonly defaultMapping?: string | null
 }
 
 type ExternalDocs = {
   readonly url: string
-  readonly description?: string
+  readonly description?: string | null
 }
 
 export type Schema = {
-  readonly discriminator?: Discriminator
+  readonly discriminator?: Discriminator | null
   readonly xml?: {
-    readonly nodeType?: string
-    readonly name?: string
-    readonly namespace?: string
-    readonly prefix?: string
-    readonly attribute?: boolean
-    readonly wrapped?: boolean
-  }
-  readonly externalDocs?: ExternalDocs
+    readonly nodeType?: string | null
+    readonly name?: string | null
+    readonly namespace?: string | null
+    readonly prefix?: string | null
+    readonly attribute?: boolean | null
+    readonly wrapped?: boolean | null
+  } | null
+  readonly externalDocs?: ExternalDocs | null
   readonly example?: unknown
   /** An array of values in OpenAPI 3.1 / JSON Schema 2020-12; the keyed map is the 3.0 shape. */
   readonly examples?:
@@ -440,96 +448,93 @@ export type Schema = {
     | {
         readonly [k: string]:
           | {
-              readonly summary?: string
-              readonly description?: string
+              readonly summary?: string | null
+              readonly description?: string | null
               readonly defaultValue?: unknown
-              readonly serializedValue?: string
-              readonly externalValue?: string
+              readonly serializedValue?: string | null
+              readonly externalValue?: string | null
               readonly value?: unknown
             }
           | Reference
       }
-  readonly title?: string
-  readonly name?: string
-  readonly description?: string
-  readonly type?: Type | [Type, ...Type[]]
-  readonly format?: Format
-  readonly pattern?: string
-  readonly minLength?: number
-  readonly maxLength?: number
-  readonly minimum?: number
-  readonly maximum?: number
-  readonly exclusiveMinimum?: number | boolean
-  readonly exclusiveMaximum?: number | boolean
-  readonly multipleOf?: number
-  readonly minItems?: number
-  readonly maxItems?: number
-  readonly uniqueItems?: boolean
-  readonly minProperties?: number
-  readonly maxProperties?: number
+    | null
+  readonly title?: string | null
+  readonly name?: string | null
+  readonly description?: string | null
+  readonly type?: Type | [Type, ...Type[]] | null
+  readonly format?: Format | null
+  readonly pattern?: string | null
+  readonly minLength?: number | null
+  readonly maxLength?: number | null
+  readonly minimum?: number | null
+  readonly maximum?: number | null
+  readonly exclusiveMinimum?: number | boolean | null
+  readonly exclusiveMaximum?: number | boolean | null
+  readonly multipleOf?: number | null
+  readonly minItems?: number | null
+  readonly maxItems?: number | null
+  readonly uniqueItems?: boolean | null
+  readonly minProperties?: number | null
+  readonly maxProperties?: number | null
   readonly default?: unknown
   readonly properties?: {
     readonly [k: string]: Schema
-  }
-  readonly required?: readonly string[]
+  } | null
+  readonly required?: readonly string[] | null
   /**
    * JSON Schema 2020-12 §10.3.1.2: `items` may be a schema, a tuple of schemas
    * (Draft-04 compat), or a boolean schema (`true` = any item allowed,
    * `false` = no trailing items / length cap). Boolean form is exercised when
    * paired with `prefixItems` to enforce a strict tuple shape.
    */
-  readonly items?: Schema | readonly Schema[] | boolean
+  readonly items?: Schema | readonly Schema[] | boolean | null
   /** JSON Schema 2020-12: Tuple validation */
-  readonly prefixItems?: readonly Schema[]
-  readonly enum?: readonly (
-    | string
-    | number
-    | boolean
+  readonly prefixItems?: readonly Schema[] | null
+  readonly enum?:
+    | readonly (string | number | boolean | null | readonly (string | number | boolean | null)[])[]
     | null
-    | readonly (string | number | boolean | null)[]
-  )[]
-  readonly nullable?: boolean
-  readonly readOnly?: boolean
-  readonly writeOnly?: boolean
-  readonly deprecated?: boolean
-  readonly additionalProperties?: Schema | boolean
-  readonly $ref?: Ref
-  readonly oneOf?: readonly Schema[]
-  readonly allOf?: readonly Schema[]
-  readonly anyOf?: readonly Schema[]
-  readonly not?: Schema
+  readonly nullable?: boolean | null
+  readonly readOnly?: boolean | null
+  readonly writeOnly?: boolean | null
+  readonly deprecated?: boolean | null
+  readonly additionalProperties?: Schema | boolean | null
+  readonly $ref?: Ref | null
+  readonly oneOf?: readonly Schema[] | null
+  readonly allOf?: readonly Schema[] | null
+  readonly anyOf?: readonly Schema[] | null
+  readonly not?: Schema | null
   readonly const?: unknown
   readonly patternProperties?: {
     readonly [k: string]: Schema
-  }
-  readonly propertyNames?: Schema
+  } | null
+  readonly propertyNames?: Schema | null
   readonly dependentRequired?: {
     readonly [k: string]: readonly string[]
-  }
+  } | null
   // Vendor extensions for custom validation messages (OpenAPI Generator compatible).
   // Per-slot precedence: x-<keyword>-message > x-error-message > Zod default.
   // See `helper/zod.ts#messageFor` for the resolution chain.
-  readonly 'x-error-message'?: string
-  readonly 'x-length-message'?: string
-  readonly 'x-pattern-message'?: string // string `pattern` only
-  readonly 'x-minimum-message'?: string // numeric `minimum` (inclusive) only
-  readonly 'x-maximum-message'?: string // numeric `maximum` (inclusive) only
-  readonly 'x-exclusiveMinimum-message'?: string // numeric `exclusiveMinimum` (>)
-  readonly 'x-exclusiveMaximum-message'?: string // numeric `exclusiveMaximum` (<)
-  readonly 'x-multipleOf-message'?: string
-  readonly 'x-dependentRequired-message'?: string
+  readonly 'x-error-message'?: string | null
+  readonly 'x-length-message'?: string | null
+  readonly 'x-pattern-message'?: string | null // string `pattern` only
+  readonly 'x-minimum-message'?: string | null // numeric `minimum` (inclusive) only
+  readonly 'x-maximum-message'?: string | null // numeric `maximum` (inclusive) only
+  readonly 'x-exclusiveMinimum-message'?: string | null // numeric `exclusiveMinimum` (>)
+  readonly 'x-exclusiveMaximum-message'?: string | null // numeric `exclusiveMaximum` (<)
+  readonly 'x-multipleOf-message'?: string | null
+  readonly 'x-dependentRequired-message'?: string | null
   /**
    * Overrides the validation message for `dependentSchemas` violations
    * (JSON Schema 2020-12 §10.2.2.4). The inner sub-schema's `code` / `path`
    * / `expected` are preserved; only `message` is replaced. Falls back to
    * `x-error-message`.
    */
-  readonly 'x-dependentSchemas-message'?: string
-  readonly 'x-propertyNames-message'?: string
-  readonly 'x-allOf-message'?: string
-  readonly 'x-anyOf-message'?: string
-  readonly 'x-oneOf-message'?: string
-  readonly 'x-not-message'?: string
+  readonly 'x-dependentSchemas-message'?: string | null
+  readonly 'x-propertyNames-message'?: string | null
+  readonly 'x-allOf-message'?: string | null
+  readonly 'x-anyOf-message'?: string | null
+  readonly 'x-oneOf-message'?: string | null
+  readonly 'x-not-message'?: string | null
   /**
    * Semantic alias for the implication pattern (`A → B`) encoded as
    * `anyOf:[{not:A},{required:B}]`. Takes precedence over `x-anyOf-message`
@@ -537,37 +542,37 @@ export type Schema = {
    * documentation aid — explicitly marking the schema author's intent — and
    * is silently ignored on schemas without `anyOf`.
    */
-  readonly 'x-implication-message'?: string
-  readonly 'x-required-message'?: string
-  readonly 'x-additionalProperties-message'?: string
-  readonly 'x-uniqueItems-message'?: string
-  readonly 'x-const-message'?: string
-  readonly 'x-enum-message'?: string
-  readonly 'x-minLength-message'?: string // string minLength
-  readonly 'x-maxLength-message'?: string // string maxLength
-  readonly 'x-contentMediaType-message'?: string // file mime
-  readonly 'x-minItems-message'?: string // array minItems
-  readonly 'x-maxItems-message'?: string // array maxItems
-  readonly 'x-minProperties-message'?: string // object minProperties
-  readonly 'x-maxProperties-message'?: string // object maxProperties
-  readonly 'x-patternProperties-message'?: string // object patternProperties
-  readonly 'x-contains-message'?: string // array contains (type-match presence)
-  readonly 'x-minContains-message'?: string // array minContains (count lower bound)
-  readonly 'x-maxContains-message'?: string // array maxContains (count upper bound)
+  readonly 'x-implication-message'?: string | null
+  readonly 'x-required-message'?: string | null
+  readonly 'x-additionalProperties-message'?: string | null
+  readonly 'x-uniqueItems-message'?: string | null
+  readonly 'x-const-message'?: string | null
+  readonly 'x-enum-message'?: string | null
+  readonly 'x-minLength-message'?: string | null // string minLength
+  readonly 'x-maxLength-message'?: string | null // string maxLength
+  readonly 'x-contentMediaType-message'?: string | null // file mime
+  readonly 'x-minItems-message'?: string | null // array minItems
+  readonly 'x-maxItems-message'?: string | null // array maxItems
+  readonly 'x-minProperties-message'?: string | null // object minProperties
+  readonly 'x-maxProperties-message'?: string | null // object maxProperties
+  readonly 'x-patternProperties-message'?: string | null // object patternProperties
+  readonly 'x-contains-message'?: string | null // array contains (type-match presence)
+  readonly 'x-minContains-message'?: string | null // array minContains (count lower bound)
+  readonly 'x-maxContains-message'?: string | null // array maxContains (count upper bound)
   // Slot absent → `ctx.addIssue` omits `message` → Zod's built-in default
   // ('Invalid input') is used, picking up future locale config automatically.
-  readonly 'x-properties-message'?: string // failed per-property validation in a typeless object
-  readonly 'x-prefixItems-message'?: string // failed tuple position validation
-  readonly 'x-items-message'?: string // failed trailing items validation (incl. `items: false`)
-  readonly 'x-unevaluatedProperties-message'?: string // unevaluatedProperties violation
-  readonly 'x-unevaluatedItems-message'?: string // unevaluatedItems violation
-  readonly 'x-if-message'?: string // failed `then`/`else` branch under `if` (shared fallback)
-  readonly 'x-then-message'?: string // failed `then` branch (overrides x-if-message for then)
-  readonly 'x-else-message'?: string // failed `else` branch (overrides x-if-message for else)
-  readonly $comment?: string
-  readonly contains?: Schema
-  readonly minContains?: number
-  readonly maxContains?: number
+  readonly 'x-properties-message'?: string | null // failed per-property validation in a typeless object
+  readonly 'x-prefixItems-message'?: string | null // failed tuple position validation
+  readonly 'x-items-message'?: string | null // failed trailing items validation (incl. `items: false`)
+  readonly 'x-unevaluatedProperties-message'?: string | null // unevaluatedProperties violation
+  readonly 'x-unevaluatedItems-message'?: string | null // unevaluatedItems violation
+  readonly 'x-if-message'?: string | null // failed `then`/`else` branch under `if` (shared fallback)
+  readonly 'x-then-message'?: string | null // failed `then` branch (overrides x-if-message for then)
+  readonly 'x-else-message'?: string | null // failed `else` branch (overrides x-if-message for else)
+  readonly $comment?: string | null
+  readonly contains?: Schema | null
+  readonly minContains?: number | null
+  readonly maxContains?: number | null
   readonly contentEncoding?:
     | 'base64'
     | 'base64url'
@@ -575,31 +580,32 @@ export type Schema = {
     | '7bit'
     | '8bit'
     | 'quoted-printable'
-  readonly contentMediaType?: string
-  readonly contentSchema?: Schema
-  readonly dependentSchemas?: { readonly [k: string]: Schema }
-  readonly if?: Schema | boolean
-  readonly then?: Schema | boolean
-  readonly else?: Schema | boolean
-  readonly unevaluatedProperties?: boolean | Schema
-  readonly unevaluatedItems?: boolean | Schema
+    | null
+  readonly contentMediaType?: string | null
+  readonly contentSchema?: Schema | null
+  readonly dependentSchemas?: { readonly [k: string]: Schema } | null
+  readonly if?: Schema | boolean | null
+  readonly then?: Schema | boolean | null
+  readonly else?: Schema | boolean | null
+  readonly unevaluatedProperties?: boolean | Schema | null
+  readonly unevaluatedItems?: boolean | Schema | null
   // JSON Schema 2020-12 Core meta keywords (pass-through to .openapi())
   // These have no validation effect — they're documentation/identification only.
-  readonly $schema?: string
-  readonly $id?: string
-  readonly $anchor?: string
-  readonly $dynamicAnchor?: string
-  readonly $dynamicRef?: string
-  readonly $vocabulary?: { readonly [k: string]: boolean }
-  readonly $defs?: { readonly [k: string]: Schema }
-  readonly 'x-brand'?: string
-  readonly 'x-trim'?: boolean
-  readonly 'x-toLowerCase'?: boolean
-  readonly 'x-toUpperCase'?: boolean
-  readonly 'x-lowercase'?: boolean
-  readonly 'x-uppercase'?: boolean
-  readonly 'x-normalize'?: 'NFC' | 'NFD' | 'NFKC' | 'NFKD'
-  readonly 'x-coerce'?: boolean
+  readonly $schema?: string | null
+  readonly $id?: string | null
+  readonly $anchor?: string | null
+  readonly $dynamicAnchor?: string | null
+  readonly $dynamicRef?: string | null
+  readonly $vocabulary?: { readonly [k: string]: boolean } | null
+  readonly $defs?: { readonly [k: string]: Schema } | null
+  readonly 'x-brand'?: string | null
+  readonly 'x-trim'?: boolean | null
+  readonly 'x-toLowerCase'?: boolean | null
+  readonly 'x-toUpperCase'?: boolean | null
+  readonly 'x-lowercase'?: boolean | null
+  readonly 'x-uppercase'?: boolean | null
+  readonly 'x-normalize'?: 'NFC' | 'NFD' | 'NFKC' | 'NFKD' | null
+  readonly 'x-coerce'?: boolean | null
   /**
    * Opt into `z.stringbool()` for boolean schemas. Use `true` for the default
    * truthy/falsy lists, or pass an object to customize. Beside it, `x-coerce`
@@ -609,35 +615,36 @@ export type Schema = {
   readonly 'x-stringbool'?:
     | true
     | {
-        readonly truthy?: readonly string[]
-        readonly falsy?: readonly string[]
-        readonly case?: 'sensitive' | 'insensitive'
+        readonly truthy?: readonly string[] | null
+        readonly falsy?: readonly string[] | null
+        readonly case?: 'sensitive' | 'insensitive' | null
       }
-  readonly 'x-emailPattern'?: 'html5' | 'rfc5322' | 'unicode'
-  readonly 'x-emailRegex'?: string
-  readonly 'x-uuidVersion'?: 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v7' | 'v8'
-  readonly 'x-urlHostname'?: string
-  readonly 'x-urlProtocol'?: string
-  readonly 'x-urlNormalize'?: boolean
-  readonly 'x-isoPrecision'?: number
-  readonly 'x-isoOffset'?: boolean
-  readonly 'x-isoLocal'?: boolean
-  readonly 'x-macDelimiter'?: string
-  readonly 'x-jwtAlg'?: string
-  readonly 'x-hashAlg'?: 'sha1' | 'sha256' | 'sha384' | 'sha512' | 'md5'
-  readonly 'x-hashEnc'?: 'hex' | 'base64' | 'base64url'
+    | null
+  readonly 'x-emailPattern'?: 'html5' | 'rfc5322' | 'unicode' | null
+  readonly 'x-emailRegex'?: string | null
+  readonly 'x-uuidVersion'?: 'v1' | 'v2' | 'v3' | 'v4' | 'v5' | 'v6' | 'v7' | 'v8' | null
+  readonly 'x-urlHostname'?: string | null
+  readonly 'x-urlProtocol'?: string | null
+  readonly 'x-urlNormalize'?: boolean | null
+  readonly 'x-isoPrecision'?: number | null
+  readonly 'x-isoOffset'?: boolean | null
+  readonly 'x-isoLocal'?: boolean | null
+  readonly 'x-macDelimiter'?: string | null
+  readonly 'x-jwtAlg'?: string | null
+  readonly 'x-hashAlg'?: 'sha1' | 'sha256' | 'sha384' | 'sha512' | 'md5' | null
+  readonly 'x-hashEnc'?: 'hex' | 'base64' | 'base64url' | null
   readonly 'x-catch'?: unknown
   readonly 'x-prefault'?: unknown
-  readonly 'x-readonly'?: boolean
-  readonly 'x-includes'?: string
-  readonly 'x-startsWith'?: string
-  readonly 'x-endsWith'?: string
+  readonly 'x-readonly'?: boolean | null
+  readonly 'x-includes'?: string | null
+  readonly 'x-startsWith'?: string | null
+  readonly 'x-endsWith'?: string | null
   // Custom validation. Complete `.refine(...)` / `.superRefine(...)` chain
   // fragment string appended to the schema verbatim. Multiple checks are
   // written as a chain: `.refine(...).refine(...)`. Paste Zod docs examples
   // directly.
-  readonly 'x-refine'?: string
-  readonly 'x-superRefine'?: string
+  readonly 'x-refine'?: string | null
+  readonly 'x-superRefine'?: string | null
   /**
    * Bidirectional codec. The value is a complete `z.codec(...)` expression
    * string and replaces the base schema verbatim. Authors can paste the Zod
@@ -652,78 +659,78 @@ export type Schema = {
    *
    * @see https://zod.dev/codecs
    */
-  readonly 'x-codec'?: string
+  readonly 'x-codec'?: string | null
   // Pre-validation normalization. The value is a complete `z.preprocess(...)`
   // expression string and replaces the base schema verbatim (same convention
   // as x-codec). Paste Zod docs example directly.
-  readonly 'x-preprocess'?: string
+  readonly 'x-preprocess'?: string | null
   // Post-validation transform. The value is a complete Zod expression string
   // (e.g. `z.string().transform((val) => ...)`) and replaces the base schema
   // verbatim (same convention as x-codec).
-  readonly 'x-transform'?: string
+  readonly 'x-transform'?: string | null
   // Schema-level pipe. The value is a complete Zod expression string (e.g.
   // `z.string().pipe(z.number())`) and replaces the base schema verbatim
   // (same convention as x-codec).
-  readonly 'x-pipe'?: string
+  readonly 'x-pipe'?: string | null
 }
 
 export type Parameter = {
-  readonly $ref?: Ref
+  readonly $ref?: Ref | null
   readonly name: string
   readonly in: 'path' | 'query' | 'header' | 'cookie'
-  readonly description?: string
-  readonly required?: boolean
-  readonly deprecated?: boolean
-  readonly allowEmptyValue?: boolean
-  readonly style?: string
-  readonly explode?: boolean
-  readonly allowReserved?: boolean
-  readonly schema?: Schema
-  readonly content?: Content
+  readonly description?: string | null
+  readonly required?: boolean | null
+  readonly deprecated?: boolean | null
+  readonly allowEmptyValue?: boolean | null
+  readonly style?: string | null
+  readonly explode?: boolean | null
+  readonly allowReserved?: boolean | null
+  readonly schema?: Schema | null
+  readonly content?: Content | null
   readonly example?: unknown
   readonly examples?: {
     readonly [k: string]:
       | {
-          readonly summary?: string
-          readonly description?: string
+          readonly summary?: string | null
+          readonly description?: string | null
           readonly defaultValue?: unknown
-          readonly serializedValue?: string
-          readonly externalValue?: string
+          readonly serializedValue?: string | null
+          readonly externalValue?: string | null
           readonly value?: unknown
         }
       | Reference
-  }
+  } | null
 }
 
 export type RequestBody = {
-  readonly description?: string
+  readonly description?: string | null
   readonly content?: {
     readonly [k: string]: Media | Reference
-  }
-  readonly required?: boolean
+  } | null
+  readonly required?: boolean | null
 }
 
 export type Media = {
   readonly schema: Schema
-  readonly itemSchema?: Schema
+  readonly itemSchema?: Schema | null
   readonly example?: unknown
   readonly examples?: {
     readonly [k: string]:
       | {
-          readonly summary?: string
-          readonly description?: string
+          readonly summary?: string | null
+          readonly description?: string | null
           readonly defaultValue?: unknown
-          readonly serializedValue?: string
-          readonly externalValue?: string
+          readonly serializedValue?: string | null
+          readonly externalValue?: string | null
           readonly value?: unknown
         }
       | Reference
-  }
+  } | null
   readonly encoding?: {
     readonly [k: string]: Encoding
-  }
-  readonly prefixEncoding?: Encoding
-  readonly itemEncoding?: Encoding
+  } | null
+  readonly prefixEncoding?: Encoding | null
+  readonly itemEncoding?: Encoding | null
 }
 
 export type Callbacks = {

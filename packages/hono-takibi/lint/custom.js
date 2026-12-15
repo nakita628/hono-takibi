@@ -12,6 +12,9 @@
 //   custom/function-declaration a module-level function is a `function` declaration, not an
 //                              anonymous function bound to a const (an annotated const keeps its
 //                              contextual type and is allowed)
+//   custom/no-single-use-wrapper a private module-level function that returns one short
+//                              expression and is named in one place is written where it is used. A comment
+//                              above it, a type guard and an Effect program each keep it
 //   custom/predicate-is-name   a pure boolean predicate reads as a question: `is*`,
 //                              `has*` or `can*`
 //   custom/no-effect-run       `Effect.runPromise` and friends appear only where the program
@@ -75,6 +78,9 @@ const EFFECT_RUNNERS = new Set([
   'runFork',
   'runCallback',
 ])
+// The lines a returned expression may span and still be a step to write where it is used.
+// A longer one is a function of its own, even when it is one `return`.
+const WRAPPER_MAX_LINES = 3
 const FUNCTION_TYPES = new Set([
   'FunctionDeclaration',
   'FunctionExpression',
@@ -177,10 +183,6 @@ function packageOf(specifier) {
   return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0]
 }
 
-function isBareSpecifier(specifier) {
-  return !specifier.startsWith('.') && !specifier.startsWith('/') && !specifier.startsWith('node:')
-}
-
 /** Every identifier a binding pattern declares. */
 function bindingsOf(pattern) {
   if (!pattern) return []
@@ -218,14 +220,6 @@ function outermostPipe(node) {
   return node
 }
 
-function isExpectCall(node) {
-  return (
-    node.type === 'CallExpression' &&
-    node.callee.type === 'Identifier' &&
-    node.callee.name === 'expect'
-  )
-}
-
 /** The partial question an `expect(...)` argument asks, if it asks one: `includes`, `some`, ... */
 function partialQuestionOf(node) {
   if (!node) return null
@@ -243,18 +237,6 @@ function partialQuestionOf(node) {
     return node.callee.property.name
   }
   return null
-}
-
-function declarationOf(statement) {
-  return statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
-}
-
-function isAnonymousFunctionInit(init) {
-  return (
-    init !== null &&
-    init !== undefined &&
-    (init.type === 'ArrowFunctionExpression' || init.type === 'FunctionExpression')
-  )
 }
 
 // A function whose every `return` yields a boolean literal or a comparison — the shape a
@@ -296,6 +278,26 @@ function returnedAsIs(node) {
       parent.type === 'ParenthesizedExpression') &&
     returnedAsIs(parent)
   )
+}
+
+// The call a `.pipe(...)` chain starts from: `Effect.gen(...).pipe(a).pipe(b)` is `Effect.gen(...)`.
+function pipeSource(node) {
+  return node.type === 'CallExpression' &&
+    node.callee.type === 'MemberExpression' &&
+    !node.callee.computed &&
+    node.callee.property.name === 'pipe'
+    ? pipeSource(node.callee.object)
+    : node
+}
+
+// Whether an identifier names a binding, not a member or a key that happens to be spelled alike.
+function isBindingReference(node) {
+  const { parent } = node
+  if (parent.type === 'FunctionDeclaration' && parent.id === node) return false
+  if (parent.type === 'MemberExpression' && parent.property === node && !parent.computed) {
+    return false
+  }
+  return !(parent.type === 'Property' && parent.key === node && !parent.shorthand)
 }
 
 export default {
@@ -429,16 +431,74 @@ export default {
         return {
           Program(node) {
             for (const statement of node.body) {
-              const declaration = declarationOf(statement)
+              const declaration =
+                statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement
               if (declaration?.type !== 'VariableDeclaration') continue
               for (const declarator of declaration.declarations) {
                 if (declarator.id.type !== 'Identifier' || declarator.id.typeAnnotation) continue
-                if (!isAnonymousFunctionInit(declarator.init)) continue
+                const type = declarator.init?.type
+                if (type !== 'ArrowFunctionExpression' && type !== 'FunctionExpression') continue
                 context.report({
                   node: declarator.id,
                   message: `Declare \`${declarator.id.name}\` as \`function ${declarator.id.name}(...) { ... }\`. A named declaration reads as what it is, hoists, and shows up by name in stack traces; an anonymous function bound to a const is only warranted when the const carries a contextual type annotation.`,
                 })
               }
+            }
+          },
+        }
+      },
+    },
+    // Purpose: keep a step that is one short expression where it is used. A private function
+    //          that returns three lines or fewer and is named in one place gives the reader a
+    //          jump and nothing else.
+    //          A comment above it says why it has a name, a type guard narrows only as a
+    //          function, and an Effect program is a named function by `effect-gen-return`.
+    // NG:      function makeFullPath(base: string, path: string) { return `${base}${path}` }
+    //          const fullPath = makeFullPath(options.basePath, samplePath)
+    // OK:      const fullPath = `${options.basePath}${samplePath}`
+    // OK:      /** Headers curl sets by itself. */
+    //          function isReservedHeader(name: string) { return RESERVED.includes(name) }
+    // OK:      function isParameter(value: unknown): value is Parameter { return isRecord(value) }
+    // OK:      function load(path: string) { return Effect.gen(function* () { ... }) }
+    'no-single-use-wrapper': {
+      meta: {
+        docs: {
+          description: 'a short one-expression private function used once is written inline',
+        },
+      },
+      create(context) {
+        if (isTestPath(filenameOf(context))) return {}
+        const wrappers = new Map()
+        const uses = new Map()
+        return {
+          Program(node) {
+            for (const statement of node.body) {
+              if (statement.type !== 'FunctionDeclaration' || !statement.id) continue
+              const [only] = statement.body.body
+              if (statement.body.body.length !== 1 || only.type !== 'ReturnStatement') continue
+              if (!only.argument) continue
+              const { start, end } = only.argument.loc
+              if (end.line - start.line >= WRAPPER_MAX_LINES) continue
+              if (statement.returnType?.typeAnnotation?.type === 'TSTypePredicate') continue
+              const source = pipeSource(only.argument)
+              if (source.type === 'CallExpression' && effectMember(source.callee) === 'gen') {
+                continue
+              }
+              if (context.sourceCode.getCommentsBefore(statement).length > 0) continue
+              wrappers.set(statement.id.name, statement.id)
+            }
+          },
+          Identifier(node) {
+            if (!isBindingReference(node)) return
+            uses.set(node.name, (uses.get(node.name) ?? 0) + 1)
+          },
+          'Program:exit'() {
+            for (const [name, id] of wrappers) {
+              if (uses.get(name) !== 1) continue
+              context.report({
+                node: id,
+                message: `\`${name}\` is one short expression and is used in one place: write the expression there. If the name says something the expression does not, say it in a comment above the function and it stays.`,
+              })
             }
           },
         }
@@ -552,7 +612,7 @@ export default {
         if (isTestPath(filename) || !SHIPPED_FILE.test(filename.replaceAll('\\', '/'))) return {}
         function check(source) {
           if (source?.type !== 'Literal' || typeof source.value !== 'string') return
-          if (!isBareSpecifier(source.value)) return
+          if (['.', '/', 'node:'].some((prefix) => source.value.startsWith(prefix))) return
           const name = packageOf(source.value)
           if (DECLARED.has(name)) return
           context.report({
@@ -588,7 +648,7 @@ export default {
         if (!isTestPath(filenameOf(context))) return {}
         return {
           CallExpression(node) {
-            if (isExpectCall(node)) {
+            if (node.callee.type === 'Identifier' && node.callee.name === 'expect') {
               const question = partialQuestionOf(node.arguments[0])
               if (question) {
                 context.report({

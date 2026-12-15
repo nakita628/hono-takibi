@@ -26,7 +26,9 @@ export function mediaTypes(
   },
 ) {
   return Effect.gen(function* () {
-    if (!mediaTypes) return yield* new GenerateError({ message: 'No mediaTypes found' })
+    if (mediaTypes === undefined || mediaTypes === null) {
+      return yield* new GenerateError({ message: 'No mediaTypes found' })
+    }
     const keys = Object.keys(mediaTypes)
     if (keys.length === 0) return 'No mediaTypes found'
     // `readonly` reaches the schema, where it is put on the objects and arrays alone.
@@ -39,7 +41,7 @@ export function mediaTypes(
             const v = mediaTypes[k]
             const name = toIdentifierPascalCase(ensureSuffix(k, 'MediaTypeSchema'))
             const filePath = path.join(outDir, `${uncapitalize(k)}.ts`)
-            if (isRecord(v) && '$ref' in v && v.$ref) {
+            if (isRecord(v) && '$ref' in v && typeof v.$ref === 'string') {
               const refKey = v.$ref.split('/').at(-1) ?? ''
               const refName = toIdentifierPascalCase(ensureSuffix(refKey, 'MediaTypeSchema'))
               const body = `export const ${name} = ${refName}\n`
@@ -79,7 +81,7 @@ export function mediaTypes(
       .map((k) => {
         const v = mediaTypes[k]
         const name = toIdentifierPascalCase(ensureSuffix(k, 'MediaTypeSchema'))
-        if (isRecord(v) && '$ref' in v && v.$ref) {
+        if (isRecord(v) && '$ref' in v && typeof v.$ref === 'string') {
           const refKey = v.$ref.split('/').at(-1) ?? ''
           const refName = toIdentifierPascalCase(ensureSuffix(refKey, 'MediaTypeSchema'))
           return `export const ${name} = ${refName}`

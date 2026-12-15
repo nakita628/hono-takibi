@@ -590,7 +590,10 @@ function makeSerializedParam(param: Parameter) {
           const examplesEntry = isExamplesInput(mediaExamples)
             ? `"examples":${makeExamples(mediaExamples)}`
             : undefined
-          const mediaEntries = examplesEntry ? [...restEntries, examplesEntry] : restEntries
+          const mediaEntries =
+            examplesEntry !== undefined && examplesEntry !== ''
+              ? [...restEntries, examplesEntry]
+              : restEntries
           return `${JSON.stringify(mediaType)}:{${mediaEntries.join(',')}}`
         })
         return `"content":{${media.join(',')}}`
@@ -619,7 +622,7 @@ export function conformDefault(
 ): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
   if (value === undefined) return { ok: false }
   if (value === null) return { ok: true, value }
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     const target = reading.has(schema.$ref) ? undefined : resolveSchemaRef(schema.$ref, schemas)
     if (target === undefined) return { ok: true, value }
     const { $ref: _ref, default: _default, ...beside } = schema
@@ -633,7 +636,7 @@ export function conformDefault(
   // The members of an `allOf` all have to take the value, each reading what the one before
   // handed on; what is written beside them is read last. A `default` beside
   // `allOf: [{ $ref }]` is thereby read against the component (#394).
-  if (schema.allOf !== undefined && schema.allOf.length > 0) {
+  if (schema.allOf !== undefined && schema.allOf !== null && schema.allOf.length > 0) {
     const { allOf, default: _default, ...beside } = schema
     return [...allOf, beside].reduce<ReturnType<typeof conformDefault>>(
       (read, member) => (read.ok ? conformDefault(member, read.value, schemas, reading) : read),
@@ -646,20 +649,20 @@ export function conformDefault(
   // is read by what is written beside them, when that says what the value is; otherwise it
   // is not a value of the union (`'create_time,id'` for an enum or a list of it, Elasticsearch).
   const branches = schema.oneOf ?? schema.anyOf
-  if (branches !== undefined && branches.length > 0) {
+  if (branches !== undefined && branches !== null && branches.length > 0) {
     const read = branches.map((branch) => conformDefault(branch, value, schemas, reading))
     const taken =
       read.find((result) => result.ok && result.value === value) ?? read.find((result) => result.ok)
     if (taken !== undefined) return taken
     const { oneOf: _oneOf, anyOf: _anyOf, default: _default, ...beside } = schema
     const isTyped =
-      beside.type !== undefined ||
-      beside.enum !== undefined ||
+      (beside.type !== undefined && beside.type !== null) ||
+      (beside.enum !== undefined && beside.enum !== null) ||
       beside.const !== undefined ||
-      beside.allOf !== undefined
+      (beside.allOf !== undefined && beside.allOf !== null)
     return isTyped ? conformDefault(beside, value, schemas, reading) : { ok: false }
   }
-  if (schema.enum !== undefined) {
+  if (schema.enum !== undefined && schema.enum !== null) {
     return schema.enum.some((member) => member === value) ? { ok: true, value } : { ok: false }
   }
   if (schema.const !== undefined) {
@@ -675,7 +678,7 @@ export function conformDefault(
       : Array.isArray(schema.type)
         ? schema.type
         : [schema.type]
-  ).filter((typeName) => typeName !== undefined && typeName !== 'null')
+  ).filter((typeName) => typeName !== undefined && typeName !== null && typeName !== 'null')
   if (types.length === 0) return { ok: true, value }
   const read = (type: Type): { readonly ok: true; readonly value: unknown } | undefined => {
     if (type === 'boolean') {
@@ -706,7 +709,12 @@ export function conformDefault(
     if (type === 'array') {
       if (!Array.isArray(value)) return undefined
       const items = schema.items
-      if (items === undefined || typeof items === 'boolean' || isSchemaArray(items)) {
+      if (
+        items === undefined ||
+        items === null ||
+        typeof items === 'boolean' ||
+        isSchemaArray(items)
+      ) {
         return { ok: true, value }
       }
       const readItems = value.map((item) => conformDefault(items, item, schemas, reading))
@@ -724,6 +732,7 @@ export function conformDefault(
       // be among them.
       if (
         properties === undefined ||
+        properties === null ||
         schema.additionalProperties === true ||
         typeof schema.additionalProperties === 'object'
       ) {
@@ -821,7 +830,7 @@ function readersOf(
   reading: ReadonlySet<string> = new Set(),
 ): readonly Schema[] {
   if (!hasNoUserChain(schema)) return []
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     const target = reading.has(schema.$ref) ? undefined : resolveSchemaRef(schema.$ref, schemas)
     if (target === undefined) return []
     const { $ref: _ref, ...beside } = schema
@@ -864,7 +873,7 @@ export function valueLiteral(
             (reader.format === 'int64' || reader.format === 'uint64' || reader.format === 'bigint'),
         )?.format
       : undefined
-    if (format === undefined) return { code: `${value}`, bigint: false }
+    if (format === undefined || format === null) return { code: `${value}`, bigint: false }
     return {
       code: format === 'bigint' ? `BigInt(${value})` : bigintLiteral(value, format),
       bigint: true,
@@ -881,9 +890,12 @@ export function valueLiteral(
   if (Array.isArray(value)) {
     const items = readers
       .map((reader) => reader.items)
-      .find((item) => item !== undefined && typeof item !== 'boolean' && !isSchemaArray(item))
+      .find(
+        (item) =>
+          item !== undefined && item !== null && typeof item !== 'boolean' && !isSchemaArray(item),
+      )
     const members = value.map((member: unknown) =>
-      items === undefined || typeof items === 'boolean' || isSchemaArray(items)
+      items === undefined || items === null || typeof items === 'boolean' || isSchemaArray(items)
         ? valueLiteral({}, member, schemas)
         : valueLiteral(items, member, schemas),
     )
@@ -941,7 +953,7 @@ export function wrap(
 ) {
   const typeList = Array.isArray(schema.type)
     ? schema.type
-    : schema.type !== undefined
+    : schema.type !== undefined && schema.type !== null
       ? [schema.type]
       : []
   const formatLiteral = (v: unknown): string => {
@@ -987,7 +999,9 @@ export function wrap(
   // `required` from, so an optional parameter or header states `required: false` itself
   // (the spec default for everything but a path parameter).
   const parameter =
-    meta?.parameters && meta.parameters.required === undefined && meta.parameters.in !== 'path'
+    meta?.parameters !== undefined &&
+    (meta.parameters.required === undefined || meta.parameters.required === null) &&
+    meta.parameters.in !== 'path'
       ? { ...meta.parameters, required: false }
       : meta?.parameters
   // Only `style: form` + `explode: true` (`?ids=1&ids=2`) reaches the handler as an array,
@@ -1102,8 +1116,11 @@ export function wrap(
     // A user-supplied chain replaces the generated one wholesale, so the arity wrapper goes
     // around it instead.
     const userChain = preprocess ?? transform ?? pipe ?? codec
-    const replaced = userChain === undefined ? superRefineChain : acceptBothArities(userChain)
-    return schema['x-brand']
+    const replaced =
+      userChain === undefined || userChain === null
+        ? superRefineChain
+        : acceptBothArities(userChain)
+    return schema['x-brand'] !== undefined && schema['x-brand'] !== null && schema['x-brand'] !== ''
       ? `${replaced}.brand<${JSON.stringify(schema['x-brand'])}>()`
       : replaced
   }
@@ -1134,7 +1151,7 @@ export function wrap(
   // at the top of `.openapi({...})`). Parameters serialize under `param:{...}`
   // and don't need this.
   const headerDupKeys = new Set<string>(
-    meta?.headers
+    meta?.headers !== undefined
       ? Object.entries(meta.headers)
           .filter(([, v]) => v !== undefined)
           .map(([k]) => k)
@@ -1181,7 +1198,9 @@ export function wrap(
     // the document derives nothing from either: it is stated as the source has it, every
     // reference written out, unless that copies too much (#510). Beside a `$ref` it is not
     // emitted, so it is not stated, and a parameter states its schema already.
-    ...(schema.$ref === undefined && meta?.parameters === undefined && isRecord(schema.not)
+    ...((schema.$ref === undefined || schema.$ref === null) &&
+    meta?.parameters === undefined &&
+    isRecord(schema.not)
       ? (writtenOut([schema.not], options?.schemas) ?? []).map(
           (not) => ['not', withoutEmitterExtensions(not)] as const,
         )
@@ -1194,30 +1213,33 @@ export function wrap(
   // such keys (#376). `param: {required: false}` stays: `.exactOptional()` fails the
   // `safeParse(undefined)` probe the document derives `required` from, so an optional
   // header has to say so itself.
-  const headerMetaProps = meta?.headers
-    ? [
-        meta.headers.description
-          ? `description:${JSON.stringify(meta.headers.description)}`
-          : undefined,
-        meta.headers.deprecated
-          ? `deprecated:${JSON.stringify(meta.headers.deprecated)}`
-          : undefined,
-        // `!== undefined` (not truthy): an example of `0`, `false` or `''` is an example.
-        meta.headers.example !== undefined
-          ? `example:${JSON.stringify(meta.headers.example)}`
-          : undefined,
-        // A Header Object's `examples` is a map of Example Objects; the schema's is a list
-        // of values (#398).
-        ...(() => {
-          const list = examplesList(meta.headers.examples)
-          return list === undefined ? [] : [`examples:${JSON.stringify(list)}`]
-        })(),
-      ].filter((v) => v !== undefined)
-    : []
+  const headerMetaProps =
+    meta?.headers !== undefined
+      ? [
+          meta.headers.description !== undefined &&
+          meta.headers.description !== null &&
+          meta.headers.description !== ''
+            ? `description:${JSON.stringify(meta.headers.description)}`
+            : undefined,
+          meta.headers.deprecated === true
+            ? `deprecated:${JSON.stringify(meta.headers.deprecated)}`
+            : undefined,
+          // `!== undefined` (not truthy): an example of `0`, `false` or `''` is an example.
+          meta.headers.example !== undefined
+            ? `example:${JSON.stringify(meta.headers.example)}`
+            : undefined,
+          // A Header Object's `examples` is a map of Example Objects; the schema's is a list
+          // of values (#398).
+          ...(() => {
+            const list = examplesList(meta.headers.examples)
+            return list === undefined ? [] : [`examples:${JSON.stringify(list)}`]
+          })(),
+        ].filter((v) => v !== undefined)
+      : []
   const openapiSchema = isPresent(args) ? JSON.stringify(args) : undefined
   // Strip outer braces so the body embeds directly in `.openapi({...})`.
   const openapiSchemaBody =
-    openapiSchema?.startsWith('{') && openapiSchema.endsWith('}')
+    openapiSchema?.startsWith('{') === true && openapiSchema.endsWith('}')
       ? openapiSchema.slice(1, -1)
       : openapiSchema
   // What `.min()`, `.max()` and `.mime()` check is stated too, since the document derives
@@ -1247,9 +1269,9 @@ export function wrap(
     schema.format === 'time' &&
     schema['x-isoOffset'] !== false &&
     typeList.includes('string') &&
-    schema.contentEncoding === undefined &&
-    schema.contentMediaType === undefined &&
-    schema.contentSchema === undefined &&
+    (schema.contentEncoding === undefined || schema.contentEncoding === null) &&
+    (schema.contentMediaType === undefined || schema.contentMediaType === null) &&
+    (schema.contentSchema === undefined || schema.contentSchema === null) &&
     hasNoUserChain(schema)
   const timeMetaProps = isOffsetTime ? ['format:"time"'] : []
   const bigintMetaProps = isBigintInteger
@@ -1271,7 +1293,7 @@ export function wrap(
         ),
         // `const` is typed by what the schema hands out, a bigint, which no document can
         // hold. An enum of one member says the same.
-        ...(schema.const === undefined || schema.enum !== undefined
+        ...(schema.const === undefined || (schema.enum !== undefined && schema.enum !== null)
           ? []
           : [`enum:${JSON.stringify([schema.const])}`]),
       ]
@@ -1288,7 +1310,8 @@ export function wrap(
     if (
       meta?.parameters !== undefined ||
       meta?.headers !== undefined ||
-      schema.patternProperties === undefined
+      schema.patternProperties === undefined ||
+      schema.patternProperties === null
     ) {
       return []
     }
@@ -1332,13 +1355,13 @@ export function wrap(
     schema['x-prefault'] !== undefined ||
     schema['x-catch'] !== undefined ||
     schema['x-readonly'] === true ||
-    schema['x-refine'] !== undefined ||
-    schema['x-superRefine'] !== undefined ||
-    schema['x-brand'] !== undefined ||
-    schema['x-preprocess'] !== undefined ||
-    schema['x-transform'] !== undefined ||
-    schema['x-pipe'] !== undefined ||
-    schema['x-codec'] !== undefined
+    (schema['x-refine'] !== undefined && schema['x-refine'] !== null) ||
+    (schema['x-superRefine'] !== undefined && schema['x-superRefine'] !== null) ||
+    (schema['x-brand'] !== undefined && schema['x-brand'] !== null) ||
+    (schema['x-preprocess'] !== undefined && schema['x-preprocess'] !== null) ||
+    (schema['x-transform'] !== undefined && schema['x-transform'] !== null) ||
+    (schema['x-pipe'] !== undefined && schema['x-pipe'] !== null) ||
+    (schema['x-codec'] !== undefined && schema['x-codec'] !== null)
   if (options?.component === true && parameter !== undefined && !isDecorated) {
     const inside = absent(
       build(around(`${zod}.openapi({param:${makeSerializedParam(parameter)}})`)),
@@ -1362,21 +1385,27 @@ export function wrap(
     return schemaLiteral(pruneSchemaObject(stated, true)).slice(1, -1)
   })()
   const result = [
-    parameter ? `param:${makeSerializedParam(parameter)}` : undefined,
+    parameter !== undefined ? `param:${makeSerializedParam(parameter)}` : undefined,
     ...headerMetaProps,
-    meta?.headers && meta.headers.required !== true ? 'param:{required:false}' : undefined,
+    meta?.headers !== undefined && meta.headers.required !== true
+      ? 'param:{required:false}'
+      : undefined,
     ...(catchMetaProps === undefined
       ? [
           ...fileMetaProps,
           ...timeMetaProps,
           ...bigintMetaProps,
           ...patternMetaProps,
-          openapiSchemaBody && openapiSchemaBody.length > 0 ? openapiSchemaBody : undefined,
+          openapiSchemaBody !== undefined &&
+          openapiSchemaBody !== '' &&
+          openapiSchemaBody.length > 0
+            ? openapiSchemaBody
+            : undefined,
         ]
       : [catchMetaProps]),
   ].filter((v) => v !== undefined)
   // https://github.com/OAI/OpenAPI-Specification/issues/2385
-  if (meta?.parameters || meta?.headers) {
+  if (meta?.parameters !== undefined || meta?.headers !== undefined) {
     if (meta.parameters?.required === true || meta.headers?.required === true) {
       return result.length === 0 ? z : `${z}.openapi({${result.join(',')}})`
     }

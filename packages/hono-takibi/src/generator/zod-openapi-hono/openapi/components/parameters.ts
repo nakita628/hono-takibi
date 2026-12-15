@@ -17,7 +17,7 @@ export function parametersCode(
   readonly?: boolean,
 ) {
   const { parameters } = components
-  if (!parameters) return ''
+  if (parameters === undefined || parameters === null) return ''
   return Object.entries(parameters)
     .map(([k, parameter]) =>
       zodToOpenAPISchema(

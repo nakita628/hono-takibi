@@ -35,10 +35,11 @@ export function defineTemplate(
   // write path) derives from it.
   const baseDir = path.dirname(target)
   const handlerDir = baseDir === '.' ? 'routes' : `${baseDir}/routes`
-  const aliasPrefix = pathAlias?.endsWith('/') ? pathAlias.slice(0, -1) : pathAlias
-  const handlerImport = aliasPrefix
-    ? `${aliasPrefix}/routes`
-    : makeModuleSpec(target, { output: handlerDir })
+  const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
+  const handlerImport =
+    aliasPrefix !== undefined && aliasPrefix !== ''
+      ? `${aliasPrefix}/routes`
+      : makeModuleSpec(target, { output: handlerDir })
   return Effect.gen(function* () {
     const write = yield* WriteOptions
     const [appCode] = yield* Effect.all(

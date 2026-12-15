@@ -26,7 +26,7 @@ export function mediaTypesCode(
   readonly?: boolean,
 ) {
   const { mediaTypes } = components
-  if (!mediaTypes) return ''
+  if (mediaTypes === undefined || mediaTypes === null) return ''
   const entries = Object.entries(mediaTypes)
   if (entries.length === 0) return ''
   // Same shapes as the split generator (core/components/mediaTypes.ts): an alias names its

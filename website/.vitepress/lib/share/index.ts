@@ -78,14 +78,14 @@ function toFetchable(url: URL) {
     url.hostname === 'github.com'
       ? /^\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/u.exec(url.pathname)
       : null
-  return match
-    ? new URL(`https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}`)
-    : url
+  return match === null
+    ? url
+    : new URL(`https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}`)
 }
 
 async function fetchShare(address: string): Promise<Decoded> {
   const url = URL.canParse(address) ? new URL(address) : null
-  if (!url || !/^https?:$/u.test(url.protocol)) {
+  if (url === null || !/^https?:$/u.test(url.protocol)) {
     return { ok: false, error: `Cannot load ${address}: not an http(s) URL` }
   }
   try {
@@ -120,7 +120,7 @@ export async function decodeShare(hash: string): Promise<Decoded | null> {
       : hash.startsWith(COMPRESSED_PREFIX)
         ? await decodeCompressed(hash.slice(COMPRESSED_PREFIX.length))
         : null
-    return share && { ok: true, value: share }
+    return share === null ? null : { ok: true, value: share }
   } catch {
     return null
   }

@@ -14,9 +14,10 @@ export function normalizeTypes(
     | [
         'string' | 'number' | 'integer' | 'date' | 'boolean' | 'array' | 'object' | 'null',
         ...('string' | 'number' | 'integer' | 'date' | 'boolean' | 'array' | 'object' | 'null')[],
-      ],
+      ]
+    | null,
 ) {
-  return type === undefined ? [] : Array.isArray(type) ? type : [type]
+  return type === undefined || type === null ? [] : Array.isArray(type) ? type : [type]
 }
 
 /**
@@ -79,7 +80,7 @@ export function requestParamsArray(
  * bigintLiteral(9223372036854775807, 'bigint') // → '9223372036854775808n'
  * ```
  */
-export function bigintLiteral(value: number, format: string | undefined) {
+export function bigintLiteral(value: number, format: string | undefined | null) {
   const exact = BigInt(value)
   if (format !== 'int64' && format !== 'uint64') return `${exact}n`
   // What a 64-bit integer holds, unsigned and signed.
@@ -288,7 +289,7 @@ export function zodToOpenAPISchema(
   const zodInferCode = exportType
     ? (`\n\nexport type ${typeName}=z.infer<typeof ${schemaName}>` as const)
     : ('' as const)
-  if (notComponentSchema) return `${schemaCode}${zodInferCode}` as const
+  if (notComponentSchema === true) return `${schemaCode}${zodInferCode}` as const
   return `${componentSchemaCode}${zodInferCode}` as const
 }
 
@@ -373,7 +374,7 @@ export function cyclicNodes(deps: ReadonlyMap<string, readonly string[]>) {
         close(frame.node)
         frames.length -= 1
         const parent = frames.at(-1)
-        if (parent) {
+        if (parent !== undefined) {
           lowLinks.set(
             parent.node,
             Math.min(lowLinks.get(parent.node) ?? 0, lowLinks.get(frame.node) ?? 0),

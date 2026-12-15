@@ -21,7 +21,7 @@ export function makeExportConst(
   suffix: string,
   readonly?: boolean,
 ) {
-  const asConst = readonly ? ' as const' : ''
+  const asConst = readonly === true ? ' as const' : ''
   return Object.keys(value)
     .map(
       (k) =>
@@ -68,7 +68,9 @@ const SCAN = new RegExp(
 function classifyRef(name: string) {
   return COMPONENT_SUFFIXES.reduce<readonly [string, string] | undefined>(
     (best, entry) =>
-      name.endsWith(entry[1]) && (!best || entry[1].length > best[1].length) ? entry : best,
+      name.endsWith(entry[1]) && (best === undefined || entry[1].length > best[1].length)
+        ? entry
+        : best,
     undefined,
   )?.[0]
 }
@@ -93,7 +95,7 @@ export function makeImports(
     const target = components?.[k]
     return (
       target?.specifier?.(fromFile) ??
-      (target ? makeModuleSpec(fromFile, target) : `${fallbackPrefix}/${k}`)
+      (target !== undefined ? makeModuleSpec(fromFile, target) : `${fallbackPrefix}/${k}`)
     )
   }
   const defined = new Set(
@@ -103,7 +105,7 @@ export function makeImports(
     .filter((name): name is string => Boolean(name) && !defined.has(name))
     .reduce<ReadonlyMap<string, ReadonlySet<string>>>((acc, name) => {
       const kind = classifyRef(name)
-      if (!kind) return acc
+      if (kind === undefined || kind === '') return acc
       return new Map(acc).set(kind, new Set([...(acc.get(kind) ?? []), name]))
     }, new Map())
   const needsCreateRoute = code.includes('createRoute(')
@@ -118,7 +120,7 @@ export function makeImports(
   // of scan-encounter order which varies with source layout.
   const componentImports = COMPONENT_SUFFIXES.flatMap(([kind]) => {
     const names = grouped.get(kind)
-    return names ? [renderNamedImport([...names].toSorted(), resolvePath(kind))] : []
+    return names !== undefined ? [renderNamedImport([...names].toSorted(), resolvePath(kind))] : []
   })
   return [honoLine, ...componentImports, '\n', code, ''].filter(Boolean).join('\n')
 }

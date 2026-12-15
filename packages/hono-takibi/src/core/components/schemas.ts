@@ -18,7 +18,9 @@ export function schemas(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!schemas) return yield* new GenerateError({ message: 'No schemas found' })
+    if (schemas === undefined || schemas === null) {
+      return yield* new GenerateError({ message: 'No schemas found' })
+    }
     const schemaNames = Object.keys(schemas)
     if (schemaNames.length === 0) return 'No schemas found'
     if (split) {

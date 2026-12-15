@@ -7,5 +7,14 @@ test/__generated__
 test/*/__generated__
 cache
 .env
+.env.*
+!.env.example
+.dev.vars
 .cloudflare
 .wrangler
+test-results
+playwright-report
+packages/hono-takibi/out
+packages/hono-takibi/tmp
+packages/hono-takibi/tmp-*
+.claude/settings.local.json

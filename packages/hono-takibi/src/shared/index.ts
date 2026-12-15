@@ -80,22 +80,6 @@ function typeScriptPath(output: string) {
   )
 }
 
-function runTakibi(
-  openAPI: OpenAPI,
-  output: string,
-  componentsOptions: Parameters<typeof takibi>[2],
-) {
-  return Effect.gen(function* () {
-    return yield* takibi(openAPI, yield* typeScriptPath(output), componentsOptions)
-  })
-}
-
-function runType(openAPI: OpenAPI, output: string, readonly?: boolean) {
-  return Effect.gen(function* () {
-    return yield* type(openAPI, yield* typeScriptPath(output), readonly)
-  })
-}
-
 function cleanSplitDirectory(directory: string) {
   return Effect.gen(function* () {
     const names = yield* readdir(directory)
@@ -159,20 +143,6 @@ export function withWriteOptions<Value, Failure, Requirements>(
     yield* respecifyWritten(importStyle)
     return result
   }).pipe(Effect.provideService(WriteOptions, { format, importStyle }))
-}
-
-/**
- * Runs a generator that calls the app through its clients (`client`, `rpc`, the hooks) under
- * the grouping of the app, read when the job runs: the grouping of a split app whose
- * handlers register their routes themselves is read from the handler files.
- */
-function withGrouping<Value, Failure, Requirements>(
-  grouping: Effect.Effect<Grouping | undefined, PlatformError.PlatformError, FileSystem.FileSystem>,
-  run: (grouping: Grouping | undefined) => Effect.Effect<Value, Failure, Requirements>,
-) {
-  return Effect.gen(function* () {
-    return yield* run(yield* grouping)
-  })
 }
 
 export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
@@ -273,7 +243,9 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
   const routeImport = config.routes?.package
   const componentsOutput =
     config.components?.output ??
-    (defineOn && appOutput ? `${path.dirname(appOutput)}/components/index.ts` : undefined)
+    (defineOn && appOutput !== undefined && appOutput !== ''
+      ? `${path.dirname(appOutput)}/components/index.ts`
+      : undefined)
   const rawComponents = config.components
   // Where each kind of component is written, and how the files of an output in the package
   // `fromPackage` import it.
@@ -288,7 +260,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
         }
       }
     | undefined =>
-    componentsOutput
+    componentsOutput !== undefined
       ? Object.fromEntries(
           COMPONENT_NAMES.map((kind) => [
             kind,
@@ -306,11 +278,11 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             },
           ]),
         )
-      : rawComponents
+      : rawComponents !== undefined
         ? Object.fromEntries(
             COMPONENT_NAMES.flatMap((kind) => {
               const value = rawComponents[kind]
-              return value
+              return value !== undefined
                 ? ([
                     [
                       kind,
@@ -326,33 +298,37 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
           )
         : undefined
   return [
-    config.output && !defineOn
+    config.output !== undefined && !defineOn
       ? {
           name: 'zod-openapi',
           output: config.output,
           split: false,
-          run: (output: string) =>
-            runTakibi(openAPI, output, {
-              ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
-              exportSchemas: config.exportSchemas,
-              exportSchemasTypes: config.exportSchemasTypes,
-              exportResponses: config.exportResponses,
-              exportParameters: config.exportParameters,
-              exportParametersTypes: config.exportParametersTypes,
-              exportExamples: config.exportExamples,
-              exportRequestBodies: config.exportRequestBodies,
-              exportHeaders: config.exportHeaders,
-              exportHeadersTypes: config.exportHeadersTypes,
-              exportSecuritySchemes: config.exportSecuritySchemes,
-              exportLinks: config.exportLinks,
-              exportCallbacks: config.exportCallbacks,
-              exportPathItems: config.exportPathItems,
-              exportMediaTypes: config.exportMediaTypes,
-              exportMediaTypesTypes: config.exportMediaTypesTypes,
-            }),
+          run(output: string) {
+            return Effect.gen(function* () {
+              const file = yield* typeScriptPath(output)
+              return yield* takibi(openAPI, file, {
+                ...(config.readonly !== undefined ? { readonly: config.readonly } : {}),
+                exportSchemas: config.exportSchemas,
+                exportSchemasTypes: config.exportSchemasTypes,
+                exportResponses: config.exportResponses,
+                exportParameters: config.exportParameters,
+                exportParametersTypes: config.exportParametersTypes,
+                exportExamples: config.exportExamples,
+                exportRequestBodies: config.exportRequestBodies,
+                exportHeaders: config.exportHeaders,
+                exportHeadersTypes: config.exportHeadersTypes,
+                exportSecuritySchemes: config.exportSecuritySchemes,
+                exportLinks: config.exportLinks,
+                exportCallbacks: config.exportCallbacks,
+                exportPathItems: config.exportPathItems,
+                exportMediaTypes: config.exportMediaTypes,
+                exportMediaTypesTypes: config.exportMediaTypesTypes,
+              })
+            })
+          },
         }
       : undefined,
-    config.webhooks
+    config.webhooks !== undefined
       ? {
           name: 'webhooks',
           output: config.webhooks.output,
@@ -366,7 +342,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    componentsOutput
+    componentsOutput !== undefined
       ? {
           name: 'components',
           output: componentsOutput,
@@ -374,7 +350,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
           run: (output: string) => components(openAPI, output, config.readonly),
         }
       : undefined,
-    config.components?.schemas
+    config.components?.schemas !== undefined
       ? {
           name: 'schemas',
           output: config.components.schemas.output,
@@ -389,7 +365,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.parameters
+    config.components?.parameters !== undefined
       ? {
           name: 'parameters',
           output: config.components.parameters.output,
@@ -406,7 +382,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.headers
+    config.components?.headers !== undefined
       ? {
           name: 'headers',
           output: config.components.headers.output,
@@ -422,7 +398,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.examples
+    config.components?.examples !== undefined
       ? {
           name: 'examples',
           output: config.components.examples.output,
@@ -436,7 +412,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.links
+    config.components?.links !== undefined
       ? {
           name: 'links',
           output: config.components.links.output,
@@ -450,7 +426,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.callbacks
+    config.components?.callbacks !== undefined
       ? {
           name: 'callbacks',
           output: config.components.callbacks.output,
@@ -465,7 +441,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.pathItems
+    config.components?.pathItems !== undefined
       ? {
           name: 'pathItems',
           output: config.components.pathItems.output,
@@ -479,7 +455,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.mediaTypes
+    config.components?.mediaTypes !== undefined
       ? {
           name: 'mediaTypes',
           output: config.components.mediaTypes.output,
@@ -494,7 +470,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.securitySchemes
+    config.components?.securitySchemes !== undefined
       ? {
           name: 'securitySchemes',
           output: config.components.securitySchemes.output,
@@ -508,7 +484,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.requestBodies
+    config.components?.requestBodies !== undefined
       ? {
           name: 'requestBodies',
           output: config.components.requestBodies.output,
@@ -524,7 +500,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.components?.responses
+    config.components?.responses !== undefined
       ? {
           name: 'responses',
           output: config.components.responses.output,
@@ -539,7 +515,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.routes
+    config.routes !== undefined
       ? {
           name: 'routes',
           output: config.routes.output,
@@ -553,22 +529,31 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.type
+    config.type !== undefined
       ? {
           name: 'type',
           output: config.type.output,
           split: false,
-          run: (output: string) => runType(openAPI, output, config.type?.readonly),
+          run(output: string) {
+            return Effect.gen(function* () {
+              const file = yield* typeScriptPath(output)
+              return yield* type(openAPI, file, config.type?.readonly)
+            })
+          },
         }
       : undefined,
-    generatedClient && config.template && appOutput
+    generatedClient !== undefined &&
+    config.template !== undefined &&
+    appOutput !== undefined &&
+    appOutput !== ''
       ? {
           name: 'client',
           output: generatedClient.output,
           split: false,
-          run: (output: string) =>
-            withGrouping(grouping, (groupOf) =>
-              client(
+          run(output: string) {
+            return Effect.gen(function* () {
+              const groupOf = yield* grouping
+              return yield* client(
                 openAPI,
                 output,
                 generatedClient.import ??
@@ -580,18 +565,20 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
                   ? undefined
                   : path.join(path.dirname(output), 'index.ts'),
                 generatedClient.credentials,
-              ),
-            ),
+              )
+            })
+          },
         }
       : undefined,
-    config.rpc
+    config.rpc !== undefined
       ? {
           name: 'rpc',
           output: config.rpc.output,
           split: false,
-          run: (output: string) =>
-            withGrouping(grouping, (groupOf) =>
-              rpc(
+          run(output: string) {
+            return Effect.gen(function* () {
+              const groupOf = yield* grouping
+              return yield* rpc(
                 openAPI,
                 output,
                 clientImport(output, config.rpc?.package),
@@ -600,28 +587,31 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
                 config.basePath,
                 config.rpc?.docs ?? false,
                 groupOf,
-              ),
-            ),
+              )
+            })
+          },
         }
       : undefined,
     ...HOOK_LIBRARIES.map((library) => {
       const cfg = config[library]
-      return cfg
+      return cfg !== undefined
         ? {
             name: library,
             output: cfg.output,
             split: false,
-            run: (output: string) =>
-              withGrouping(grouping, (groupOf) =>
-                hooks(openAPI, output, clientImport(output, cfg.package), library, {
+            run(output: string) {
+              return Effect.gen(function* () {
+                const groupOf = yield* grouping
+                return yield* hooks(openAPI, output, clientImport(output, cfg.package), library, {
                   ...(groupOf === undefined ? {} : { grouping: groupOf }),
                   basePath: config.basePath,
-                }),
-              ),
+                })
+              })
+            },
           }
         : undefined
     }),
-    config.mock
+    config.mock !== undefined
       ? {
           name: 'mock',
           output: config.mock.output,
@@ -633,7 +623,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             }),
         }
       : undefined,
-    config.docs
+    config.docs !== undefined
       ? {
           name: 'docs',
           output: config.docs.output,
@@ -649,7 +639,11 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
             ),
         }
       : undefined,
-    config.template && defineOn && appOutput && componentsOutput
+    config.template !== undefined &&
+    defineOn &&
+    appOutput !== undefined &&
+    appOutput !== '' &&
+    componentsOutput !== undefined
       ? {
           name: 'template',
           output: appOutput,
@@ -669,7 +663,7 @@ export function makeJob(openAPI: OpenAPI, config: Config): readonly Job[] {
               () => config.components?.package,
             ),
         }
-      : config.template && !defineOn && appOutput
+      : config.template !== undefined && !defineOn && appOutput !== undefined && appOutput !== ''
         ? {
             name: 'template',
             output: appOutput,

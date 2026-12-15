@@ -8,7 +8,7 @@ import { fmt } from '../format/index.js'
 // Test code generation is deprecated: hono-takibi no longer generates test files.
 // import { makeHandlerTestCode, makeHandlerTestContext } from '../generator/test/index.js'
 import { defineEntries } from '../generator/zod-openapi-hono/openapi/define/index.js'
-import { isHttpMethod, isOperation } from '../guard/index.js'
+import { isHttpMethod, isOperation, isPresent } from '../guard/index.js'
 import {
   collectExportedNames,
   collectInlineRouteNames,
@@ -143,13 +143,13 @@ export function appGroups(
         inlineHandlerFileNames ??
         // The handler files the operations are written to, in document order.
         Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
-          Object.entries(pathItem).flatMap(([method, operation]) =>
+          Object.entries(pathItem ?? {}).flatMap(([method, operation]) =>
             isHttpMethod(method) && isOperation(operation) ? [makeHandlerFileName(path)] : [],
           ),
         )
       ).map((file) => groupNameOf(handlerNameOf(file)))
     : Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
-        Object.entries(pathItem).flatMap(([method, operation]) =>
+        Object.entries(pathItem ?? {}).flatMap(([method, operation]) =>
           isHttpMethod(method) && isOperation(operation) ? [pathGroupOf(path)] : [],
         ),
       )
@@ -219,7 +219,7 @@ function resolveHandlerFileName(
   },
 ) {
   const located = existing.locations.get(key)
-  if (located) return located
+  if (located !== undefined) return located
   if (existing.fileNames.includes(expected)) return expected
   const name = handlerNameOf(expected).toLowerCase()
   return existing.fileNames.find((file) => handlerNameOf(file).toLowerCase() === name) ?? expected
@@ -257,9 +257,12 @@ function makePaths(output: string, pathAlias: string | undefined, routeImport?: 
   const handlerPath = baseDir === '.' ? 'handlers' : `${baseDir}/handlers`
   const moduleName = basename(output.endsWith('/index.ts') ? dirname(output) : output, '.ts')
   const routeModuleName = moduleName === '.' || moduleName === '' ? 'index' : moduleName
-  const aliasPrefix = pathAlias?.endsWith('/') ? pathAlias.slice(0, -1) : pathAlias
+  const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
   const importFrom =
-    routeImport ?? (aliasPrefix ? `${aliasPrefix}/${routeModuleName}` : `../${routeModuleName}`)
+    routeImport ??
+    (aliasPrefix !== undefined && aliasPrefix !== ''
+      ? `${aliasPrefix}/${routeModuleName}`
+      : `../${routeModuleName}`)
   // const testImportFrom = aliasPrefix ?? '..'
   // return { handlerPath, importFrom, testImportFrom } as const
   return { handlerPath, importFrom } as const
@@ -359,7 +362,7 @@ function makeMergedHandlers<
 
   for (const handler of handlers) {
     const existing = handlerMap.get(handler.fileName)
-    if (existing) {
+    if (isPresent(existing)) {
       handlerMap.set(handler.fileName, {
         ...handler,
         contents: [...existing.contents, ...handler.contents],
@@ -384,10 +387,6 @@ function makeStubFileContent(
   const importRouteTypes = routeTypes ? `import type { ${routeTypes} } from '${importFrom}';` : ''
   const importStatements = `import type { RouteHandler } from '@hono/zod-openapi'\n${importRouteTypes}`
   return `${importStatements}\n\n${handler.contents.join('\n\n')}`
-}
-
-function makeBarrelContent(fileNames: readonly string[]) {
-  return fileNames.map((fileName) => `export * from './${basename(fileName, '.ts')}'`).join('\n')
 }
 
 /** oxfmt, keeping the source as-is when it will not parse what we just built. */
@@ -428,7 +427,10 @@ function writeMerged(
 /** Writes the `index.ts` that re-exports every handler file, keeping hand-added lines. */
 function writeBarrel(handlerPath: string, fileNames: readonly string[], write: WriteOptions) {
   return Effect.gen(function* () {
-    const generated = yield* fmt(makeBarrelContent(fileNames), write.format)
+    const generated = yield* fmt(
+      fileNames.map((fileName) => `export * from './${basename(fileName, '.ts')}'`).join('\n'),
+      write.format,
+    )
     const barrelPath = `${handlerPath}/index.ts`
     const existing = yield* readFile(barrelPath)
     yield* writeFile(
@@ -502,7 +504,7 @@ export function zodOpenAPIHonoHandler(
     )
     const specHandlers = makeMergedHandlers(
       Object.entries(paths).flatMap(([path, pathItem]) =>
-        Object.entries(pathItem)
+        Object.entries(pathItem ?? {})
           .filter(
             (entry): entry is [string, Operation] =>
               isHttpMethod(entry[0]) && isOperation(entry[1]),
@@ -569,7 +571,7 @@ function resolveInlineHandlerFiles(
     const existing = yield* scanExistingHandlerFiles(handlerPath, collectInlineRouteNames)
     return new Map(
       Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
-        Object.entries(pathItem)
+        Object.entries(pathItem ?? {})
           .filter(
             (entry): entry is [string, Operation] =>
               isHttpMethod(entry[0]) && isOperation(entry[1]),
@@ -671,16 +673,17 @@ export function defineOpenAPIRouteHandler(
         routeNames: [...(prev?.routeNames ?? []), `${entry.name}Route`],
       })
     }, new Map())
-    const aliasPrefix = pathAlias?.endsWith('/') ? pathAlias.slice(0, -1) : pathAlias
+    const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
     // const testImportFrom = aliasPrefix ?? makeModuleSpec(`${handlerPath}/handler.ts`, { output })
     // The alias maps to the app entry's directory; resolve the components module relative to it
     // so nested component dirs keep their path (e.g. `src/api/components` → `@/api/components`).
     const componentsModulePath = componentsOutput.endsWith('/index.ts')
       ? dirname(componentsOutput)
       : componentsOutput.replace(/\.ts$/u, '')
-    const componentsImport = aliasPrefix
-      ? `${aliasPrefix}/${relative(baseDir, componentsModulePath).replaceAll('\\', '/')}`
-      : undefined
+    const componentsImport =
+      aliasPrefix !== undefined && aliasPrefix !== ''
+        ? `${aliasPrefix}/${relative(baseDir, componentsModulePath).replaceAll('\\', '/')}`
+        : undefined
     const componentsMap = Object.fromEntries(
       COMPONENT_NAMES.map((kind) => [
         kind,

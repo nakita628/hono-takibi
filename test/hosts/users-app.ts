@@ -49,7 +49,7 @@ export const app = new Hono()
       const id = c.req.param('id')
       requestLog.push(`GET /users/${id}`)
       const user = seed.find((u) => u.id === id)
-      return user ? c.json(user) : c.json({ error: 'Not Found' }, 404)
+      return user === undefined ? c.json({ error: 'Not Found' }, 404) : c.json(user)
     },
   )
   .delete('/users/:id', (c) => {

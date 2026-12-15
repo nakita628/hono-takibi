@@ -23,8 +23,8 @@ export function securitySchemesCode(
   readonly?: boolean,
 ) {
   const { securitySchemes } = components
-  if (!securitySchemes) return ''
-  const asConst = readonly ? ' as const' : ''
+  if (securitySchemes === undefined || securitySchemes === null) return ''
+  const asConst = readonly === true ? ' as const' : ''
   return Object.keys(securitySchemes)
     .map(
       (k) =>

@@ -29,9 +29,10 @@ export function zodOpenAPIHono(
   // out where it stands, or declared as a component when it is recursive. Two components whose
   // names would make one identifier are told apart, and an `x-` key of `paths` is no path.
   const openapi = normalizeOpenAPI(document)
-  const components = openapi.components
-    ? componentsCode(openapi.components, { ...options, document: openapi })
-    : ''
+  const components =
+    openapi.components !== undefined && openapi.components !== null
+      ? componentsCode(openapi.components, { ...options, document: openapi })
+      : ''
   const routes = routeCode(openapi, options.readonly)
   const webhooks = webhookCode(openapi, options.readonly)
   const output = [components, routes, webhooks].filter((v) => v.length > 0).join('\n\n')

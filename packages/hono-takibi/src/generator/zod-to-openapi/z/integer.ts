@@ -63,7 +63,10 @@ export function integer(
     exclusivePart: exMinErrorPart,
   } = makeBoundErrorArgs(schema, 'minimum', errorMessage)
   const minimum = (() => {
-    if (schema.minimum === undefined && schema.exclusiveMinimum === undefined) {
+    if (
+      (schema.minimum === undefined || schema.minimum === null) &&
+      (schema.exclusiveMinimum === undefined || schema.exclusiveMinimum === null)
+    ) {
       return undefined
     }
     const value = schema.minimum ?? schema.exclusiveMinimum
@@ -74,7 +77,9 @@ export function integer(
       return `.nonnegative(${minErrorArg})`
     }
     if (
-      (schema.exclusiveMinimum === true || schema.minimum === undefined) &&
+      (schema.exclusiveMinimum === true ||
+        schema.minimum === undefined ||
+        schema.minimum === null) &&
       typeof value === 'number'
     ) {
       return `.gt(${lit(value)}${exMinErrorPart})`
@@ -96,7 +101,10 @@ export function integer(
     exclusivePart: exMaxErrorPart,
   } = makeBoundErrorArgs(schema, 'maximum', errorMessage)
   const maximum = (() => {
-    if (schema.maximum === undefined && schema.exclusiveMaximum === undefined) {
+    if (
+      (schema.maximum === undefined || schema.maximum === null) &&
+      (schema.exclusiveMaximum === undefined || schema.exclusiveMaximum === null)
+    ) {
       return undefined
     }
     const value = schema.maximum ?? schema.exclusiveMaximum
@@ -107,7 +115,9 @@ export function integer(
       return `.nonpositive(${maxErrorArg})`
     }
     if (
-      (schema.exclusiveMaximum === true || schema.maximum === undefined) &&
+      (schema.exclusiveMaximum === true ||
+        schema.maximum === undefined ||
+        schema.maximum === null) &&
       typeof value === 'number'
     ) {
       return `.lt(${lit(value)}${exMaxErrorPart})`
@@ -123,9 +133,14 @@ export function integer(
       ? `.lt(${lit(schema.exclusiveMaximum)}${exMaxErrorPart})`
       : undefined
   const multipleOfMessage = schema['x-multipleOf-message'] ?? errorMessage
-  const multipleOfErrorArg = multipleOfMessage ? `,${error(multipleOfMessage)}` : ''
+  const multipleOfErrorArg =
+    multipleOfMessage !== undefined && multipleOfMessage !== null && multipleOfMessage !== ''
+      ? `,${error(multipleOfMessage)}`
+      : ''
   const multipleOf =
-    schema.multipleOf !== undefined && typeof schema.multipleOf === 'number'
+    schema.multipleOf !== undefined &&
+    schema.multipleOf !== null &&
+    typeof schema.multipleOf === 'number'
       ? `.multipleOf(${lit(schema.multipleOf)}${multipleOfErrorArg})`
       : undefined
   const innerChain = [base, minimum, exclusiveMinimum, maximum, exclusiveMaximum, multipleOf]
@@ -135,7 +150,10 @@ export function integer(
     const constraints = [minimum, exclusiveMinimum, maximum, exclusiveMaximum, multipleOf]
       .filter((v) => v !== undefined)
       .join('')
-    const intErrorArg = errorMessage ? error(errorMessage) : ''
+    const intErrorArg =
+      errorMessage !== undefined && errorMessage !== null && errorMessage !== ''
+        ? error(errorMessage)
+        : ''
     return `z.coerce.number(${baseErrorArg}).int(${intErrorArg})${constraints}`
   }
   if (numberPipe) return `z.coerce.number(${baseErrorArg}).pipe(${innerChain})`

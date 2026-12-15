@@ -281,7 +281,7 @@ export function mergeHandlerFile(existingCode: string, generatedCode: string) {
     .filter(([name]) => isInlineHandlerName(name) && generatedHandlers.has(name))
     .flatMap(([name, stmt]) => {
       const genStmt = generatedHandlers.get(name)
-      if (!genStmt) return []
+      if (genStmt === undefined) return []
       const merged = mergeInlineHandler(stmt.text, genStmt.text)
       if (merged === stmt.text) return []
       return [[stmt.start, stmt.end, merged]] as const
@@ -685,7 +685,7 @@ function makeGeneratedImportIndex(
   const autoNameModules = new Map<string, string>()
   const defaultImportModules = new Map<string, string>()
   for (const entry of generatedImports) {
-    if (entry.defaultImport) {
+    if (entry.defaultImport !== undefined && entry.defaultImport !== '') {
       defaultImportModules.set(entry.defaultImport, entry.moduleSpecifier)
     }
     for (const named of entry.namedImports) {
@@ -894,7 +894,7 @@ function extractChainPrefix(apiStmtText: string, app: string) {
   if (initMatch?.index === undefined) return ''
   const afterApp = apiStmtText.slice(initMatch.index + initMatch[0].length)
   const routeMatch = /\.(?:openapiRoutes|openapi|route)\s*\(/u.exec(afterApp)
-  if (!routeMatch || routeMatch.index === 0) return ''
+  if (routeMatch === null || routeMatch.index === 0) return ''
   const candidate = afterApp.slice(0, routeMatch.index).trim()
   // Only treat as chain prefix when it actually starts with a method call (e.g. `.basePath('/api')`).
   // Why: comments alone (`// Public routes`) get returned by the trim() above and would be

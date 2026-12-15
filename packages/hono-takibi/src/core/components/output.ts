@@ -8,7 +8,9 @@ import type { OpenAPI } from '../../openapi/index.js'
 
 export function components(openAPI: OpenAPI, output: string, readonly?: boolean) {
   return Effect.gen(function* () {
-    if (!openAPI.components) return 'No components found'
+    if (openAPI.components === undefined || openAPI.components === null) {
+      return 'No components found'
+    }
     const code = componentsCode(openAPI.components, {
       ...(readonly !== undefined ? { readonly } : {}),
       exportSchemas: true,

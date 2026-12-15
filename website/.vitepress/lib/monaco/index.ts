@@ -82,7 +82,7 @@ async function getBundledDts(
 
   function normalizeModulePath(url: string) {
     const matched = ESM_URL_PATTERN.exec(url)
-    if (!matched) return (url.split('?')[0] ?? url).replace(/\.d\.[mc]?ts$/u, '')
+    if (matched === null) return (url.split('?')[0] ?? url).replace(/\.d\.[mc]?ts$/u, '')
     const pkg = matched[1] ?? ''
     const subpath = (matched[2] ?? '').replace(/\.d\.[mc]?ts$/u, '')
     return `${pkg}${subpath}`
@@ -114,7 +114,7 @@ async function getBundledDts(
   const response = await fetchWithTimeout(`https://esm.sh/${module.spec}`)
   if (!response.ok) return ''
   const indexDtsUrl = response.headers.get('x-typescript-types')
-  if (!indexDtsUrl) return ''
+  if (indexDtsUrl === null || indexDtsUrl === '') return ''
   const files = await walkDts(indexDtsUrl, new Map())
   const indexModulePath = normalizeModulePath(indexDtsUrl)
   const declarations = [...files.entries()]
@@ -129,7 +129,10 @@ async function getBundledDts(
   const augmentTargetUrl = augmentTargetMarker
     ? [...files.entries()].find(([_url, dts]) => dts.includes(augmentTargetMarker))?.[0]
     : undefined
-  const augmentTarget = augmentTargetUrl ? normalizeModulePath(augmentTargetUrl) : indexModulePath
+  const augmentTarget =
+    augmentTargetUrl === undefined || augmentTargetUrl === ''
+      ? indexModulePath
+      : normalizeModulePath(augmentTargetUrl)
   const augment = augmentBody ? `declare module "${augmentTarget}"{${augmentBody}}` : ''
   return `${declarations}\n${augment}\ndeclare module "${module.alias}" {export * from "${indexModulePath}"}`
 }
