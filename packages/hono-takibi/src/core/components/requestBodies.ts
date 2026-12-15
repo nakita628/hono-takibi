@@ -5,6 +5,7 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { requestBodiesCode } from '../../generator/zod-openapi-hono/openapi/components/request-bodies.js'
+import { isPresent } from '../../guard/index.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, uncapitalize } from '../../utils/index.js'
@@ -25,7 +26,9 @@ export function requestBodies(
   schemas?: Components['schemas'],
 ) {
   return Effect.gen(function* () {
-    if (!requestBodies) return yield* new GenerateError({ message: 'No requestBodies found' })
+    if (!isPresent(requestBodies)) {
+      return yield* new GenerateError({ message: 'No requestBodies found' })
+    }
     const bodyNames = Object.keys(requestBodies)
     if (bodyNames.length === 0) return 'No requestBodies found'
     if (split) {

@@ -1,3 +1,4 @@
+import { isPresent } from '../../../guard/index.js'
 import { normalizeOpenAPI } from '../../../helper/document.js'
 import type { OpenAPI } from '../../../openapi/index.js'
 import { componentsCode } from './components/index.js'
@@ -29,7 +30,7 @@ export function zodOpenAPIHono(
   // out where it stands, or declared as a component when it is recursive. Two components whose
   // names would make one identifier are told apart, and an `x-` key of `paths` is no path.
   const openapi = normalizeOpenAPI(document)
-  const components = openapi.components
+  const components = isPresent(openapi.components)
     ? componentsCode(openapi.components, { ...options, document: openapi })
     : ''
   const routes = routeCode(openapi, options.readonly)

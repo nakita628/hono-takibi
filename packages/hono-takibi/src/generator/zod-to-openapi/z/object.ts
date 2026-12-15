@@ -1,3 +1,4 @@
+import { isPresent } from '../../../guard/index.js'
 import { makeSafeKey } from '../../../helper/identifier.js'
 import { error, issueMessage } from '../../../helper/message.js'
 import { makeRefinement, makeUnevaluatedProperties, mayBeAsync } from '../../../helper/zod.js'
@@ -11,7 +12,12 @@ export function object(
   options?: { readonly?: boolean; schemas?: { readonly [k: string]: Schema } },
 ) {
   const readonly = options?.readonly
-  if (schema.oneOf || schema.anyOf || schema.allOf || schema.not) {
+  if (
+    isPresent(schema.oneOf) ||
+    isPresent(schema.anyOf) ||
+    isPresent(schema.allOf) ||
+    isPresent(schema.not)
+  ) {
     return zodToOpenAPI(schema, undefined, options)
   }
   const errorMessage = schema['x-error-message']
@@ -33,17 +39,24 @@ export function object(
   // minProperties / maxProperties / patternProperties each have a dedicated
   // message slot, falling back to x-error-message when unset.
   const minPropertiesMessage = schema['x-minProperties-message'] ?? errorMessage
-  const minErrorArg = minPropertiesMessage ? `,${error(minPropertiesMessage)}` : ''
+  const minErrorArg =
+    minPropertiesMessage !== undefined && minPropertiesMessage !== ''
+      ? `,${error(minPropertiesMessage)}`
+      : ''
   const maxPropertiesMessage = schema['x-maxProperties-message'] ?? errorMessage
-  const maxErrorArg = maxPropertiesMessage ? `,${error(maxPropertiesMessage)}` : ''
+  const maxErrorArg =
+    maxPropertiesMessage !== undefined && maxPropertiesMessage !== ''
+      ? `,${error(maxPropertiesMessage)}`
+      : ''
   const patternPropertiesMessage = schema['x-patternProperties-message'] ?? errorMessage
   const propertyNamesMessage = schema['x-propertyNames-message'] ?? errorMessage
   const dependentRequiredMessage = schema['x-dependentRequired-message']
   // The pattern message slot, if set, OVERRIDES the inner issue's message
   // (otherwise we keep Zod's native message verbatim — code/expected stay).
-  const patternPropertiesMessageOverride = patternPropertiesMessage
-    ? `,message:${issueMessage(patternPropertiesMessage, 'issue')}`
-    : ''
+  const patternPropertiesMessageOverride =
+    patternPropertiesMessage !== undefined && patternPropertiesMessage !== ''
+      ? `,message:${issueMessage(patternPropertiesMessage, 'issue')}`
+      : ''
   // `x-if-message` overrides the inner issue message emitted by the
   // if/then/else superRefine. Inner `path`/`code`/`expected` are preserved;
   //   x-then-message / x-else-message > x-if-message > x-error-message > undefined
@@ -53,9 +66,18 @@ export function object(
   const elseMessageSlot = schema['x-else-message']
   const thenMessage = thenMessageSlot ?? ifMessage
   const elseMessage = elseMessageSlot ?? ifMessage
-  const ifMessageOverride = ifMessage ? `,message:${issueMessage(ifMessage, 'issue')}` : ''
-  const thenOverride = thenMessage ? `,message:${issueMessage(thenMessage, 'issue')}` : ''
-  const elseOverride = elseMessage ? `,message:${issueMessage(elseMessage, 'issue')}` : ''
+  const ifMessageOverride =
+    ifMessage !== undefined && ifMessage !== ''
+      ? `,message:${issueMessage(ifMessage, 'issue')}`
+      : ''
+  const thenOverride =
+    thenMessage !== undefined && thenMessage !== ''
+      ? `,message:${issueMessage(thenMessage, 'issue')}`
+      : ''
+  const elseOverride =
+    elseMessage !== undefined && elseMessage !== ''
+      ? `,message:${issueMessage(elseMessage, 'issue')}`
+      : ''
   // `x-properties-message` overrides the inner issue
   // message for per-property validation failures emitted via the object's
   // `{error}` handler. The handler is only attached when at least one of the
@@ -96,7 +118,7 @@ export function object(
         : needsLoose
           ? 'looseObject'
           : 'object'
-  const propertiesCode = schema.properties
+  const propertiesCode = isPresent(schema.properties)
     ? Object.entries(schema.properties)
         .map(([key, propSchema]) => {
           const isRequired = Array.isArray(schema.required) && schema.required.includes(key)
@@ -132,16 +154,25 @@ export function object(
     const hasProperties =
       schema.properties !== undefined && Object.keys(schema.properties).length > 0
     const errorMessageEffective = hasProperties ? errorMessage : undefined
-    if (!hasStrictAdditional && !propertiesMessage && !errorMessageEffective) return ''
+    if (
+      !hasStrictAdditional &&
+      (propertiesMessage === undefined || propertiesMessage === '') &&
+      (errorMessageEffective === undefined || errorMessageEffective === '')
+    ) {
+      return ''
+    }
     const unrecExpr =
-      hasStrictAdditional && additionalPropertiesMessage
+      hasStrictAdditional &&
+      additionalPropertiesMessage !== undefined &&
+      additionalPropertiesMessage !== ''
         ? issueMessage(additionalPropertiesMessage, 'issue')
         : 'undefined'
-    const otherExpr = propertiesMessage
-      ? issueMessage(propertiesMessage, 'issue')
-      : errorMessageEffective
-        ? issueMessage(errorMessageEffective, 'issue')
-        : 'undefined'
+    const otherExpr =
+      propertiesMessage !== undefined && propertiesMessage !== ''
+        ? issueMessage(propertiesMessage, 'issue')
+        : errorMessageEffective !== undefined && errorMessageEffective !== ''
+          ? issueMessage(errorMessageEffective, 'issue')
+          : 'undefined'
     return `,{error:(issue)=>issue.code==='unrecognized_keys'?${unrecExpr}:${otherExpr}}`
   })()
   // For `additionalProperties: { ... }`, switch the base to `z.record(z.string(), …)`
@@ -176,24 +207,26 @@ export function object(
     typeof schema.maxProperties === 'number'
       ? `.refine((val)=>Object.keys(val).length<=${schema.maxProperties}${maxErrorArg})`
       : ''
-  const propertyNamesMessageField = propertyNamesMessage
-    ? `,message:${issueMessage(propertyNamesMessage, "{code:'custom',path:[k],input:o}")}`
-    : ''
-  const propertyNames = schema.propertyNames?.pattern
-    ? (() => {
-        const pat = schema.propertyNames.pattern
-        return `.superRefine((o,ctx)=>{const regex=new RegExp(${JSON.stringify(pat)});for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
-      })()
-    : schema.propertyNames?.enum
-      ? (() => {
-          const allowed = JSON.stringify(schema.propertyNames.enum)
-          return `.superRefine((o,ctx)=>{const allowed=${allowed};for(const k of Object.keys(o)){if(!allowed.includes(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
-        })()
+  const propertyNamesMessageField =
+    propertyNamesMessage !== undefined && propertyNamesMessage !== ''
+      ? `,message:${issueMessage(propertyNamesMessage, "{code:'custom',path:[k],input:o}")}`
       : ''
+  const propertyNames =
+    isPresent(schema.propertyNames?.pattern) && schema.propertyNames.pattern !== ''
+      ? (() => {
+          const pat = schema.propertyNames.pattern
+          return `.superRefine((o,ctx)=>{const regex=new RegExp(${JSON.stringify(pat)});for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
+        })()
+      : isPresent(schema.propertyNames?.enum)
+        ? (() => {
+            const allowed = JSON.stringify(schema.propertyNames.enum)
+            return `.superRefine((o,ctx)=>{const allowed=${allowed};for(const k of Object.keys(o)){if(!allowed.includes(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
+          })()
+        : ''
   // patternProperties builds the RegExp once per parse and propagates each
   // sub-issue's path/code/message; the pattern message slot overrides the inner
   // message when set, otherwise Zod's native message stays.
-  const patternProperties = schema.patternProperties
+  const patternProperties = isPresent(schema.patternProperties)
     ? Object.entries(schema.patternProperties)
         .map(([pattern, propSchema]) => {
           const zodSchema = zodToOpenAPI(propSchema, undefined, options)
@@ -241,7 +274,7 @@ export function object(
   // Emits an issue per missing dependent key with path:[d] so the JSON pointer
   // locates it; x-dependentRequired-message (or x-error-message) overrides the
   // default `requires "<dep>" when "<key>" present` message.
-  const dependentRequired = schema.dependentRequired
+  const dependentRequired = isPresent(schema.dependentRequired)
     ? Object.entries(schema.dependentRequired)
         .map(([key, deps]) => {
           const stmts = deps
@@ -267,7 +300,7 @@ export function object(
     dependentSchemasMessage !== undefined
       ? `,message:${issueMessage(dependentSchemasMessage, 'issue')}`
       : ''
-  const dependentSchemas = schema.dependentSchemas
+  const dependentSchemas = isPresent(schema.dependentSchemas)
     ? Object.entries(schema.dependentSchemas)
         .map(([key, subSchema]) => {
           const subZod = zodToOpenAPI(subSchema, undefined, options)
@@ -304,5 +337,5 @@ export function object(
     errorMessage,
     options?.schemas,
   )
-  return `${base}${undeclaredKeys}${additionalKeys}${minProperties}${maxProperties}${propertyNames}${patternProperties}${dependentRequired}${dependentSchemas}${ifThenElse}${unevaluatedProperties}${readonly ? '.readonly()' : ''}`
+  return `${base}${undeclaredKeys}${additionalKeys}${minProperties}${maxProperties}${propertyNames}${patternProperties}${dependentRequired}${dependentSchemas}${ifThenElse}${unevaluatedProperties}${readonly === true ? '.readonly()' : ''}`
 }

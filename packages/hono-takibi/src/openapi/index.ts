@@ -49,8 +49,12 @@ export function parseOpenAPI(
       }
       const [record] = await getOpenAPI3(program)
       const document =
-        record && ('document' in record ? record.document : record.versions[0]?.document)
-      if (!document) throw new Error(`TypeSpec emitted no OpenAPI document: ${input}`)
+        record === undefined
+          ? undefined
+          : 'document' in record
+            ? record.document
+            : record.versions[0]?.document
+      if (document === undefined) throw new Error(`TypeSpec emitted no OpenAPI document: ${input}`)
       return document as OpenAPI
     },
     catch: (error) => {

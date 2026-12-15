@@ -326,11 +326,11 @@ function topoSort(
   const visit = (key: string): void => {
     if (perm.has(key) || visiting.has(key)) return
     const decl = map.get(key)
-    if (!decl) return
+    if (decl === undefined) return
     visiting.add(key)
     for (const ref of decl.refs) {
       const found = findByName(ref)
-      if (found) visit(makeKey(found.kind, found.name))
+      if (found !== undefined) visit(makeKey(found.kind, found.name))
     }
     visiting.delete(key)
     perm.add(key)

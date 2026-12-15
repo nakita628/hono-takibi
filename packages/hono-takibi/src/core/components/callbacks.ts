@@ -4,7 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import { isCallbacks } from '../../guard/index.js'
+import { isCallbacks, isPresent } from '../../guard/index.js'
 import { makeCallback, makeConst, makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, uncapitalize } from '../../utils/index.js'
@@ -24,10 +24,10 @@ export function callbacks(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!callbacks) return yield* new GenerateError({ message: 'No callbacks found' })
+    if (!isPresent(callbacks)) return yield* new GenerateError({ message: 'No callbacks found' })
     const keys = Object.keys(callbacks)
     if (keys.length === 0) return 'No callbacks found'
-    const asConst = readonly ? ' as const' : ''
+    const asConst = readonly === true ? ' as const' : ''
     // What both outputs write: a `$ref` has nothing of its own, and neither has a callback
     // with no expression. The barrel of the split output lists these and no other (#607).
     const entries = Object.entries(callbacks).flatMap(([k, callbackOrRef]) => {

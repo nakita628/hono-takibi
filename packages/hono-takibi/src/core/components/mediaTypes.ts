@@ -5,7 +5,7 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { zodToOpenAPI } from '../../generator/zod-to-openapi/index.js'
-import { isRecord } from '../../guard/index.js'
+import { isRecord, isPresent } from '../../guard/index.js'
 import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { ast, makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -26,7 +26,7 @@ export function mediaTypes(
   },
 ) {
   return Effect.gen(function* () {
-    if (!mediaTypes) return yield* new GenerateError({ message: 'No mediaTypes found' })
+    if (!isPresent(mediaTypes)) return yield* new GenerateError({ message: 'No mediaTypes found' })
     const keys = Object.keys(mediaTypes)
     if (keys.length === 0) return 'No mediaTypes found'
     // `readonly` reaches the schema, where it is put on the objects and arrays alone.

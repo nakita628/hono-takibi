@@ -590,7 +590,10 @@ function makeSerializedParam(param: Parameter) {
           const examplesEntry = isExamplesInput(mediaExamples)
             ? `"examples":${makeExamples(mediaExamples)}`
             : undefined
-          const mediaEntries = examplesEntry ? [...restEntries, examplesEntry] : restEntries
+          const mediaEntries =
+            examplesEntry !== undefined && examplesEntry !== ''
+              ? [...restEntries, examplesEntry]
+              : restEntries
           return `${JSON.stringify(mediaType)}:{${mediaEntries.join(',')}}`
         })
         return `"content":{${media.join(',')}}`
@@ -987,7 +990,9 @@ export function wrap(
   // `required` from, so an optional parameter or header states `required: false` itself
   // (the spec default for everything but a path parameter).
   const parameter =
-    meta?.parameters && meta.parameters.required === undefined && meta.parameters.in !== 'path'
+    isPresent(meta?.parameters) &&
+    meta.parameters.required === undefined &&
+    meta.parameters.in !== 'path'
       ? { ...meta.parameters, required: false }
       : meta?.parameters
   // Only `style: form` + `explode: true` (`?ids=1&ids=2`) reaches the handler as an array,
@@ -1103,7 +1108,7 @@ export function wrap(
     // around it instead.
     const userChain = preprocess ?? transform ?? pipe ?? codec
     const replaced = userChain === undefined ? superRefineChain : acceptBothArities(userChain)
-    return schema['x-brand']
+    return isPresent(schema['x-brand']) && schema['x-brand'] !== ''
       ? `${replaced}.brand<${JSON.stringify(schema['x-brand'])}>()`
       : replaced
   }
@@ -1134,7 +1139,7 @@ export function wrap(
   // at the top of `.openapi({...})`). Parameters serialize under `param:{...}`
   // and don't need this.
   const headerDupKeys = new Set<string>(
-    meta?.headers
+    isPresent(meta?.headers)
       ? Object.entries(meta.headers)
           .filter(([, v]) => v !== undefined)
           .map(([k]) => k)
@@ -1194,12 +1199,12 @@ export function wrap(
   // such keys (#376). `param: {required: false}` stays: `.exactOptional()` fails the
   // `safeParse(undefined)` probe the document derives `required` from, so an optional
   // header has to say so itself.
-  const headerMetaProps = meta?.headers
+  const headerMetaProps = isPresent(meta?.headers)
     ? [
-        meta.headers.description
+        isPresent(meta.headers.description) && meta.headers.description !== ''
           ? `description:${JSON.stringify(meta.headers.description)}`
           : undefined,
-        meta.headers.deprecated
+        meta.headers.deprecated === true
           ? `deprecated:${JSON.stringify(meta.headers.deprecated)}`
           : undefined,
         // `!== undefined` (not truthy): an example of `0`, `false` or `''` is an example.
@@ -1217,7 +1222,7 @@ export function wrap(
   const openapiSchema = isPresent(args) ? JSON.stringify(args) : undefined
   // Strip outer braces so the body embeds directly in `.openapi({...})`.
   const openapiSchemaBody =
-    openapiSchema?.startsWith('{') && openapiSchema.endsWith('}')
+    openapiSchema?.startsWith('{') === true && openapiSchema.endsWith('}')
       ? openapiSchema.slice(1, -1)
       : openapiSchema
   // What `.min()`, `.max()` and `.mime()` check is stated too, since the document derives
@@ -1362,21 +1367,27 @@ export function wrap(
     return schemaLiteral(pruneSchemaObject(stated, true)).slice(1, -1)
   })()
   const result = [
-    parameter ? `param:${makeSerializedParam(parameter)}` : undefined,
+    isPresent(parameter) ? `param:${makeSerializedParam(parameter)}` : undefined,
     ...headerMetaProps,
-    meta?.headers && meta.headers.required !== true ? 'param:{required:false}' : undefined,
+    isPresent(meta?.headers) && meta.headers.required !== true
+      ? 'param:{required:false}'
+      : undefined,
     ...(catchMetaProps === undefined
       ? [
           ...fileMetaProps,
           ...timeMetaProps,
           ...bigintMetaProps,
           ...patternMetaProps,
-          openapiSchemaBody && openapiSchemaBody.length > 0 ? openapiSchemaBody : undefined,
+          openapiSchemaBody !== undefined &&
+          openapiSchemaBody !== '' &&
+          openapiSchemaBody.length > 0
+            ? openapiSchemaBody
+            : undefined,
         ]
       : [catchMetaProps]),
   ].filter((v) => v !== undefined)
   // https://github.com/OAI/OpenAPI-Specification/issues/2385
-  if (meta?.parameters || meta?.headers) {
+  if (isPresent(meta?.parameters) || isPresent(meta?.headers)) {
     if (meta.parameters?.required === true || meta.headers?.required === true) {
       return result.length === 0 ? z : `${z}.openapi({${result.join(',')}})`
     }

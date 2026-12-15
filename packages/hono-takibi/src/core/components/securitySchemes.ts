@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
+import { isPresent } from '../../guard/index.js'
 import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeExportConst } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -17,12 +18,14 @@ export function securitySchemes(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!securitySchemes) return yield* new GenerateError({ message: 'No securitySchemes found' })
+    if (!isPresent(securitySchemes)) {
+      return yield* new GenerateError({ message: 'No securitySchemes found' })
+    }
     const keys = Object.keys(securitySchemes)
     if (keys.length === 0) return 'No securitySchemes found'
     if (split) {
       const outDir = path.join(path.dirname(output), path.basename(output, '.ts'))
-      const asConst = readonly ? ' as const' : ''
+      const asConst = readonly === true ? ' as const' : ''
       yield* Effect.all(
         [
           ...keys.map((k) => {

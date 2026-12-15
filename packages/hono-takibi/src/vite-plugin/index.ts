@@ -24,7 +24,7 @@ type ViteDevServer = {
   moduleGraph: {
     invalidateModule: (module: { id?: string } | null) => void
     invalidateAll: () => void
-    getModuleById: (moduleId: string) => { id?: string } | null
+    getModuleById: (moduleId: string) => { id?: string } | undefined
   }
   ssrLoadModule: (moduleId: string) => Promise<unknown>
 }
@@ -83,9 +83,9 @@ async function readConfigurationWithHotReload(
   try {
     const resolved = await server.pluginContainer.resolveId(absoluteConfigPath)
     const moduleId = resolved?.id
-    if (moduleId) {
+    if (moduleId !== undefined && moduleId !== '') {
       const moduleNode = server.moduleGraph.getModuleById(moduleId)
-      if (moduleNode) server.moduleGraph.invalidateModule(moduleNode)
+      if (moduleNode !== undefined) server.moduleGraph.invalidateModule(moduleNode)
     } else {
       server.moduleGraph.invalidateAll()
     }
@@ -420,7 +420,7 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
   const configFilePath = () => path.resolve(vite.root, options.config ?? DEFAULT_CONFIG_FILE)
   let pendingConfigurationServer: ViteDevServer | null = null
   const runGeneration = async () => {
-    if (!pluginState.current) return false
+    if (pluginState.current === null) return false
     console.log('🔥 hono-takibi')
     const { logs, changed } = await Effect.runPromise(
       runAllGenerationTasks(pluginState.current).pipe(Effect.provide(NodeFileSystem.layer)),
@@ -432,12 +432,18 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
   }
   const runGenerationAndReload = async (server?: ViteDevServer) => {
     const changed = await runGeneration()
-    if (server && changed) server.ws.send({ type: 'full-reload' })
+    if (server !== undefined && changed) server.ws.send({ type: 'full-reload' })
   }
   // Skipping additionally requires every declared output to exist, so deleting
   // a generated file and touching the input still regenerates it.
   const runIfInputsChanged = async (server: ViteDevServer) => {
-    if (!pluginState.inputDirectory || !pluginState.current) return
+    if (
+      pluginState.inputDirectory === null ||
+      pluginState.inputDirectory === '' ||
+      pluginState.current === null
+    ) {
+      return
+    }
     const { inputHash, outputsExist } = await Effect.runPromise(
       Effect.all({
         inputHash: hashWatchedInputs(pluginState.inputDirectory),
@@ -471,7 +477,7 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
       console.error(`❌ config: ${nextConfiguration.failure}`)
       return
     }
-    if (pluginState.current) {
+    if (pluginState.current !== null) {
       const cleanedPaths = await Effect.runPromise(
         cleanupStaleOutputs(pluginState.current, nextConfiguration.success).pipe(
           Effect.provide(NodeFileSystem.layer),
@@ -491,7 +497,7 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
   }
   const debouncedConfigurationChange = debounce(200, () => {
     const server = pendingConfigurationServer
-    if (server) void enqueueRun(() => handleConfigurationChange(server))
+    if (server !== null) void enqueueRun(() => handleConfigurationChange(server))
   })
   /**
    * One entry point for a config edit, however it was noticed.
@@ -557,7 +563,8 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
           return
         }
         if (
-          pluginState.inputDirectory &&
+          pluginState.inputDirectory !== null &&
+          pluginState.inputDirectory !== '' &&
           isInsideDirectory(pluginState.inputDirectory, absoluteChangedPath) &&
           isWatchedInputFile(absoluteChangedPath)
         ) {

@@ -1,3 +1,4 @@
+import { isPresent } from '../../../../guard/index.js'
 import {
   analyzeCircularSchemas,
   makeSchemaCode,
@@ -32,7 +33,7 @@ export function schemasCode(
   document?: OpenAPI,
 ) {
   const { schemas } = components
-  if (!schemas) return ''
+  if (!isPresent(schemas)) return ''
   const schemaNames = Object.keys(schemas)
   if (schemaNames.length === 0) return ''
   const analysis = analyzeCircularSchemas(schemas, schemaNames, readonly, document)

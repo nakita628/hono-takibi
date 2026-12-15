@@ -4,7 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import { isRefObject } from '../../guard/index.js'
+import { isRefObject, isPresent } from '../../guard/index.js'
 import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { ast, makeRef } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -18,10 +18,10 @@ export function links(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!links) return yield* new GenerateError({ message: 'No links found' })
+    if (!isPresent(links)) return yield* new GenerateError({ message: 'No links found' })
     const keys = Object.keys(links)
     if (keys.length === 0) return 'No links found'
-    const asConst = readonly ? ' as const' : ''
+    const asConst = readonly === true ? ' as const' : ''
     if (split) {
       const outDir = path.join(path.dirname(output), path.basename(output, '.ts'))
       yield* Effect.all(

@@ -4,7 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import { isPathItem } from '../../guard/index.js'
+import { isPathItem, isPresent } from '../../guard/index.js'
 import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeConst, makeImports, makePathItem } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -26,18 +26,20 @@ export function pathItems(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!pathItemsConfig?.output) {
+    if (pathItemsConfig?.output === undefined || pathItemsConfig.output === '') {
       return yield* new GenerateError({ message: 'pathItems.output is required' })
     }
-    if (!components.pathItems) return yield* new GenerateError({ message: 'No pathItems found' })
+    if (!isPresent(components.pathItems)) {
+      return yield* new GenerateError({ message: 'No pathItems found' })
+    }
     const keys = Object.keys(components.pathItems)
     if (keys.length === 0) return 'No pathItems found'
     const { output, split = false } = pathItemsConfig
     const pathItemsEntries = (
       exportPathItems: boolean,
     ): readonly { readonly key: string; readonly name: string; readonly code: string }[] => {
-      if (!components.pathItems) return []
-      const asConst = readonly ? ' as const' : ''
+      if (!isPresent(components.pathItems)) return []
+      const asConst = readonly === true ? ' as const' : ''
       return Object.entries(components.pathItems).flatMap(([k, pathItemOrRef]) =>
         isPathItem(pathItemOrRef)
           ? [

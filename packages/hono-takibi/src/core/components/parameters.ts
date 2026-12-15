@@ -5,6 +5,7 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { parametersCode } from '../../generator/zod-openapi-hono/openapi/components/parameters.js'
+import { isPresent } from '../../guard/index.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, uncapitalize } from '../../utils/index.js'
@@ -26,7 +27,7 @@ export function parameters(
   schemas?: Components['schemas'],
 ) {
   return Effect.gen(function* () {
-    if (!parameters) return yield* new GenerateError({ message: 'No parameters found' })
+    if (!isPresent(parameters)) return yield* new GenerateError({ message: 'No parameters found' })
     const parameterNames = Object.keys(parameters)
     if (parameterNames.length === 0) return 'No parameters found'
     if (split) {

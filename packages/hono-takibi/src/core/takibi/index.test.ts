@@ -116,7 +116,7 @@ const runTakibiWithTemplate = async (
   } = {},
 ) => {
   const result = await runTakibi(doc, output)
-  if (opts.template) {
+  if (opts.template === true) {
     return Effect.runPromise(
       Effect.provide(
         template(

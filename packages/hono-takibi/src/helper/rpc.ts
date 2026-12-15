@@ -8,6 +8,7 @@ import {
   isRefObject,
   isSchemaProperty,
   isValidIdent,
+  isPresent,
 } from '../guard/index.js'
 import type { OpenAPI } from '../openapi/index.js'
 import { toHonoPath } from '../utils/index.js'
@@ -60,7 +61,7 @@ function makeToParameterLikes(
 
 export function formatPath(p: string, hasBasePath?: boolean) {
   if (p === '/') {
-    if (hasBasePath) {
+    if (hasBasePath === true) {
       return {
         runtimePath: '',
         typeofPrefix: '',
@@ -104,7 +105,7 @@ function refRequestBodyName(refLike: unknown) {
   const ref =
     typeof refLike === 'string' ? refLike : isRefObject(refLike) ? refLike.$ref : undefined
   const m = ref?.match(/^#\/components\/requestBodies\/(.+)$/u)
-  return m ? m[1] : undefined
+  return isPresent(m) ? m[1] : undefined
 }
 
 function pickAllBodyInfoFromContent(content: unknown) {
@@ -133,7 +134,7 @@ function makePickAllBodyInfo(componentsRequestBodies: { readonly [k: string]: un
     const requestBody = operation.requestBody
     if (!isRecord(requestBody)) return undefined
     const refName = refRequestBodyName(requestBody)
-    if (refName) {
+    if (refName !== undefined && refName !== '') {
       const resolved = componentsRequestBodies[refName]
       if (isRecord(resolved) && isRecord(resolved.content)) {
         return pickAllBodyInfoFromContent(resolved.content)

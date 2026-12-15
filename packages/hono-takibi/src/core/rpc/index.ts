@@ -77,8 +77,8 @@ function makeOperationCode(
   const clientCall = hasArgs
     ? `${deps.client}${pathResult.runtimePath}.$${method}(args,options)`
     : `${deps.client}${pathResult.runtimePath}.$${method}(undefined,options)`
-  const call = useParseResponse ? `parseResponse(${clientCall})` : clientCall
-  const jsDoc = docs ? makeJsDoc(operation, method, path) : ''
+  const call = useParseResponse === true ? `parseResponse(${clientCall})` : clientCall
+  const jsDoc = docs === true ? makeJsDoc(operation, method, path) : ''
   const func = `${jsDoc}export async function ${funcName}(${argSig}){return await ${call}}`
   return { code: func, hasArgs, client: deps.client } as const
 }
@@ -123,7 +123,8 @@ function makeHeader(
   const typeImports = needsInferRequestType
     ? 'InferRequestType,ClientRequestOptions'
     : 'ClientRequestOptions'
-  const parseResponseImport = useParseResponse ? `import{parseResponse}from'hono/client'\n` : ''
+  const parseResponseImport =
+    useParseResponse === true ? `import{parseResponse}from'hono/client'\n` : ''
   return `import type{${typeImports}}from'hono/client'\n${parseResponseImport}import{${clientNames.join(',')}}from'${importPath}'\n\n` as const
 }
 

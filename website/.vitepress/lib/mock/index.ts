@@ -102,7 +102,9 @@ function toFunctionBody(code: string, program: Program) {
       // `export const x = …` keeps its declaration; `export { x }` lists have
       // nothing to bind here and are dropped.
       parts.push(
-        statement.declaration ? code.slice(statement.declaration.start, statement.end) : '',
+        statement.declaration === null
+          ? ''
+          : code.slice(statement.declaration.start, statement.end),
       )
     } else if (statement.type === 'ExportDefaultDeclaration') {
       parts.push(`__default = ${code.slice(statement.declaration.start, statement.end)}`)

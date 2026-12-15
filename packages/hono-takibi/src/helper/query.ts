@@ -26,7 +26,7 @@ type HookTail = {
 }
 
 function makeHookTail(tail: HookTail | undefined, kind: 'query' | 'infinite' | 'mutation') {
-  return tail
+  return tail !== undefined
     ? ({ sig: `,${tail.name}?:${tail[kind]}` as const, arg: `,${tail.name}` as const } as const)
     : ({ sig: '' as const, arg: '' as const } as const)
 }
@@ -37,7 +37,7 @@ function makeHookTail(tail: HookTail | undefined, kind: 'query' | 'infinite' | '
 // caller's options are silently dropped at runtime and TError never reaches the result.
 // `ReturnType<...>` is the same unwrapping Solid itself uses to declare `queryOptions()`.
 function makeOptionsType(optionsType: string, unwrapAccessor?: boolean) {
-  return unwrapAccessor ? (`ReturnType<${optionsType}>` as const) : optionsType
+  return unwrapAccessor === true ? (`ReturnType<${optionsType}>` as const) : optionsType
 }
 
 // The hook supplies these itself, so `options.query` leaves them out — the shape
@@ -62,7 +62,10 @@ const MUTATION_OMIT_KEYS = `'mutationFn'` as const
 const VUE_QUERY_MEMBER = `{queryKey:unknown}` as const
 const VUE_MUTATION_MEMBER = `{mutationFn?:unknown}` as const
 function makeOmitInjectedKeys(optionsType: string, keys: string, vueMember?: string) {
-  const objectType = vueMember ? (`Extract<${optionsType},${vueMember}>` as const) : optionsType
+  const objectType =
+    vueMember !== undefined && vueMember !== ''
+      ? (`Extract<${optionsType},${vueMember}>` as const)
+      : optionsType
   return `Omit<${objectType},${keys}>` as const
 }
 
@@ -208,7 +211,7 @@ function makeQueryKeyGetterCode(
   if (!hasArgs) {
     return `export function ${keyGetterName}(){return[${makeKeyHead(honoPath)}${methodKey}]as const}`
   }
-  if (config.isVueQuery) {
+  if (config.isVueQuery === true) {
     const { declaration, value } = makeKeyArgs(excluded, 'toValue(args)')
     return `export function ${keyGetterName}(args:MaybeRefOrGetter<${argsType}>){${declaration}return[${makeKeyHead(honoPath)}${methodKey},${value}]as const}`
   }
@@ -233,7 +236,7 @@ function makeInfiniteQueryKeyGetterCode(
   if (!hasArgs) {
     return `export function ${keyGetterName}(){return[${makeKeyHead(honoPath)}${methodKey},'infinite']as const}` as const
   }
-  if (config.isVueQuery) {
+  if (config.isVueQuery === true) {
     const { declaration, value } = makeKeyArgs(excluded, 'toValue(args)')
     return `export function ${keyGetterName}(args:MaybeRefOrGetter<${argsType}>){${declaration}return[${makeKeyHead(honoPath)}${methodKey},'infinite',${value}]as const}` as const
   }
@@ -274,17 +277,19 @@ function makeQueryOptionsGetterCode(
     ? (`${keyGetterName}(args)` as const)
     : (`${keyGetterName}()` as const)
   // With `queryOptions(...)` helper, `signal` is contextually typed; without, annotate explicitly.
-  const queryFnSig = config.hasQueryOptionsHelper
-    ? ('{signal}' as const)
-    : ('{signal}:QueryFunctionContext' as const)
-  if (config.isVueQuery && hasArgs) {
+  const queryFnSig =
+    config.hasQueryOptionsHelper === true
+      ? ('{signal}' as const)
+      : ('{signal}:QueryFunctionContext' as const)
+  if (config.isVueQuery === true && hasArgs) {
     const fetcherCall =
       `parseResponse(${runtimeAccess}(toValue(args),{...options,init:{...options?.init,signal}}))` as const
     const bodyContent =
       `queryKey:${makeVueReactiveKey(queryKeyCall)},queryFn(${queryFnSig}){return ${fetcherCall}}` as const
-    const returnExpr = config.hasQueryOptionsHelper
-      ? (`queryOptions({${bodyContent}})` as const)
-      : (`{${bodyContent}}` as const)
+    const returnExpr =
+      config.hasQueryOptionsHelper === true
+        ? (`queryOptions({${bodyContent}})` as const)
+        : (`{${bodyContent}}` as const)
     return `export function ${optionsGetterName}(args:MaybeRefOrGetter<${argsType}>,options?:ClientRequestOptions){return ${returnExpr}}` as const
   }
   const fetcherCall = hasArgs
@@ -294,13 +299,13 @@ function makeQueryOptionsGetterCode(
     `queryKey:${queryKeyCall},queryFn(${queryFnSig}){return ${fetcherCall}}` as const
   // Vue keeps the plain `queryOptions({...})` form: its hooks do not spread the factory
   // (see `makeQueryHookCode`), so the generics would be dead weight there.
-  const carriesHookGenerics = config.hasQueryOptionsHelper === true && !config.isVueQuery
+  const carriesHookGenerics = config.hasQueryOptionsHelper === true && config.isVueQuery !== true
   const generics = carriesHookGenerics
     ? (`<TData=${responseType},TError=${config.errorType ?? 'unknown'}>` as const)
     : ('' as const)
   const returnExpr = carriesHookGenerics
     ? (`queryOptions<${responseType},TError,TData,ReturnType<typeof ${keyGetterName}>>({${bodyContent}})` as const)
-    : config.hasQueryOptionsHelper
+    : config.hasQueryOptionsHelper === true
       ? (`queryOptions({${bodyContent}})` as const)
       : (`{${bodyContent}}` as const)
   if (hasArgs) {
@@ -359,13 +364,14 @@ function makeInfiniteQueryOptionsGetterCode(
   // Vue: the factory's key is a `ComputedRef`, and Vue Query cannot infer TQueryKey through
   // `MaybeRefDeep<ComputedRef<...>>`, so a context pinned to the exact tuple stops the factory
   // from spreading into `useInfiniteQuery`. The queryFn never reads `queryKey`, so keep it wide.
-  const queryFnSig = config.isVueQuery
-    ? ('{pageParam,signal}:QueryFunctionContext<readonly unknown[],TPageParam>' as const)
-    : (`{pageParam,signal}:QueryFunctionContext<${queryKeyType},TPageParam>` as const)
+  const queryFnSig =
+    config.isVueQuery === true
+      ? ('{pageParam,signal}:QueryFunctionContext<readonly unknown[],TPageParam>' as const)
+      : (`{pageParam,signal}:QueryFunctionContext<${queryKeyType},TPageParam>` as const)
   const requestArgsCall = makeRequestArgsCall(hasArgs)
-  if (config.hasInfiniteQueryOptionsHelper) {
+  if (config.hasInfiniteQueryOptionsHelper === true) {
     const paginationParam = makePaginationParam(hasArgs, argsType, responseType)
-    if (config.isVueQuery && hasArgs) {
+    if (config.isVueQuery === true && hasArgs) {
       const fetcherCall =
         `parseResponse(${runtimeAccess}(${requestArgsCall('toValue(args)')},{...options,init:{...options?.init,signal}}))` as const
       const body =
@@ -388,7 +394,7 @@ function makeInfiniteQueryOptionsGetterCode(
   // Branch 2: plain object (no helper). `pagination` carries only `getRequestArgs`; the caller
   // supplies initialPageParam/getNextPageParam via the spread-in options at the hook site.
   const vuePaginationParam = `pagination:{${makeGetRequestArgsField(hasArgs, argsType)}}`
-  if (config.isVueQuery && hasArgs) {
+  if (config.isVueQuery === true && hasArgs) {
     const fetcherCall =
       `parseResponse(${runtimeAccess}(${requestArgsCall('toValue(args)')},{...options,init:{...options?.init,signal}}))` as const
     const bodyContent =
@@ -423,25 +429,28 @@ function makeMutationOptionsGetterCode(
   const errorType = config.errorType ?? ('unknown' as const)
   // TError/TOnMutateResult are only useful when wrapped by `mutationOptions<...>`.
   // TOnMutateResult carries `onMutate`'s return value through to onError/onSuccess/onSettled.
-  const tErrorGeneric = config.hasMutationOptionsHelper
-    ? (`<TError=${errorType},TOnMutateResult=unknown>` as const)
-    : ('' as const)
+  const tErrorGeneric =
+    config.hasMutationOptionsHelper === true
+      ? (`<TError=${errorType},TOnMutateResult=unknown>` as const)
+      : ('' as const)
   const dataType = hasNoContent ? `${responseType}|undefined` : responseType
   const variablesType = hasArgs ? argsType : ('void' as const)
   const typeArgs = `<${dataType},TError,${variablesType},TOnMutateResult>` as const
   if (hasArgs) {
     const bodyContent =
       `mutationKey:${inlineKey},async mutationFn(args:${argsType}){return parseResponse(${runtimeAccess}(args,options))}` as const
-    const returnExpr = config.hasMutationOptionsHelper
-      ? (`mutationOptions${typeArgs}({${bodyContent}})` as const)
-      : (`{${bodyContent}}` as const)
+    const returnExpr =
+      config.hasMutationOptionsHelper === true
+        ? (`mutationOptions${typeArgs}({${bodyContent}})` as const)
+        : (`{${bodyContent}}` as const)
     return `export function ${optionsGetterName}${tErrorGeneric}(options?:ClientRequestOptions){return ${returnExpr}}` as const
   }
   const bodyContent =
     `mutationKey:${inlineKey},async mutationFn(){return parseResponse(${runtimeAccess}(undefined,options))}` as const
-  const returnExpr = config.hasMutationOptionsHelper
-    ? (`mutationOptions${typeArgs}({${bodyContent}})` as const)
-    : (`{${bodyContent}}` as const)
+  const returnExpr =
+    config.hasMutationOptionsHelper === true
+      ? (`mutationOptions${typeArgs}({${bodyContent}})` as const)
+      : (`{${bodyContent}}` as const)
   return `export function ${optionsGetterName}${tErrorGeneric}(options?:ClientRequestOptions){return ${returnExpr}}` as const
 }
 
@@ -572,28 +581,29 @@ function makeQueryHookCode(
   // TData first so callers can override `select`'s output type without naming TError:
   //   useUsers<string[]>(args, { query: { select: (data) => data.map(u => u.name) } })
   const generics = `<TData=${responseType},TError=${errorType}>` as const
-  const useFactory = config.hasQueryOptionsHelper === true && !config.isVueQuery
+  const useFactory = config.hasQueryOptionsHelper === true && config.isVueQuery !== true
   // Vue spells out TQueryKey (via its 5-parameter form): left at the `QueryKey` default, the
   // options' key-typed members (`persister`, …) clash with the narrow key the hook supplies.
   // Hooks that spread the factory pin it too, to the factory's own key tuple.
-  const optionsTypeArgs = config.isVueQuery
-    ? (`${responseType},TError,TData,${responseType},ReturnType<typeof ${keyGetterName}>` as const)
-    : useFactory
-      ? (`${responseType},TError,TData,ReturnType<typeof ${keyGetterName}>` as const)
-      : (`${responseType},TError,TData` as const)
+  const optionsTypeArgs =
+    config.isVueQuery === true
+      ? (`${responseType},TError,TData,${responseType},ReturnType<typeof ${keyGetterName}>` as const)
+      : useFactory
+        ? (`${responseType},TError,TData,ReturnType<typeof ${keyGetterName}>` as const)
+        : (`${responseType},TError,TData` as const)
   const queryOptionsType = makeOmitInjectedKeys(
     makeOptionsType(
       `${config.useQueryOptionsType}<${optionsTypeArgs}>` as const,
       config.unwrapOptionsAccessor,
     ),
     QUERY_OMIT_KEYS,
-    config.isVueQuery ? VUE_QUERY_MEMBER : undefined,
+    config.isVueQuery === true ? VUE_QUERY_MEMBER : undefined,
   )
   const optionsType = `{query?:${queryOptionsType};options?:ClientRequestOptions}` as const
   const keyCall = hasArgs ? (`${keyGetterName}(args)` as const) : (`${keyGetterName}()` as const)
   const tail = makeHookTail(config.hookTail, 'query')
   // Svelte Query v5+ requires thunk pattern: createQuery(() => options)
-  if (config.useThunk) {
+  if (config.useThunk === true) {
     const argsSig = hasArgs ? `args:()=>${argsType},` : ''
     if (useFactory) {
       const factoryCall = hasArgs
@@ -609,7 +619,7 @@ function makeQueryHookCode(
       : (`parseResponse(${runtimeAccess}(undefined,{...clientOptions,init:{...clientOptions?.init,signal}}))` as const)
     return `export function ${hookName}${generics}(${argsSig}options?:()=>${optionsType}${tail.sig}){return ${config.queryFn}(()=>{const{query,options:clientOptions}=options?.()??{};return{...query,queryKey:${svelteKeyCall},queryFn({signal}:QueryFunctionContext){return ${fetcherCall}}}}${tail.arg})}` as const
   }
-  if (config.isVueQuery) {
+  if (config.isVueQuery === true) {
     const argsSig = hasArgs ? (`args:MaybeRefOrGetter<${argsType}>,` as const) : ('' as const)
     const fetcherCall = hasArgs
       ? (`parseResponse(${runtimeAccess}(toValue(args),{...clientOptions,init:{...clientOptions?.init,signal}}))` as const)
@@ -691,7 +701,7 @@ function makeInfiniteQueryHookCode(
   const useHelper = config.hasInfiniteQueryOptionsHelper === true
   // Spread the generic factory wherever the helper is in play (Vue's helper branch below is
   // the exception: its factory keeps `<TPageParam>` only, so the hook spreads it un-typed).
-  const useFactory = useHelper && !config.isVueQuery
+  const useFactory = useHelper && config.isVueQuery !== true
   const tDataDefault = `InfiniteData<${responseType}>` as const
   const generics = `<TData=${tDataDefault},TError=${errorType},TPageParam=unknown>` as const
   const queryKeyType = `ReturnType<typeof ${infiniteKeyGetterName}>` as const
@@ -702,7 +712,7 @@ function makeInfiniteQueryHookCode(
       config.unwrapOptionsAccessor,
     ),
     useHelper ? INFINITE_OMIT_KEYS : QUERY_OMIT_KEYS,
-    config.isVueQuery ? VUE_QUERY_MEMBER : undefined,
+    config.isVueQuery === true ? VUE_QUERY_MEMBER : undefined,
   )
   const optionsType = useHelper
     ? (`{query?:${queryOptionsType};options?:ClientRequestOptions}` as const)
@@ -718,7 +728,7 @@ function makeInfiniteQueryHookCode(
   // Vue Query: spread factory. Inline `initialPageParam: TPageParam` doesn't satisfy
   // `useInfiniteQuery`'s `MaybeRefDeep<TPageParam>` constraint, but `infiniteQueryOptions(...)`
   // brands the result so the spread is accepted.
-  if (config.isVueQuery && useHelper) {
+  if (config.isVueQuery === true && useHelper) {
     const argsSig = hasArgs ? (`args:MaybeRefOrGetter<${argsType}>,` as const) : ('' as const)
     const optionsCall = hasArgs
       ? (`${infiniteOptionsGetterName}(args,pagination,clientOptions)` as const)
@@ -726,7 +736,7 @@ function makeInfiniteQueryHookCode(
     return `export function ${hookName}${generics}(${argsSig}${paginationParam},options?:${optionsType}${tail.sig}){const{query:queryOptions,options:clientOptions}=options??{};return ${config.infiniteQueryFn}({...queryOptions,...${optionsCall}}${tail.arg})}` as const
   }
 
-  if (config.useThunk) {
+  if (config.useThunk === true) {
     const argsSig = hasArgs ? (`args:()=>${argsType},` as const) : ('' as const)
     if (useFactory) {
       const factoryCall = hasArgs
@@ -746,7 +756,7 @@ function makeInfiniteQueryHookCode(
     const destructure = useHelper ? (`options?.()??{}` as const) : ('options()' as const)
     return `export function ${hookName}${generics}(${argsSig}${paginationSig}${optionsTypeSig}${tail.sig}){return ${config.infiniteQueryFn}(()=>{const{query,options:clientOptions}=${destructure};return{...query,${body}}}${tail.arg})}` as const
   }
-  if (config.isVueQuery) {
+  if (config.isVueQuery === true) {
     const argsSig = hasArgs ? (`args:MaybeRefOrGetter<${argsType}>,` as const) : ('' as const)
     const keyCall = hasArgs
       ? makeVueReactiveKey(`${infiniteKeyGetterName}(args)` as const)
@@ -804,7 +814,7 @@ function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): re
   const prefixes = new Set<string>()
   for (const p of Object.keys(paths)) {
     const prefix = p.replace(/^\//u, '').split('/')[0]
-    if (prefix) prefixes.add(prefix)
+    if (prefix !== undefined && prefix !== '') prefixes.add(prefix)
   }
   const used = new Set(taken)
   return [...prefixes].toSorted().map((prefix) => {
@@ -933,9 +943,8 @@ function makeMutationHookCode(
   )
   // Only forward the type parameters to the factory when it actually accepts them
   // (i.e. wraps with `mutationOptions<...>` helper). Otherwise the factory has no generics.
-  const factoryTypeArg = config.hasMutationOptionsHelper
-    ? ('<TError,TOnMutateResult>' as const)
-    : ('' as const)
+  const factoryTypeArg =
+    config.hasMutationOptionsHelper === true ? ('<TError,TOnMutateResult>' as const) : ('' as const)
   const factoryCall = `${optionsGetterName}${factoryTypeArg}(clientOptions)` as const
   const tail = makeHookTail(config.hookTail, 'mutation')
   // Vue's members may still be `Ref`s (`MaybeRefDeep`); `useMutation` unwraps them deeply, so a
@@ -943,14 +952,14 @@ function makeMutationHookCode(
   const mutationOptionsType = makeOmitInjectedKeys(
     fullOptionsType,
     MUTATION_OMIT_KEYS,
-    config.isVueQuery ? VUE_MUTATION_MEMBER : undefined,
+    config.isVueQuery === true ? VUE_MUTATION_MEMBER : undefined,
   )
   const optionsType = `{mutation?:${mutationOptionsType};options?:ClientRequestOptions}` as const
   // Spread user options first, then the factory so the operation contract wins — `Omit` only
   // rejects a fresh object literal, so the spread order is the last line of defence against a
   // `mutationFn` smuggled in through a variable. `mutationKey` is then restored from the caller.
   // Svelte Query v5+ requires thunk pattern: createMutation(() => options)
-  if (config.useThunk) {
+  if (config.useThunk === true) {
     return `export function ${hookName}${tErrorGeneric}(options?:()=>${optionsType}${tail.sig}){return ${config.mutationFn}(()=>{const{mutation,options:clientOptions}=options?.()??{};const mutationDefaults=${factoryCall};return{...mutation,...mutationDefaults,mutationKey:mutation?.mutationKey??mutationDefaults.mutationKey}}${tail.arg})}` as const
   }
   return `export function ${hookName}${tErrorGeneric}(options?:${optionsType}${tail.sig}){const{mutation:mutationOptions,options:clientOptions}=options??{};const mutationDefaults=${factoryCall};return ${config.mutationFn}({...mutationOptions,...mutationDefaults,mutationKey:mutationOptions?.mutationKey??mutationDefaults.mutationKey}${tail.arg})}` as const
@@ -1023,7 +1032,7 @@ function makeHookCode(
   // Convert {param} to :param for key path display
   const honoPath = toHonoPath(pathStr)
   // SWR: simpler pattern without options getter
-  if (config.isSWR) {
+  if (config.isSWR === true) {
     if (isQuery) {
       const keyGetterName = `get${methodName}Key` as const
       const keyGetterCode = makeQueryKeyGetterCode(
@@ -1047,18 +1056,19 @@ function makeHookCode(
       )
       // Immutable hook (useSWRImmutable) - generated by default as best practice
       const immutableHookName = `${config.hookPrefix}Immutable${methodName}` as const
-      const immutableHookCode = config.immutableQueryFn
-        ? makeSWRQueryHookCode(
-            immutableHookName,
-            keyGetterName,
-            hasArgs,
-            argsType,
-            runtimeAccess,
-            responseType,
-            config.immutableQueryFn,
-            config.errorType,
-          )
-        : null
+      const immutableHookCode =
+        config.immutableQueryFn !== undefined && config.immutableQueryFn !== ''
+          ? makeSWRQueryHookCode(
+              immutableHookName,
+              keyGetterName,
+              hasArgs,
+              argsType,
+              runtimeAccess,
+              responseType,
+              config.immutableQueryFn,
+              config.errorType,
+            )
+          : null
       // Infinite query support (only when x-pagination: true)
       const infiniteKeyGetterName = `get${methodName}InfiniteKey` as const
       const infiniteKeyGetterCode = hasPagination
@@ -1167,7 +1177,12 @@ function makeHookCode(
     const infiniteKeyGetterName = `get${capitalize(pathFuncName)}InfiniteQueryKey` as const
     const infiniteOptionsGetterName = `get${capitalize(pathFuncName)}InfiniteQueryOptions` as const
     const { infiniteQueryFn, useInfiniteQueryOptionsType } = config
-    const hasInfinite = !!(infiniteQueryFn && useInfiniteQueryOptionsType) && hasPagination
+    const hasInfinite =
+      infiniteQueryFn !== undefined &&
+      infiniteQueryFn !== '' &&
+      useInfiniteQueryOptionsType !== undefined &&
+      useInfiniteQueryOptionsType !== '' &&
+      hasPagination
     const infiniteKeyGetterCode = hasInfinite
       ? makeInfiniteQueryKeyGetterCode(
           infiniteKeyGetterName,
@@ -1188,17 +1203,22 @@ function makeHookCode(
           runtimeAccess,
           responseType,
           {
-            ...(config.isVueQuery ? ({ isVueQuery: true } as const) : ({} as const)),
-            ...(config.hasInfiniteQueryOptionsHelper
+            ...(config.isVueQuery === true ? ({ isVueQuery: true } as const) : ({} as const)),
+            ...(config.hasInfiniteQueryOptionsHelper === true
               ? ({ hasInfiniteQueryOptionsHelper: true } as const)
               : ({} as const)),
-            ...(config.errorType ? ({ errorType: config.errorType } as const) : ({} as const)),
+            ...(config.errorType !== undefined && config.errorType !== ''
+              ? ({ errorType: config.errorType } as const)
+              : ({} as const)),
           },
         )
       : null
     const suspenseHookName = `${config.hookPrefix}Suspense${hookStem}` as const
     const suspenseHookCode =
-      config.suspenseQueryFn && config.useSuspenseQueryOptionsType
+      config.suspenseQueryFn !== undefined &&
+      config.suspenseQueryFn !== '' &&
+      config.useSuspenseQueryOptionsType !== undefined &&
+      config.useSuspenseQueryOptionsType !== ''
         ? makeQueryHookCode(
             suspenseHookName,
             keyGetterName,
@@ -1210,14 +1230,18 @@ function makeHookCode(
             {
               queryFn: config.suspenseQueryFn,
               useQueryOptionsType: config.useSuspenseQueryOptionsType,
-              ...(config.useThunk ? ({ useThunk: true } as const) : ({} as const)),
-              ...(config.isVueQuery ? ({ isVueQuery: true } as const) : ({} as const)),
-              ...(config.hasQueryOptionsHelper
+              ...(config.useThunk === true ? ({ useThunk: true } as const) : ({} as const)),
+              ...(config.isVueQuery === true ? ({ isVueQuery: true } as const) : ({} as const)),
+              ...(config.hasQueryOptionsHelper === true
                 ? ({ hasQueryOptionsHelper: true } as const)
                 : ({} as const)),
-              ...(config.errorType ? ({ errorType: config.errorType } as const) : ({} as const)),
-              ...(config.hookTail ? ({ hookTail: config.hookTail } as const) : ({} as const)),
-              ...(config.unwrapOptionsAccessor
+              ...(config.errorType !== undefined && config.errorType !== ''
+                ? ({ errorType: config.errorType } as const)
+                : ({} as const)),
+              ...(config.hookTail !== undefined
+                ? ({ hookTail: config.hookTail } as const)
+                : ({} as const)),
+              ...(config.unwrapOptionsAccessor === true
                 ? ({ unwrapOptionsAccessor: true } as const)
                 : ({} as const)),
             },
@@ -1236,14 +1260,18 @@ function makeHookCode(
           {
             infiniteQueryFn,
             useInfiniteQueryOptionsType,
-            ...(config.useThunk ? ({ useThunk: true } as const) : ({} as const)),
-            ...(config.isVueQuery ? ({ isVueQuery: true } as const) : ({} as const)),
-            ...(config.hasInfiniteQueryOptionsHelper
+            ...(config.useThunk === true ? ({ useThunk: true } as const) : ({} as const)),
+            ...(config.isVueQuery === true ? ({ isVueQuery: true } as const) : ({} as const)),
+            ...(config.hasInfiniteQueryOptionsHelper === true
               ? ({ hasInfiniteQueryOptionsHelper: true } as const)
               : ({} as const)),
-            ...(config.errorType ? ({ errorType: config.errorType } as const) : ({} as const)),
-            ...(config.hookTail ? ({ hookTail: config.hookTail } as const) : ({} as const)),
-            ...(config.unwrapOptionsAccessor
+            ...(config.errorType !== undefined && config.errorType !== ''
+              ? ({ errorType: config.errorType } as const)
+              : ({} as const)),
+            ...(config.hookTail !== undefined
+              ? ({ hookTail: config.hookTail } as const)
+              : ({} as const)),
+            ...(config.unwrapOptionsAccessor === true
               ? ({ unwrapOptionsAccessor: true } as const)
               : ({} as const)),
           } as const,
@@ -1251,7 +1279,11 @@ function makeHookCode(
       : null
     const suspenseInfiniteHookName = `${config.hookPrefix}SuspenseInfinite${hookStem}` as const
     const suspenseInfiniteHookCode =
-      hasInfinite && config.suspenseInfiniteQueryFn && config.useSuspenseInfiniteQueryOptionsType
+      hasInfinite &&
+      config.suspenseInfiniteQueryFn !== undefined &&
+      config.suspenseInfiniteQueryFn !== '' &&
+      config.useSuspenseInfiniteQueryOptionsType !== undefined &&
+      config.useSuspenseInfiniteQueryOptionsType !== ''
         ? makeInfiniteQueryHookCode(
             suspenseInfiniteHookName,
             runtimeAccess,
@@ -1263,14 +1295,18 @@ function makeHookCode(
             {
               infiniteQueryFn: config.suspenseInfiniteQueryFn,
               useInfiniteQueryOptionsType: config.useSuspenseInfiniteQueryOptionsType,
-              ...(config.useThunk ? ({ useThunk: true } as const) : ({} as const)),
-              ...(config.isVueQuery ? ({ isVueQuery: true } as const) : ({} as const)),
-              ...(config.hookTail ? ({ hookTail: config.hookTail } as const) : ({} as const)),
-              ...(config.hasInfiniteQueryOptionsHelper
+              ...(config.useThunk === true ? ({ useThunk: true } as const) : ({} as const)),
+              ...(config.isVueQuery === true ? ({ isVueQuery: true } as const) : ({} as const)),
+              ...(config.hookTail !== undefined
+                ? ({ hookTail: config.hookTail } as const)
+                : ({} as const)),
+              ...(config.hasInfiniteQueryOptionsHelper === true
                 ? ({ hasInfiniteQueryOptionsHelper: true } as const)
                 : ({} as const)),
-              ...(config.errorType ? ({ errorType: config.errorType } as const) : ({} as const)),
-              ...(config.unwrapOptionsAccessor
+              ...(config.errorType !== undefined && config.errorType !== ''
+                ? ({ errorType: config.errorType } as const)
+                : ({} as const)),
+              ...(config.unwrapOptionsAccessor === true
                 ? ({ unwrapOptionsAccessor: true } as const)
                 : ({} as const)),
             } as const,
@@ -1382,7 +1418,7 @@ function makeHookCodes(
         )
         let ordinal = 0
         let result = makeHookCode(paths, p, method, pathItem, deps, config, client, hasBasePath, 0)
-        while (result?.names.some((name) => taken.has(name))) {
+        while (result?.names.some((name) => taken.has(name)) === true) {
           ordinal += 1
           result = makeHookCode(
             paths,
@@ -1449,7 +1485,7 @@ function makeHeader(
   hasQueryWithArgs = false,
   hasInfiniteQuery = false,
 ) {
-  if (config.isSWR) {
+  if (config.isSWR === true) {
     return makeSWRHeader(
       importPath,
       clientName,
@@ -1461,22 +1497,28 @@ function makeHeader(
   }
   const queryImports = [
     ...(hasQuery ? ([config.queryFn] as const) : ([] as const)),
-    ...(hasQuery && config.suspenseQueryFn ? ([config.suspenseQueryFn] as const) : ([] as const)),
-    ...(hasInfiniteQuery && config.infiniteQueryFn
+    ...(hasQuery && config.suspenseQueryFn !== undefined && config.suspenseQueryFn !== ''
+      ? ([config.suspenseQueryFn] as const)
+      : ([] as const)),
+    ...(hasInfiniteQuery && config.infiniteQueryFn !== undefined && config.infiniteQueryFn !== ''
       ? ([config.infiniteQueryFn] as const)
       : ([] as const)),
-    ...(hasInfiniteQuery && config.suspenseInfiniteQueryFn
+    ...(hasInfiniteQuery &&
+    config.suspenseInfiniteQueryFn !== undefined &&
+    config.suspenseInfiniteQueryFn !== ''
       ? ([config.suspenseInfiniteQueryFn] as const)
       : ([] as const)),
     ...(hasMutation ? ([config.mutationFn] as const) : ([] as const)),
     // Framework option-factory helpers — emitted only when the lib config opts in.
     // queryOptions/infiniteQueryOptions enable DataTag branding for queryClient.getQueryData;
     // mutationOptions provides type-safe defaults for setMutationDefaults / reusable factories.
-    ...(hasQuery && config.hasQueryOptionsHelper ? (['queryOptions'] as const) : ([] as const)),
-    ...(hasInfiniteQuery && config.hasInfiniteQueryOptionsHelper
+    ...(hasQuery && config.hasQueryOptionsHelper === true
+      ? (['queryOptions'] as const)
+      : ([] as const)),
+    ...(hasInfiniteQuery && config.hasInfiniteQueryOptionsHelper === true
       ? (['infiniteQueryOptions'] as const)
       : ([] as const)),
-    ...(hasMutation && config.hasMutationOptionsHelper
+    ...(hasMutation && config.hasMutationOptionsHelper === true
       ? (['mutationOptions'] as const)
       : ([] as const)),
   ] as const
@@ -1487,17 +1529,24 @@ function makeHeader(
   // since useQuery / useInfiniteQuery provide the typing) and every infinite factory (its
   // context names TPageParam). Helper-backed query factories are contextually typed by
   // `queryOptions(...)`, and the hooks that spread them carry no `queryFn` of their own.
-  const needsQueryFnContext = (hasQuery && !config.hasQueryOptionsHelper) || hasInfiniteQuery
+  const needsQueryFnContext =
+    (hasQuery && config.hasQueryOptionsHelper !== true) || hasInfiniteQuery
   const typeImports = [
     ...(hasQuery ? ([config.useQueryOptionsType] as const) : ([] as const)),
     ...(needsQueryFnContext ? (['QueryFunctionContext'] as const) : ([] as const)),
-    ...(hasQuery && config.useSuspenseQueryOptionsType
+    ...(hasQuery &&
+    config.useSuspenseQueryOptionsType !== undefined &&
+    config.useSuspenseQueryOptionsType !== ''
       ? ([config.useSuspenseQueryOptionsType] as const)
       : ([] as const)),
-    ...(hasInfiniteQuery && config.useInfiniteQueryOptionsType
+    ...(hasInfiniteQuery &&
+    config.useInfiniteQueryOptionsType !== undefined &&
+    config.useInfiniteQueryOptionsType !== ''
       ? ([config.useInfiniteQueryOptionsType] as const)
       : ([] as const)),
-    ...(hasInfiniteQuery && config.useSuspenseInfiniteQueryOptionsType
+    ...(hasInfiniteQuery &&
+    config.useSuspenseInfiniteQueryOptionsType !== undefined &&
+    config.useSuspenseInfiniteQueryOptionsType !== ''
       ? ([config.useSuspenseInfiniteQueryOptionsType] as const)
       : ([] as const)),
     // InfiniteData: the infinite hooks' TData default, helper or not
@@ -1505,12 +1554,14 @@ function makeHeader(
     ...(hasMutation ? ([config.useMutationOptionsType] as const) : ([] as const)),
     // The hooks' TError default (e.g. `DefaultError`, which honours `Register`) and the
     // trailing-argument types come from the framework package as well.
-    ...(config.errorType ? ([config.errorType] as const) : ([] as const)),
+    ...(config.errorType !== undefined && config.errorType !== ''
+      ? ([config.errorType] as const)
+      : ([] as const)),
     ...(config.hookTail?.imports ?? ([] as const)),
   ] as const
   // Vue Query needs MaybeRefOrGetter type and toValue from 'vue' only when query has args
   // (used in makeQueryKeyGetterCode for args:MaybeRefOrGetter<...> and toValue(args))
-  const needsVueImports = config.isVueQuery && hasQueryWithArgs
+  const needsVueImports = config.isVueQuery === true && hasQueryWithArgs
   // Hono client imports. Infinite (x-pagination) hooks reference InferRequestType in
   // `pagination.getRequestArgs` even when the operation itself takes no args, so the
   // import must follow hasInfiniteQuery too (a document whose only paginated operation

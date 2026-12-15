@@ -6,6 +6,7 @@ import {
   isSchemaObject,
   isSingleSchema,
   isUntypedObject,
+  isPresent,
 } from '../guard/index.js'
 import type { Schema } from '../openapi/index.js'
 import { normalizeTypes } from '../utils/index.js'
@@ -271,7 +272,7 @@ function makeObjectChecks(
       ? `if(Object.keys(val).length>${schema.maxProperties}){${report.issue(issueObj(messageFor(schema, 'maxProperties')))}}`
       : undefined
   const propertiesMessage = messageFor(schema, 'properties')
-  const propertyChecks = schema.properties
+  const propertyChecks = isPresent(schema.properties)
     ? Object.entries(schema.properties).map(
         ([key, sub]) =>
           `if(Object.hasOwn(val,${JSON.stringify(key)})){const Schema=${recurse(sub)};if(!${parse('Schema', `Reflect.get(val,${JSON.stringify(key)})`)}.success){${report.issue(issueObj(propertiesMessage))}}}`,
@@ -289,17 +290,18 @@ function makeObjectChecks(
     return undefined
   })()
   const patternPropertiesMessage = messageFor(schema, 'patternProperties')
-  const patternPropertiesChecks = schema.patternProperties
+  const patternPropertiesChecks = isPresent(schema.patternProperties)
     ? Object.entries(schema.patternProperties).map(
         ([pattern, sub]) =>
           `{const Schema=${recurse(sub)};for(const k of Object.keys(val)){if(new RegExp(${JSON.stringify(pattern)}).test(k)){if(!${parse('Schema', 'Reflect.get(val,k)')}.success){${report.issue(issueObj(patternPropertiesMessage))}}}}}`,
       )
     : []
-  const propertyNamesCheck = schema.propertyNames?.pattern
-    ? `for(const k of Object.keys(val)){if(!new RegExp(${JSON.stringify(schema.propertyNames.pattern)}).test(k)){${report.issue(issueObj(messageFor(schema, 'propertyNames')))}}}`
-    : undefined
+  const propertyNamesCheck =
+    isPresent(schema.propertyNames?.pattern) && schema.propertyNames.pattern !== ''
+      ? `for(const k of Object.keys(val)){if(!new RegExp(${JSON.stringify(schema.propertyNames.pattern)}).test(k)){${report.issue(issueObj(messageFor(schema, 'propertyNames')))}}}`
+      : undefined
   const dependentRequiredMessage = messageFor(schema, 'dependentRequired')
-  const dependentRequiredChecks = schema.dependentRequired
+  const dependentRequiredChecks = isPresent(schema.dependentRequired)
     ? Object.entries(schema.dependentRequired)
         .map(([key, deps]) => {
           const depsCheck = deps
@@ -318,7 +320,7 @@ function makeObjectChecks(
     dependentSchemasMessage !== undefined
       ? `,message:${issueMessage(dependentSchemasMessage, 'issue')}`
       : ''
-  const dependentSchemasChecks = schema.dependentSchemas
+  const dependentSchemasChecks = isPresent(schema.dependentSchemas)
     ? Object.entries(schema.dependentSchemas).map(
         ([key, sub]) =>
           `if(Object.hasOwn(val,${JSON.stringify(key)})){const Schema=${recurse(sub)};const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){${report.forward(dependentSchemasMessageField)}}}}`,
@@ -378,7 +380,7 @@ function makeArrayChecks(
       : undefined
   const prefixCount = Array.isArray(schema.prefixItems) ? schema.prefixItems.length : 0
   const prefixItemsMessage = messageFor(schema, 'prefixItems')
-  const prefixChecks = schema.prefixItems
+  const prefixChecks = isPresent(schema.prefixItems)
     ? schema.prefixItems.map(
         (sub, index) =>
           `if(val.length>${index}){const Schema=${recurse(sub)};if(!${parse('Schema', `val[${index}]`)}.success){${report.issue(issueObj(prefixItemsMessage))}}}`,
@@ -401,7 +403,7 @@ function makeArrayChecks(
   const containsMessage = messageFor(schema, 'contains')
   const minContainsMessage = pickMessage(schema, 'x-minContains-message') ?? containsMessage
   const maxContainsMessage = pickMessage(schema, 'x-maxContains-message') ?? containsMessage
-  const containsCheck = schema.contains
+  const containsCheck = isPresent(schema.contains)
     ? (() => {
         const subZod = recurse(schema.contains)
         const minC = schema.minContains ?? 1
@@ -449,9 +451,10 @@ function makeStringChecks(schema: Schema, report: Report = REFINE_REPORT): reado
     typeof schema.maxLength === 'number'
       ? `if([...val].length>${schema.maxLength}){${report.issue(issueObj(messageFor(schema, 'maxLength')))}}`
       : undefined
-  const patternCheck = schema.pattern
-    ? `if(!new RegExp(${JSON.stringify(schema.pattern)}).test(val)){${report.issue(issueObj(messageFor(schema, 'pattern')))}}`
-    : undefined
+  const patternCheck =
+    isPresent(schema.pattern) && schema.pattern !== ''
+      ? `if(!new RegExp(${JSON.stringify(schema.pattern)}).test(val)){${report.issue(issueObj(messageFor(schema, 'pattern')))}}`
+      : undefined
   return [minCheck, maxCheck, patternCheck].filter((s): s is string => s !== undefined)
 }
 
@@ -564,7 +567,7 @@ function makeGenericChecks(
     Array.isArray(schema.oneOf) && schema.oneOf.length > 0
       ? `if((${schema.oneOf.map((sub: Schema) => `(${parse(recurse(sub), 'val')}.success?1:0)`).join('+')})!==1){${report.issue(issueObj(oneOfMessage))}}`
       : undefined
-  const notCheck = schema.not
+  const notCheck = isPresent(schema.not)
     ? `if(${parse(recurse(schema.not), 'val')}.success){${report.issue(issueObj(messageFor(schema, 'not')))}}`
     : undefined
   const ifCheck = makeConditionalStmt(schema, recurse, report, parse)
@@ -1611,12 +1614,12 @@ export function emitObjectShapeRefine(
 // `.refine()` for `unevaluatedProperties` per JSON Schema 2020-12 §11.2.
 // Precedence: x-unevaluatedProperties-message > messageOverride > Zod default.
 function makeOwnPropsStmt(sub: Schema) {
-  const keys = sub.properties ? Object.keys(sub.properties) : []
+  const keys = isPresent(sub.properties) ? Object.keys(sub.properties) : []
   return keys.length > 0 ? `for(const k of ${JSON.stringify(keys)}){e.add(k)}` : undefined
 }
 
 function makePatternPropsStmt(sub: Schema) {
-  if (!sub.patternProperties) {
+  if (!isPresent(sub.patternProperties)) {
     return undefined
   }
   const patterns = Object.keys(sub.patternProperties)
@@ -1631,8 +1634,8 @@ function makeAdditionalPropsStmt(sub: Schema) {
   if (sub.additionalProperties !== true && !isSchemaObject(sub.additionalProperties)) {
     return undefined
   }
-  const ownKeys = sub.properties ? Object.keys(sub.properties) : []
-  const patterns = sub.patternProperties ? Object.keys(sub.patternProperties) : []
+  const ownKeys = isPresent(sub.properties) ? Object.keys(sub.properties) : []
+  const patterns = isPresent(sub.patternProperties) ? Object.keys(sub.patternProperties) : []
   const guards = [
     ...(ownKeys.length > 0 ? [`!${JSON.stringify(ownKeys)}.includes(k)`] : []),
     ...(patterns.length > 0
@@ -1664,7 +1667,7 @@ function collectAllOfStmts(
       makeOwnPropsStmt(sub),
       makePatternPropsStmt(sub),
       makeAdditionalPropsStmt(sub),
-      ...(sub.allOf ? collectAllOfStmts(sub.allOf, schemas, reading) : []),
+      ...(isPresent(sub.allOf) ? collectAllOfStmts(sub.allOf, schemas, reading) : []),
     ].filter((s): s is string => s !== undefined)
   })
 }
@@ -1696,7 +1699,7 @@ function makeIfStmts(schema: Schema, recurse: (s: Schema) => string, parse: Pars
 }
 
 function makeDepSchemaStmts(schema: Schema) {
-  if (!schema.dependentSchemas) return []
+  if (!isPresent(schema.dependentSchemas)) return []
   return Object.entries(schema.dependentSchemas)
     .map(([key, sub]) => makeGatedStmts(sub, `${JSON.stringify(key)} in o`))
     .filter((s): s is string => s !== undefined)
@@ -1724,7 +1727,7 @@ function collectBranchBody(
     return collectBranchBody(target, recurse, schemas, new Set([...reading, sub.$ref]), parse)
   }
   const branchStmts = (branches: readonly Schema[] | undefined) =>
-    branches
+    branches !== undefined
       ? branches
           .map((branch) =>
             conditionalBranchStmt(branch, recurse, schemas, reading, undefined, parse),
@@ -1735,7 +1738,7 @@ function collectBranchBody(
     makeOwnPropsStmt(sub),
     makePatternPropsStmt(sub),
     makeAdditionalPropsStmt(sub),
-    ...(sub.allOf ? collectAllOfStmts(sub.allOf, schemas, reading) : []),
+    ...(isPresent(sub.allOf) ? collectAllOfStmts(sub.allOf, schemas, reading) : []),
     ...branchStmts(sub.anyOf),
     ...branchStmts(sub.oneOf),
     ...makeIfStmts(sub, recurse, parse),
@@ -1784,7 +1787,7 @@ function makeUnevaluatedEvaluationStmts(
   parse: Parse = parseSync,
 ) {
   const branchStmts = (branches: readonly Schema[] | undefined, countVar?: string) =>
-    branches
+    branches !== undefined
       ? branches
           .map((sub) => conditionalBranchStmt(sub, recurse, schemas, undefined, countVar, parse))
           .filter((s): s is string => s !== undefined)
@@ -1794,7 +1797,7 @@ function makeUnevaluatedEvaluationStmts(
     makeOwnPropsStmt(schema),
     makePatternPropsStmt(schema),
     makeAdditionalPropsStmt(schema),
-    ...(schema.allOf ? collectAllOfStmts(schema.allOf, schemas) : []),
+    ...(isPresent(schema.allOf) ? collectAllOfStmts(schema.allOf, schemas) : []),
     ...branchStmts(schema.anyOf, track?.anyOf),
     ...branchStmts(schema.oneOf, track?.oneOf),
     ...makeIfStmts(schema, recurse, parse),
@@ -1950,8 +1953,9 @@ export function makeBoundErrorArgs(
   const exclusiveMessage =
     schema[bound === 'minimum' ? 'x-exclusiveMinimum-message' : 'x-exclusiveMaximum-message'] ??
     errorMessage
-  const arg = message ? error(message) : ''
-  const exclusiveArg = exclusiveMessage ? error(exclusiveMessage) : ''
+  const arg = message !== undefined && message !== '' ? error(message) : ''
+  const exclusiveArg =
+    exclusiveMessage !== undefined && exclusiveMessage !== '' ? error(exclusiveMessage) : ''
   return {
     arg,
     part: arg ? `,${arg}` : '',

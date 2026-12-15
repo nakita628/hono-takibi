@@ -1,3 +1,4 @@
+import { isPresent } from '../../../../guard/index.js'
 import { makeConst, makeResponses } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
 
@@ -23,8 +24,8 @@ export function responsesCode(
   readonly?: boolean,
 ) {
   const { responses } = components
-  if (!responses) return ''
-  const asConst = readonly ? ' as const' : ''
+  if (!isPresent(responses)) return ''
+  const asConst = readonly === true ? ' as const' : ''
   return Object.entries(responses)
     .map(([k, response]) => {
       const isRef = response.$ref !== undefined

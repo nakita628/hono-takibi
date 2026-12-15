@@ -1,3 +1,4 @@
+import { isPresent } from '../../../../guard/index.js'
 import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeParameterSchema } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
@@ -17,7 +18,7 @@ export function parametersCode(
   readonly?: boolean,
 ) {
   const { parameters } = components
-  if (!parameters) return ''
+  if (!isPresent(parameters)) return ''
   return Object.entries(parameters)
     .map(([k, parameter]) =>
       zodToOpenAPISchema(

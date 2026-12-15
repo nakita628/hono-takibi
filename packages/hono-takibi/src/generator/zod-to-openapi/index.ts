@@ -10,6 +10,7 @@ import {
   isSchemaArray,
   isSingleSchema,
   isUntypedObject,
+  isPresent,
 } from '../../guard/index.js'
 import { discriminatedBranches, inheritedBase } from '../../helper/discriminator.js'
 import { baseError, error, issueMessage } from '../../helper/message.js'
@@ -476,7 +477,7 @@ export function zodToOpenAPI(
       ? makeRef(s.$ref ?? '')
       : zodToOpenAPI(s, undefined, childOptions)
   const referenced = (s: Schema) =>
-    childOptions?.coerce !== true && s.$ref
+    childOptions?.coerce !== true && isPresent(s.$ref)
       ? makeRef(s.$ref)
       : zodToOpenAPI(s, undefined, childOptions)
   // A branch intersected with the sibling shape. A branch that is a strict
@@ -625,15 +626,15 @@ export function zodToOpenAPI(
       valueLiteral({ allOf: [coreSchema, shapeSchema] }, value, childOptions?.schemas)
     let out = distributed
     if (nullable) out = `${out}.nullable()`
-    if (mergedDefault?.ok) {
+    if (mergedDefault?.ok === true) {
       const literal = literalOf(mergedDefault.value)
       out = `${out}.default(${literal.code})`
       if (literal.bigint) out = `${out}.openapi({default:${JSON.stringify(mergedDefault.value)}})`
     }
-    if (mergedPrefault?.ok) {
+    if (mergedPrefault?.ok === true) {
       const literal = literalOf(mergedPrefault.value)
       out = `${out}.prefault(${literal.code})`
-      if (literal.bigint && !mergedDefault?.ok) {
+      if (literal.bigint && mergedDefault?.ok !== true) {
         out = `${out}.openapi({default:${JSON.stringify(mergedPrefault.value)}})`
       }
     }
@@ -721,7 +722,7 @@ export function zodToOpenAPI(
       return wrap(
         besideOf(branch).around(
           withRawCheck(
-            `z.union([${parts.join(',')}]${message ? `,${error(message)}` : ''})`,
+            `z.union([${parts.join(',')}]${message !== undefined && message !== '' ? `,${error(message)}` : ''})`,
             branchUnevalCheck,
           ),
         ),
@@ -752,7 +753,7 @@ export function zodToOpenAPI(
       return wrap(
         besideOf(branch).around(
           withRawCheck(
-            `z.xor([${parts.join(',')}]${message ? `,${error(message)}` : ''})`,
+            `z.xor([${parts.join(',')}]${message !== undefined && message !== '' ? `,${error(message)}` : ''})`,
             branchUnevalCheck,
           ),
         ),
@@ -832,8 +833,8 @@ export function zodToOpenAPI(
     const shapeSchema: Schema | undefined = hasShape
       ? {
           type: 'object',
-          ...(schema.properties ? { properties: schema.properties } : {}),
-          ...(schema.required ? { required: schema.required } : {}),
+          ...(isPresent(schema.properties) ? { properties: schema.properties } : {}),
+          ...(isPresent(schema.required) ? { required: schema.required } : {}),
         }
       : undefined
     // Whether the shape is a member of the intersection: see `isShapeMember`, which the
@@ -857,7 +858,7 @@ export function zodToOpenAPI(
             {
               type: 'object' as const,
               properties: schema.properties,
-              ...(schema.required ? { required: schema.required } : {}),
+              ...(isPresent(schema.required) ? { required: schema.required } : {}),
             },
           ]
         : schema.allOf
@@ -954,11 +955,15 @@ export function zodToOpenAPI(
       childOptions?.schemas,
       {},
     )
-    if (allOfMessage || unevalCheck) {
-      const msgExpr = allOfMessage ? issueMessage(allOfMessage, 'issue') : undefined
-      const pushArg = msgExpr
-        ? `{...issue,input:issue.input,message:${msgExpr}}`
-        : '{...issue,input:issue.input}'
+    if ((allOfMessage !== undefined && allOfMessage !== '') || unevalCheck !== undefined) {
+      const msgExpr =
+        allOfMessage !== undefined && allOfMessage !== ''
+          ? issueMessage(allOfMessage, 'issue')
+          : undefined
+      const pushArg =
+        msgExpr !== undefined && msgExpr !== ''
+          ? `{...issue,input:issue.input,message:${msgExpr}}`
+          : '{...issue,input:issue.input}'
       const forwarding = `if(!result.success){for(const issue of result.error.issues){${makeIssueForwarding(pushArg)}}}`
       // The intersection is parsed to report its issues again, so the check comes with an
       // awaited form, like every check that parses a schema of the document (#645).
@@ -1002,7 +1007,8 @@ export function zodToOpenAPI(
     const anyOfSchemas = schema.anyOf.map(child)
     const anyOfMessage =
       schema['x-implication-message'] ?? schema['x-anyOf-message'] ?? schema['x-error-message']
-    const anyOfErrorArg = anyOfMessage ? `,${error(anyOfMessage)}` : ''
+    const anyOfErrorArg =
+      anyOfMessage !== undefined && anyOfMessage !== '' ? `,${error(anyOfMessage)}` : ''
     const unionZ = `z.union([${anyOfSchemas.join(',')}]${anyOfErrorArg})`
     // `unevaluatedProperties` beside `anyOf` (#466): the union on its own drops
     // the check — a stripping object branch has already removed the unevaluated
@@ -1038,8 +1044,8 @@ export function zodToOpenAPI(
       // top of the intersection when there is one.
       const shapeSchema: Schema = {
         type: 'object',
-        ...(schema.properties ? { properties: schema.properties } : {}),
-        ...(schema.required ? { required: schema.required } : {}),
+        ...(isPresent(schema.properties) ? { properties: schema.properties } : {}),
+        ...(isPresent(schema.required) ? { required: schema.required } : {}),
       }
       // See the allOf path: `type: 'null'` alone must not count as object-only.
       const objectOnly =
@@ -1102,7 +1108,8 @@ export function zodToOpenAPI(
     const oneOfSchemas = schema.oneOf.map(child)
     const discriminator = schema.discriminator?.propertyName
     const oneOfMessage = schema['x-oneOf-message'] ?? schema['x-error-message']
-    const oneOfErrorArg = oneOfMessage ? `,${error(oneOfMessage)}` : ''
+    const oneOfErrorArg =
+      oneOfMessage !== undefined && oneOfMessage !== '' ? `,${error(oneOfMessage)}` : ''
     // Semantic contract. `oneOf` is JSON Schema: "exactly one branch matches"
     // (§10.2.1.3), which `z.xor` implements literally. `discriminator` is an
     // OpenAPI-only hint and MUST NOT change the validation outcome (3.1.1 §4.8.25 /
@@ -1158,8 +1165,8 @@ export function zodToOpenAPI(
     if (hasShape) {
       const shapeSchema: Schema = {
         type: 'object',
-        ...(schema.properties ? { properties: schema.properties } : {}),
-        ...(schema.required ? { required: schema.required } : {}),
+        ...(isPresent(schema.properties) ? { properties: schema.properties } : {}),
+        ...(isPresent(schema.required) ? { required: schema.required } : {}),
       }
       // See the allOf path: `type: 'null'` alone must not count as object-only.
       const objectOnly =
@@ -1217,7 +1224,7 @@ export function zodToOpenAPI(
   }
   if (schema.not !== undefined) {
     const notMessage = schema['x-not-message'] ?? schema['x-error-message']
-    const notErrorArg = notMessage ? `,${error(notMessage)}` : ''
+    const notErrorArg = notMessage !== undefined && notMessage !== '' ? `,${error(notMessage)}` : ''
     // `not` excludes values from what the rest of the schema accepts, so the keywords
     // beside it still apply: `type: integer, not: { const: 0 }` is an integer other than 0,
     // not anything other than 0. What `wrap` adds around a schema is left to the outer one.
@@ -1303,7 +1310,7 @@ export function zodToOpenAPI(
       const isPureEnum = onlyKeys.length === 1 && onlyKeys[0] === 'enum'
       if (isPureType && typeof not.type === 'string') {
         const predicate = typePredicates[not.type]
-        if (predicate) {
+        if (predicate !== undefined && predicate !== '') {
           return done(`${notBase}.refine(${predicate}${notErrorArg})`, schema)
         }
       }
@@ -1378,7 +1385,8 @@ export function zodToOpenAPI(
     const value = schema.const
     const constMessage = schema['x-const-message'] ?? schema['x-error-message']
     const errorMessage = constMessage
-    const errorArg = errorMessage ? `,${error(errorMessage)}` : ''
+    const errorArg =
+      errorMessage !== undefined && errorMessage !== '' ? `,${error(errorMessage)}` : ''
     // `type: string` beside `const: 0`: no value is both (#604).
     if (isConstOutsideType(schema)) return done(`z.never(${errorArg.slice(1)})`, schema)
     const isPrimitive =
@@ -1505,14 +1513,15 @@ export function zodToOpenAPI(
     if (xStringbool !== undefined) {
       const arg = baseError(errorMessage, requiredMessage)
       const opts = xStringbool === true ? null : xStringbool
-      const optsObj = opts
+      const optsObj = isPresent(opts)
         ? {
             ...(opts.truthy !== undefined ? { truthy: opts.truthy } : {}),
             ...(opts.falsy !== undefined ? { falsy: opts.falsy } : {}),
             ...(opts.case !== undefined ? { case: opts.case } : {}),
           }
         : null
-      const optsStr = optsObj && Object.keys(optsObj).length > 0 ? JSON.stringify(optsObj) : ''
+      const optsStr =
+        optsObj !== null && Object.keys(optsObj).length > 0 ? JSON.stringify(optsObj) : ''
       const combinedArg =
         optsStr && arg ? `${optsStr.slice(0, -1)},${arg.slice(1)}` : optsStr || arg
       const base = combinedArg ? `z.stringbool(${combinedArg})` : 'z.stringbool()'
@@ -1521,14 +1530,21 @@ export function zodToOpenAPI(
     const xCoerce = schema['x-coerce'] === true
     // `z.coerce.boolean()` reads nothing as `false`, so a required message would never show.
     const arg = baseError(errorMessage, xCoerce ? undefined : requiredMessage)
-    const baseFn = xCoerce ? 'z.coerce.boolean' : effective?.coerce ? 'z.stringbool' : 'z.boolean'
+    const baseFn = xCoerce
+      ? 'z.coerce.boolean'
+      : effective?.coerce === true
+        ? 'z.stringbool'
+        : 'z.boolean'
     const base = arg ? `${baseFn}(${arg})` : `${baseFn}()`
     return done(base, schema)
   }
   if (types.includes('array')) {
-    const readonlyMod = readonly ? '.readonly()' : ''
+    const readonlyMod = readonly === true ? '.readonly()' : ''
     const arrayErrorMessage = schema['x-error-message']
-    const arrayErrorArg = arrayErrorMessage ? `,${error(arrayErrorMessage)}` : ''
+    const arrayErrorArg =
+      arrayErrorMessage !== undefined && arrayErrorMessage !== ''
+        ? `,${error(arrayErrorMessage)}`
+        : ''
     // The refinements of an array parse its subschemas: with one that may be asynchronous
     // they come with an awaited form (see `makeRefinement`).
     const isArrayAsync = mayBeAsync(
@@ -1538,13 +1554,14 @@ export function zodToOpenAPI(
     const arrayRefinement = (build: (parse: Parse) => string) =>
       makeRefinement('arr,ctx', build, isArrayAsync)
     const containsChain = (() => {
-      if (!schema.contains) return ''
+      if (!isPresent(schema.contains)) return ''
       const containsZod = referenced(schema.contains)
       const fallback = schema['x-contains-message'] ?? arrayErrorMessage
       if (schema.minContains === undefined && schema.maxContains === undefined) {
-        const messagePart = fallback
-          ? `,message:${issueMessage(fallback, "{code:'custom',path:[],input:arr}")}`
-          : ''
+        const messagePart =
+          fallback !== undefined && fallback !== ''
+            ? `,message:${issueMessage(fallback, "{code:'custom',path:[],input:arr}")}`
+            : ''
         return `.superRefine(${arrayRefinement((parse) => `const Schema=${containsZod};const matched=${countMatches(parse, 'Schema', 'arr')};if(matched<1){ctx.addIssue({code:"custom"${messagePart}})}`)})`
       }
       // minContains defaults to 1; explicit 0 skips the lower-bound check.
@@ -1553,9 +1570,10 @@ export function zodToOpenAPI(
       const minStmt =
         effectiveMin > 0
           ? (() => {
-              const messagePart = minContainsMessage
-                ? `,message:${issueMessage(minContainsMessage, "{code:'custom',path:[],input:arr}")}`
-                : ''
+              const messagePart =
+                minContainsMessage !== undefined && minContainsMessage !== ''
+                  ? `,message:${issueMessage(minContainsMessage, "{code:'custom',path:[],input:arr}")}`
+                  : ''
               return `if(matched<${effectiveMin}){ctx.addIssue({code:"custom"${messagePart}})}`
             })()
           : undefined
@@ -1563,9 +1581,10 @@ export function zodToOpenAPI(
       const maxStmt =
         schema.maxContains !== undefined
           ? (() => {
-              const messagePart = maxContainsMessage
-                ? `,message:${issueMessage(maxContainsMessage, "{code:'custom',path:[],input:arr}")}`
-                : ''
+              const messagePart =
+                maxContainsMessage !== undefined && maxContainsMessage !== ''
+                  ? `,message:${issueMessage(maxContainsMessage, "{code:'custom',path:[],input:arr}")}`
+                  : ''
               return `if(matched>${schema.maxContains}){ctx.addIssue({code:"custom"${messagePart}})}`
             })()
           : undefined
@@ -1574,25 +1593,28 @@ export function zodToOpenAPI(
       return `.superRefine(${arrayRefinement((parse) => `const Schema=${containsZod};const matched=${countMatches(parse, 'Schema', 'arr')};${stmts.join(';')}`)})`
     })()
     const prefixItemsMessage = schema['x-prefixItems-message'] ?? arrayErrorMessage
-    const prefixItemsMessageOverride = prefixItemsMessage
-      ? `,message:${issueMessage(prefixItemsMessage, 'issue')}`
-      : ''
+    const prefixItemsMessageOverride =
+      prefixItemsMessage !== undefined && prefixItemsMessage !== ''
+        ? `,message:${issueMessage(prefixItemsMessage, 'issue')}`
+        : ''
     const itemsMessage = schema['x-items-message'] ?? arrayErrorMessage
-    const itemsMessageOverride = itemsMessage
-      ? `,message:${issueMessage(itemsMessage, 'issue')}`
-      : ''
+    const itemsMessageOverride =
+      itemsMessage !== undefined && itemsMessage !== ''
+        ? `,message:${issueMessage(itemsMessage, 'issue')}`
+        : ''
     const unevaluatedItemsMessage = schema['x-unevaluatedItems-message'] ?? arrayErrorMessage
-    const unevaluatedItemsMessageOverride = unevaluatedItemsMessage
-      ? `,message:${issueMessage(unevaluatedItemsMessage, 'issue')}`
-      : ''
+    const unevaluatedItemsMessageOverride =
+      unevaluatedItemsMessage !== undefined && unevaluatedItemsMessage !== ''
+        ? `,message:${issueMessage(unevaluatedItemsMessage, 'issue')}`
+        : ''
     // An element `contains` matches is evaluated (JSON Schema 2020-12 §11.2), so
     // `unevaluatedItems` does not apply to such an element: `Contains` is declared, and
     // the element skipped.
-    const containsDeclaration = schema.contains
+    const containsDeclaration = isPresent(schema.contains)
       ? `const Contains=${referenced(schema.contains)};`
       : ''
     const skipContained = (parse: Parse, value: string) =>
-      schema.contains ? `if(${parse('Contains', value)}.success){continue}` : ''
+      isPresent(schema.contains) ? `if(${parse('Contains', value)}.success){continue}` : ''
     const unevaluatedItemsChain = (() => {
       const ui = schema.unevaluatedItems
       if (ui === undefined || ui === true) return ''
@@ -1601,24 +1623,27 @@ export function zodToOpenAPI(
       const prefixCount = Array.isArray(schema.prefixItems) ? schema.prefixItems.length : 0
       if (ui === false) {
         const slot = unevaluatedItemsMessage ?? arrayErrorMessage
-        const messagePart = slot
-          ? `,message:${issueMessage(slot, "{code:'custom',path:[i],input:arr}")}`
-          : ''
+        const messagePart =
+          slot !== undefined && slot !== ''
+            ? `,message:${issueMessage(slot, "{code:'custom',path:[i],input:arr}")}`
+            : ''
         return `.superRefine(${arrayRefinement((parse) => `${containsDeclaration}for(let i=${prefixCount};i<arr.length;i++){${skipContained(parse, 'arr[i]')}ctx.addIssue({code:"custom",path:[i]${messagePart}})}`)})`
       }
       const subZod = zodToOpenAPI(ui, undefined, childOptions)
       return `.superRefine(${arrayRefinement((parse) => `${containsDeclaration}const Schema=${subZod};for(const [idx,val] of arr.slice(${prefixCount}).entries()){${skipContained(parse, 'val')}const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[${prefixCount}+idx,...issue.path]${unevaluatedItemsMessageOverride}})}}}`)})`
     })()
     const lengthMessage = schema['x-length-message'] ?? arrayErrorMessage
-    const sizeErrorArg = lengthMessage ? `,${error(lengthMessage)}` : ''
+    const sizeErrorArg =
+      lengthMessage !== undefined && lengthMessage !== '' ? `,${error(lengthMessage)}` : ''
     const minMessage = schema['x-minItems-message'] ?? arrayErrorMessage
-    const minErrorArg = minMessage ? `,${error(minMessage)}` : ''
+    const minErrorArg = minMessage !== undefined && minMessage !== '' ? `,${error(minMessage)}` : ''
     const maxMessage = schema['x-maxItems-message'] ?? arrayErrorMessage
-    const maxErrorArg = maxMessage ? `,${error(maxMessage)}` : ''
+    const maxErrorArg = maxMessage !== undefined && maxMessage !== '' ? `,${error(maxMessage)}` : ''
     const uniqueMessage = schema['x-uniqueItems-message'] ?? arrayErrorMessage
-    const uniqueMessagePart = uniqueMessage
-      ? `,message:${issueMessage(uniqueMessage, "{code:'custom',path:[i],input:items}")}`
-      : ''
+    const uniqueMessagePart =
+      uniqueMessage !== undefined && uniqueMessage !== ''
+        ? `,message:${issueMessage(uniqueMessage, "{code:'custom',path:[i],input:items}")}`
+        : ''
     const uniqueChain =
       schema.uniqueItems === true
         ? `.superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]${uniqueMessagePart}});else seen.set(key,i)}})`
@@ -1664,7 +1689,7 @@ export function zodToOpenAPI(
       })()
       const typed = (s: Schema) => {
         const { coerce: _coerce, form: _form, ...typedOptions } = childOptions ?? {}
-        return s.$ref ? makeRef(s.$ref) : zodToOpenAPI(s, undefined, typedOptions)
+        return isPresent(s.$ref) ? makeRef(s.$ref) : zodToOpenAPI(s, undefined, typedOptions)
       }
       const prefixCodes = schema.prefixItems.map((item: Schema) =>
         prefixWire === undefined ? referenced(item) : typed(item),
@@ -1683,7 +1708,7 @@ export function zodToOpenAPI(
           ? itemsField
           : undefined
       const restSchema: Schema | undefined = uiSchema ?? itemsSchema
-      const restCode = restSchema
+      const restCode = isPresent(restSchema)
         ? prefixWire === undefined
           ? referenced(restSchema)
           : typed(restSchema)
@@ -1702,9 +1727,10 @@ export function zodToOpenAPI(
           ? `;${restFromUneval ? containsDeclaration : ''}const Rest=${restCode};for(const [i,val] of arr.slice(Prefix.length).entries()){${restFromUneval ? skipContained(parse, 'val') : ''}const result=${parse('Rest', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[Prefix.length+i,...issue.path]${restMessageOverride}})}}}`
           : ''
       const capSlot = capSlotMessage ?? arrayErrorMessage
-      const capMessagePart = capSlot
-        ? `,message:${issueMessage(capSlot, "{code:'custom',path:[i],input:arr}")}`
-        : ''
+      const capMessagePart =
+        capSlot !== undefined && capSlot !== ''
+          ? `,message:${issueMessage(capSlot, "{code:'custom',path:[i],input:arr}")}`
+          : ''
       const capCheck = (parse: Parse) =>
         lengthCapped
           ? `;${capFromUneval ? containsDeclaration : ''}for(let i=Prefix.length;i<arr.length;i++){${capFromUneval ? skipContained(parse, 'arr[i]') : ''}ctx.addIssue({code:"custom",path:[i]${capMessagePart}})}`
@@ -1725,7 +1751,7 @@ export function zodToOpenAPI(
         : isSchemaArray(schema.items)
           ? schema.items[0]
           : schema.items
-    const item = itemSchema ? referenced(itemSchema) : 'z.any()'
+    const item = isPresent(itemSchema) ? referenced(itemSchema) : 'z.any()'
     const z = `z.array(${item}${arrayErrorArg})`
     if (typeof schema.minItems === 'number' && typeof schema.maxItems === 'number') {
       return schema.minItems === schema.maxItems
@@ -1755,13 +1781,19 @@ export function zodToOpenAPI(
   if (types.includes('object')) return done(object(schema, childOptions), schema)
   if (types.includes('date')) {
     const errorMessage = schema['x-error-message']
-    const dateFn = effective?.coerce ? 'z.coerce.date' : 'z.date'
-    const base = errorMessage ? `${dateFn}(${error(errorMessage)})` : `${dateFn}()`
+    const dateFn = effective?.coerce === true ? 'z.coerce.date' : 'z.date'
+    const base =
+      errorMessage !== undefined && errorMessage !== ''
+        ? `${dateFn}(${error(errorMessage)})`
+        : `${dateFn}()`
     return done(base, schema)
   }
   if (types.length === 1 && types[0] === 'null') {
     const errorMessage = schema['x-error-message']
-    const base = errorMessage ? `z.null(${error(errorMessage)})` : 'z.null()'
+    const base =
+      errorMessage !== undefined && errorMessage !== ''
+        ? `z.null(${error(errorMessage)})`
+        : 'z.null()'
     return done(base, schema)
   }
   if (types.length === 0 && hasTypelessConstraint(schema)) {

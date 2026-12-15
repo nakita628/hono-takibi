@@ -1,4 +1,5 @@
 import { zodType } from '../generator/zod-to-openapi/type/index.js'
+import { isPresent } from '../guard/index.js'
 import type { Schema } from '../openapi/index.js'
 import { ensureSuffix, renderNamedImport, uncapitalize } from '../utils/index.js'
 import { toIdentifierPascalCase } from './identifier.js'
@@ -142,7 +143,9 @@ export function makeTypeDefinitions(
     .flatMap((refType) => {
       const schemaName = refType.replace(/Type$/u, '')
       const schema = schemas[schemaName]
-      return schema ? [zodType(schema, schemaName, cyclicGroupPascal, readonly, schemas)] : []
+      return isPresent(schema)
+        ? [zodType(schema, schemaName, cyclicGroupPascal, readonly, schemas)]
+        : []
     })
   return [...initialTypeDefs, ...additionalTypeDefs] as const
 }

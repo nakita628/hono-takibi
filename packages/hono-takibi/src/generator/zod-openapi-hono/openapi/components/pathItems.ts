@@ -1,4 +1,4 @@
-import { isPathItem } from '../../../../guard/index.js'
+import { isPathItem, isPresent } from '../../../../guard/index.js'
 import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeConst, makePathItem } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
@@ -11,8 +11,8 @@ export function pathItemsCode(
 ) {
   const pathItemsEntries = (): readonly { readonly name: string; readonly code: string }[] => {
     const { pathItems } = components
-    if (!pathItems) return []
-    const asConst = readonly ? ' as const' : ''
+    if (!isPresent(pathItems)) return []
+    const asConst = readonly === true ? ' as const' : ''
     return Object.entries(pathItems).flatMap(([k, pathItemOrRef]) =>
       isPathItem(pathItemOrRef)
         ? [

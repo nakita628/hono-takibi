@@ -219,7 +219,7 @@ function resolveHandlerFileName(
   },
 ) {
   const located = existing.locations.get(key)
-  if (located) return located
+  if (located !== undefined) return located
   if (existing.fileNames.includes(expected)) return expected
   const name = handlerNameOf(expected).toLowerCase()
   return existing.fileNames.find((file) => handlerNameOf(file).toLowerCase() === name) ?? expected
@@ -257,9 +257,12 @@ function makePaths(output: string, pathAlias: string | undefined, routeImport?: 
   const handlerPath = baseDir === '.' ? 'handlers' : `${baseDir}/handlers`
   const moduleName = basename(output.endsWith('/index.ts') ? dirname(output) : output, '.ts')
   const routeModuleName = moduleName === '.' || moduleName === '' ? 'index' : moduleName
-  const aliasPrefix = pathAlias?.endsWith('/') ? pathAlias.slice(0, -1) : pathAlias
+  const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
   const importFrom =
-    routeImport ?? (aliasPrefix ? `${aliasPrefix}/${routeModuleName}` : `../${routeModuleName}`)
+    routeImport ??
+    (aliasPrefix !== undefined && aliasPrefix !== ''
+      ? `${aliasPrefix}/${routeModuleName}`
+      : `../${routeModuleName}`)
   // const testImportFrom = aliasPrefix ?? '..'
   // return { handlerPath, importFrom, testImportFrom } as const
   return { handlerPath, importFrom } as const
@@ -359,7 +362,7 @@ function makeMergedHandlers<
 
   for (const handler of handlers) {
     const existing = handlerMap.get(handler.fileName)
-    if (existing) {
+    if (existing !== undefined) {
       handlerMap.set(handler.fileName, {
         ...handler,
         contents: [...existing.contents, ...handler.contents],
@@ -670,16 +673,17 @@ export function defineOpenAPIRouteHandler(
         routeNames: [...(prev?.routeNames ?? []), `${entry.name}Route`],
       })
     }, new Map())
-    const aliasPrefix = pathAlias?.endsWith('/') ? pathAlias.slice(0, -1) : pathAlias
+    const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
     // const testImportFrom = aliasPrefix ?? makeModuleSpec(`${handlerPath}/handler.ts`, { output })
     // The alias maps to the app entry's directory; resolve the components module relative to it
     // so nested component dirs keep their path (e.g. `src/api/components` → `@/api/components`).
     const componentsModulePath = componentsOutput.endsWith('/index.ts')
       ? dirname(componentsOutput)
       : componentsOutput.replace(/\.ts$/u, '')
-    const componentsImport = aliasPrefix
-      ? `${aliasPrefix}/${relative(baseDir, componentsModulePath).replaceAll('\\', '/')}`
-      : undefined
+    const componentsImport =
+      aliasPrefix !== undefined && aliasPrefix !== ''
+        ? `${aliasPrefix}/${relative(baseDir, componentsModulePath).replaceAll('\\', '/')}`
+        : undefined
     const componentsMap = Object.fromEntries(
       COMPONENT_NAMES.map((kind) => [
         kind,

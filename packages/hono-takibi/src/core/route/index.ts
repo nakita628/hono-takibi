@@ -24,7 +24,9 @@ export function route(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!routes?.output) return yield* new GenerateError({ message: 'routes.output is required' })
+    if (routes?.output === undefined || routes.output === '') {
+      return yield* new GenerateError({ message: 'routes.output is required' })
+    }
     const { output, split = false } = routes
     const entries = makeRouteEntries(openAPI, readonly)
     if (!split || entries.length === 0) {

@@ -1,4 +1,4 @@
-import { isHeader } from '../../../../guard/index.js'
+import { isHeader, isPresent } from '../../../../guard/index.js'
 import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeHeaderSchema, makeRef } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
@@ -24,7 +24,7 @@ export function headersCode(
   readonly?: boolean,
 ) {
   const { headers } = components
-  if (!headers) return ''
+  if (!isPresent(headers)) return ''
   return Object.entries(headers)
     .map(([k, header]) => {
       const schemaName = toIdentifierPascalCase(ensureSuffix(k, 'HeaderSchema'))

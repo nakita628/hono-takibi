@@ -121,7 +121,14 @@ export function isAnnotationOnly(schema: Schema) {
  * `.default()` all report nothing — so every other shape fails closed.
  */
 export function isDiscriminableBranch(branch: Schema, discriminator: string) {
-  if (branch.allOf || branch.anyOf || branch.oneOf || branch.not) return false
+  if (
+    isPresent(branch.allOf) ||
+    isPresent(branch.anyOf) ||
+    isPresent(branch.oneOf) ||
+    isPresent(branch.not)
+  ) {
+    return false
+  }
   if (branch.type !== 'object' || typeof branch.additionalProperties === 'object') return false
   if (branch.nullable === true || branch.default !== undefined) return false
   if (!(Array.isArray(branch.required) && branch.required.includes(discriminator))) return false

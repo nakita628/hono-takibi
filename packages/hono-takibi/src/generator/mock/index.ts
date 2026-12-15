@@ -42,9 +42,9 @@ import { componentsCode } from '../zod-openapi-hono/openapi/components/index.js'
 import { routeCode } from '../zod-openapi-hono/openapi/routes/index.js'
 
 function collectRefs(schema: Schema, refs = new Set<string>()) {
-  if (schema.$ref) {
+  if (isPresent(schema.$ref)) {
     const refName = schema.$ref.split('/').at(-1)
-    if (refName) refs.add(refName)
+    if (refName !== undefined && refName !== '') refs.add(refName)
   }
   if (isPresent(schema.items)) {
     const items = isSchemaArray(schema.items) ? schema.items : [schema.items]
@@ -52,12 +52,12 @@ function collectRefs(schema: Schema, refs = new Set<string>()) {
       if (isSchemaObject(item)) collectRefs(item, refs)
     }
   }
-  if (schema.prefixItems) {
+  if (isPresent(schema.prefixItems)) {
     for (const item of schema.prefixItems) {
       collectRefs(item, refs)
     }
   }
-  if (schema.properties) {
+  if (isPresent(schema.properties)) {
     for (const prop of Object.values(schema.properties)) {
       collectRefs(prop, refs)
     }
@@ -65,24 +65,24 @@ function collectRefs(schema: Schema, refs = new Set<string>()) {
   if (isSchemaObject(schema.additionalProperties)) {
     collectRefs(schema.additionalProperties, refs)
   }
-  if (schema.allOf) {
+  if (isPresent(schema.allOf)) {
     for (const s of schema.allOf) {
       collectRefs(s, refs)
     }
   }
-  if (schema.oneOf) {
+  if (isPresent(schema.oneOf)) {
     for (const s of schema.oneOf) {
       collectRefs(s, refs)
     }
   }
-  if (schema.anyOf) {
+  if (isPresent(schema.anyOf)) {
     for (const s of schema.anyOf) {
       collectRefs(s, refs)
     }
   }
   // What `schemaToFaker` draws a value from besides the above (#606).
-  if (schema.contains) collectRefs(schema.contains, refs)
-  if (schema.contentSchema) collectRefs(schema.contentSchema, refs)
+  if (isPresent(schema.contains)) collectRefs(schema.contains, refs)
+  if (isPresent(schema.contentSchema)) collectRefs(schema.contentSchema, refs)
   return refs
 }
 
@@ -94,7 +94,7 @@ function collectAllDependencies(
   if (visited.has(refName)) return visited
   visited.add(refName)
   const schema = schemas[refName]
-  if (!schema) return visited
+  if (!isPresent(schema)) return visited
   const deps = collectRefs(schema)
   for (const dep of deps) {
     collectAllDependencies(dep, schemas, visited)
@@ -112,7 +112,7 @@ function topologicalSort(
     if (visited.has(name)) return
     visited.add(name)
     const schema = schemas[name]
-    if (schema) {
+    if (isPresent(schema)) {
       const deps = collectRefs(schema)
       for (const dep of deps) {
         if (refs.has(dep)) visit(dep)
@@ -141,7 +141,7 @@ function collectSchemaRefs(node: unknown, refs: Set<string>) {
     for (const [key, value] of Object.entries(node)) {
       if (key === '$ref' && typeof value === 'string' && value.includes('/components/schemas/')) {
         const name = value.split('/').at(-1)
-        if (name) refs.add(name)
+        if (name !== undefined && name !== '') refs.add(name)
       } else {
         collectSchemaRefs(value, refs)
       }
@@ -162,7 +162,7 @@ function schemaClosure(roots: Set<string>, schemas: { readonly [k: string]: Sche
     if (name === undefined || used.has(name)) continue
     used.add(name)
     const schema = schemas[name]
-    if (schema) {
+    if (isPresent(schema)) {
       for (const ref of collectSchemaRefs(schema, new Set<string>())) {
         if (!used.has(ref)) stack.push(ref)
       }
@@ -200,7 +200,10 @@ function makeMockFunction(
   // A schema that generates no value (`not`, no type) accepts any JSON value;
   // `null` keeps the response body valid JSON.
   const value = mockBody === 'undefined' ? 'null' : mockBody
-  const body = schema['x-brand'] ? `${value} as z.infer<typeof ${schemaConst}>` : value
+  const body =
+    isPresent(schema['x-brand']) && schema['x-brand'] !== ''
+      ? `${value} as z.infer<typeof ${schemaConst}>`
+      : value
   return `${mockFunctionSignature(name, isCircular)}{return ${body}}` as const
 }
 
@@ -290,10 +293,10 @@ function resolveResponse(
   response: Responses | undefined,
   componentResponses: { readonly [k: string]: Responses } | undefined,
 ) {
-  if (!response) return undefined
+  if (!isPresent(response)) return undefined
   if (isRefObject(response) && response.$ref) {
     const refName = response.$ref.split('/').at(-1)
-    return refName ? componentResponses?.[refName] : undefined
+    return refName !== undefined && refName !== '' ? componentResponses?.[refName] : undefined
   }
   return response
 }
@@ -310,7 +313,7 @@ function resolveSuccessResponse(
   responses: { readonly [k: string]: Responses } | undefined,
   componentResponses: { readonly [k: string]: Responses } | undefined,
 ) {
-  if (!responses) return undefined
+  if (responses === undefined) return undefined
   const keys = Object.keys(responses)
   const priority = ['200', '201', '204', 'default'].filter((key) => keys.includes(key))
   const others = keys
@@ -329,7 +332,7 @@ function resolveSuccessResponse(
         /^\d{3}$/u.test(candidate) &&
         resolveResponse(responses[candidate], componentResponses)?.content !== undefined,
     )
-  if (!key) return undefined
+  if (key === undefined || key === '') return undefined
   return {
     key,
     statusCode: statusCodeToNumber(key),
@@ -386,8 +389,8 @@ function exampleEntryValue(
 ) {
   if ('$ref' in entry && typeof entry.$ref === 'string') {
     const name = entry.$ref.split('/').at(-1)
-    const resolved = name ? components?.examples?.[name] : undefined
-    return resolved && 'value' in resolved ? resolved.value : undefined
+    const resolved = name !== undefined && name !== '' ? components?.examples?.[name] : undefined
+    return isPresent(resolved) && 'value' in resolved ? resolved.value : undefined
   }
   return 'value' in entry ? entry.value : undefined
 }
@@ -398,7 +401,7 @@ function exampleEntryValue(
 function extractMediaExample(media: Media, components: Components | undefined) {
   if (media.example !== undefined) return media.example
   const first = Object.values(media.examples ?? {})[0]
-  return first ? exampleEntryValue(first, components) : undefined
+  return isPresent(first) ? exampleEntryValue(first, components) : undefined
 }
 
 // The media type answered through `c.json()`: `application/json` first, then any
@@ -413,9 +416,9 @@ function jsonMediaType(content: Content | undefined) {
 }
 
 function resolveSchemaRef(schema: Schema | undefined, schemas: { readonly [k: string]: Schema }) {
-  if (!schema?.$ref) return schema
+  if (!isPresent(schema?.$ref)) return schema
   const name = schema.$ref.split('/').at(-1)
-  return name ? schemas[name] : undefined
+  return name !== undefined && name !== '' ? schemas[name] : undefined
 }
 
 // The schema an example object's member is described by: an own property, one
@@ -425,12 +428,14 @@ function memberSchema(
   key: string,
   schemas: { readonly [k: string]: Schema },
 ): Schema | undefined {
-  if (!schema) return undefined
-  if (schema.properties && Object.hasOwn(schema.properties, key)) return schema.properties[key]
+  if (!isPresent(schema)) return undefined
+  if (isPresent(schema.properties) && Object.hasOwn(schema.properties, key)) {
+    return schema.properties[key]
+  }
   const inherited = (schema.allOf ?? [])
     .map((member) => memberSchema(resolveSchemaRef(member, schemas), key, schemas))
     .find((member) => member !== undefined)
-  if (inherited) return inherited
+  if (isPresent(inherited)) return inherited
   return isSchemaObject(schema.additionalProperties) ? schema.additionalProperties : undefined
 }
 
@@ -449,7 +454,7 @@ function exampleCode(
   }
   if (
     typeof example === 'number' &&
-    resolved &&
+    isPresent(resolved) &&
     normalizeTypes(resolved.type).includes('integer') &&
     (resolved.format === 'int64' || resolved.format === 'uint64' || resolved.format === 'bigint')
   ) {
@@ -512,9 +517,13 @@ function describeResponse(
   routeId: string,
 ) {
   const jsonType = jsonMediaType(response.content)
-  const jsonMedia = resolveMedia(jsonType ? response.content?.[jsonType] : undefined, components)
+  const jsonMedia = resolveMedia(
+    jsonType !== undefined && jsonType !== '' ? response.content?.[jsonType] : undefined,
+    components,
+  )
   const textMedia = resolveMedia(response.content?.[TEXT_MEDIA_TYPE], components)
-  const jsonSchema = jsonMedia && isMediaWithSchema(jsonMedia) ? jsonMedia.schema : undefined
+  const jsonSchema =
+    isPresent(jsonMedia) && isMediaWithSchema(jsonMedia) ? jsonMedia.schema : undefined
   // An example of a schema written in place is pinned to the type the route declares for
   // the response, read off the route (the status key as the route writes it: a number, or
   // the text of `default` / `4XX`).
@@ -526,13 +535,14 @@ function describeResponse(
     key: /^[1-5]xx$/iu.test(key) ? key.toUpperCase() : key,
     jsonType,
     jsonSchema,
-    textSchema: textMedia && isMediaWithSchema(textMedia) ? textMedia.schema : undefined,
-    example: useExamples && jsonMedia ? extractMediaExample(jsonMedia, components) : undefined,
+    textSchema: isPresent(textMedia) && isMediaWithSchema(textMedia) ? textMedia.schema : undefined,
+    example:
+      useExamples && isPresent(jsonMedia) ? extractMediaExample(jsonMedia, components) : undefined,
     namedExamples: Object.entries(jsonMedia?.examples ?? {}).flatMap(([name, entry]) => {
       const value = exampleEntryValue(entry, components)
       return value === undefined ? [] : [[name, value] as const]
     }),
-    exampleCast: jsonSchema?.$ref
+    exampleCast: isPresent(jsonSchema?.$ref)
       ? `z.infer<typeof ${toIdentifierPascalCase(ensureSuffix(jsonSchema.$ref.split('/').at(-1) ?? '', 'Schema'))}>`
       : inlineCast,
   }
@@ -552,11 +562,14 @@ function responsePayload(
     // is a named `$ref` — mirroring the `x-brand` handling. Through `unknown`: an example
     // that does not fit its schema (`bytes: null` for a number, `null` for an object) is
     // the document's to fix, and the mock still answers with it rather than fail to compile.
-    const cast = response.exampleCast ? ` as unknown as ${response.exampleCast}` : ''
+    const cast =
+      response.exampleCast !== undefined && response.exampleCast !== ''
+        ? ` as unknown as ${response.exampleCast}`
+        : ''
     const code = exampleCode(example, response.jsonSchema, schemas)
     return { kind: 'json', code: `${code}${cast}` } as const
   }
-  if (response.jsonSchema) {
+  if (isPresent(response.jsonSchema)) {
     collectRefs(response.jsonSchema, allRefs)
     const value = schemaToFaker(response.jsonSchema, undefined, { schemas, ...fakerOptions })
     // A schema without a type generates no value; any JSON value fits it, and
@@ -564,7 +577,7 @@ function responsePayload(
     const code = value === 'undefined' ? 'null' : value
     return { kind: 'json', code } as const
   }
-  if (response.textSchema) {
+  if (isPresent(response.textSchema)) {
     collectRefs(response.textSchema, allRefs)
     const code = schemaToFaker(response.textSchema, undefined, { schemas, ...fakerOptions })
     return { kind: 'text', code } as const
@@ -582,7 +595,9 @@ function makeHandlerBody(
   if (payload.kind === 'json') {
     // `c.json` defaults the header to application/json; a `+json` type is kept.
     const headers =
-      response?.jsonType && response.jsonType !== JSON_MEDIA_TYPE
+      response?.jsonType !== undefined &&
+      response.jsonType !== '' &&
+      response.jsonType !== JSON_MEDIA_TYPE
         ? `, { 'Content-Type': ${makeStringLiteral(response.jsonType)} }`
         : ''
     return `return c.json(${payload.code}, ${statusCode}${headers})`
@@ -739,16 +754,16 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
       if (!isPathItemEntry(pathItem)) return []
       const ref = pathItem.$ref
       const component =
-        ref && isPathItemRef(ref)
+        ref !== undefined && isPathItemRef(ref)
           ? openapi.components?.pathItems?.[ref.slice(ref.lastIndexOf('/') + 1)]
           : undefined
-      return [[p, component ? { ...component, ...pathItem } : pathItem] as const]
+      return [[p, isPresent(component) ? { ...component, ...pathItem } : pathItem] as const]
     }),
   )
   const paths = Object.fromEntries(
     Object.entries(filteredOpenapi.paths).map(([p, pathItem]) => {
       const resolved = resolvedPathItems.get(p)
-      return [p, resolved?.$ref ? { ...resolved, ...pathItem } : pathItem] as const
+      return [p, isPresent(resolved?.$ref) ? { ...resolved, ...pathItem } : pathItem] as const
     }),
   )
   const schemas = openapi.components?.schemas ?? {}
@@ -770,7 +785,7 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
       const successKey = success?.key ?? '200'
       const responses = Object.entries(operation.responses ?? {}).flatMap(([key, raw]) => {
         const response = resolveResponse(raw, componentResponses)
-        return response
+        return isPresent(response)
           ? [describeResponse(key, response, openapi.components, useExamples !== false, routeId)]
           : []
       })
@@ -778,7 +793,7 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
       const handlerBody = makeHandlerBody(
         statusCode,
         successResponse,
-        successResponse
+        successResponse !== undefined
           ? responsePayload(
               successResponse,
               successResponse.example,
@@ -833,15 +848,16 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
       // A 401 that declares a body answers with it, so the body fits the route's
       // own response schema; one that declares none keeps the plain message.
       const unauthorizedResponse = responses.find((candidate) => candidate.key === '401')
-      const unauthorizedPayload = unauthorizedResponse
-        ? responsePayload(
-            unauthorizedResponse,
-            unauthorizedResponse.example,
-            schemas,
-            fakerOptions,
-            allRefs,
-          )
-        : undefined
+      const unauthorizedPayload =
+        unauthorizedResponse !== undefined
+          ? responsePayload(
+              unauthorizedResponse,
+              unauthorizedResponse.example,
+              schemas,
+              fakerOptions,
+              allRefs,
+            )
+          : undefined
       const unauthorizedBody =
         operation.responses?.[String(401)] === undefined
           ? undefined
@@ -856,7 +872,7 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
       const sharedParameters = resolvedPathItems.get(p)?.parameters ?? []
       const pathParams = [...sharedParameters, ...(operation.parameters ?? [])].flatMap(
         (rawParam) => {
-          const resolved = rawParam.$ref
+          const resolved = isPresent(rawParam.$ref)
             ? (openapi.components?.parameters?.[
                 rawParam.$ref.replace(COMPONENT_REF_PREFIX.parameters, '')
               ] ?? rawParam)
@@ -926,7 +942,7 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
   // models reached only via `is`/`allOf` from an unused model fall away (no
   // unused-var), while everything `routeCode` references stays.
   const rootRefs = collectSchemaRefs(filteredOpenapi.paths, new Set<string>())
-  if (openapi.components) {
+  if (isPresent(openapi.components)) {
     collectSchemaRefs(openapi.components.responses, rootRefs)
     collectSchemaRefs(openapi.components.parameters, rootRefs)
     collectSchemaRefs(openapi.components.requestBodies, rootRefs)
@@ -936,7 +952,7 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
     collectSchemaRefs(openapi.components.links, rootRefs)
   }
   const usedSchemaNames = schemaClosure(rootRefs, schemas)
-  const filteredComponents = openapi.components
+  const filteredComponents = isPresent(openapi.components)
     ? {
         ...openapi.components,
         schemas: Object.fromEntries(
@@ -944,26 +960,27 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
         ),
       }
     : undefined
-  const components = filteredComponents
-    ? componentsCode(filteredComponents, {
-        exportSchemasTypes: false,
-        exportSchemas: false,
-        exportParametersTypes: false,
-        exportParameters: false,
-        exportSecuritySchemes: false,
-        exportRequestBodies: false,
-        exportResponses: false,
-        exportHeadersTypes: false,
-        exportHeaders: false,
-        exportExamples: false,
-        exportLinks: false,
-        exportCallbacks: false,
-        exportPathItems: false,
-        exportMediaTypes: false,
-        exportMediaTypesTypes: false,
-        ...(readonlyOption !== undefined ? { readonly: readonlyOption } : {}),
-      })
-    : ''
+  const components =
+    filteredComponents !== undefined
+      ? componentsCode(filteredComponents, {
+          exportSchemasTypes: false,
+          exportSchemas: false,
+          exportParametersTypes: false,
+          exportParameters: false,
+          exportSecuritySchemes: false,
+          exportRequestBodies: false,
+          exportResponses: false,
+          exportHeadersTypes: false,
+          exportHeaders: false,
+          exportExamples: false,
+          exportLinks: false,
+          exportCallbacks: false,
+          exportPathItems: false,
+          exportMediaTypes: false,
+          exportMediaTypesTypes: false,
+          ...(readonlyOption !== undefined ? { readonly: readonlyOption } : {}),
+        })
+      : ''
   const routes = routeCode(filteredOpenapi, readonlyOption)
   const appSetup = routeMetas
     .map(({ routeId }) => `.openapi(${routeId}Route, ${routeId}RouteHandler)`)
@@ -989,9 +1006,10 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
   // unchanged so every handler body stays byte-identical. The locale string is
   // validated upstream (config) to a faker locale-code shape, so it cannot break
   // out of the import path.
-  const fakerImport = locale
-    ? `import { faker } from '@faker-js/faker/locale/${locale}'`
-    : `import { faker } from '@faker-js/faker'`
+  const fakerImport =
+    locale !== undefined && locale !== ''
+      ? `import { faker } from '@faker-js/faker/locale/${locale}'`
+      : `import { faker } from '@faker-js/faker'`
   const usesPrefer = handlers.length > 0
   const imports = `import { OpenAPIHono, createRoute, z, type RouteHandler } from '@hono/zod-openapi'
 ${fakerImport}${needsCookieImport ? `\nimport { getCookie } from 'hono/cookie'` : ''}${

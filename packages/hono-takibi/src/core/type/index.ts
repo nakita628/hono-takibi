@@ -15,6 +15,7 @@ import {
   isParameterArray,
   isRequestBody,
   isStringRef,
+  isPresent,
 } from '../../guard/index.js'
 import { normalizeOpenAPI } from '../../helper/document.js'
 import { makeSafeKey, toIdentifierPascalCase } from '../../helper/identifier.js'
@@ -91,8 +92,8 @@ export function type(document: OpenAPI, output: `${string}.ts`, readonly?: boole
     taken: new Set(RESERVED_TYPE_NAMES),
   }
   const schemaType = makeHonoSchemaType(openAPI, aliases)
-  const wrappedType = readonly ? `DeepReadonly<${schemaType}>` : schemaType
-  const typeDecl = readonly ? DEEP_READONLY_TYPE : ''
+  const wrappedType = readonly === true ? `DeepReadonly<${schemaType}>` : schemaType
+  const typeDecl = readonly === true ? DEEP_READONLY_TYPE : ''
   const aliasDecls = [...aliases.bodies].map(([name, body]) => `type ${name}=${body};`).join('')
   const dts = `${typeDecl}${aliasDecls}declare const routes:import('@hono/zod-openapi').OpenAPIHono<import('hono/types').Env,${wrappedType},'/'>\nexport default routes\n`
   return Effect.gen(function* () {
@@ -129,7 +130,7 @@ function aliasOf(schemaName: string, schema: Schema, aliases: Aliases) {
  * and `allOf` the type writer writes the first that is there, so only that one counts.
  */
 function directRefNames(schema: Schema): readonly string[] {
-  if (schema.$ref) {
+  if (isPresent(schema.$ref)) {
     const parts = schema.$ref.split('/')
     const name = parts.at(-1)
     return parts[2] === 'schemas' && name !== undefined ? [name] : []
@@ -285,7 +286,7 @@ function makeQueryPart(params: readonly Parameter[], aliases: Aliases) {
   const props = params.map((p) => {
     const typeStr = makeParameterType(p, aliases)
     const safeKey = makeSafeKey(p.name)
-    return p.required ? `${safeKey}:${typeStr}` : `${safeKey}?:${typeStr}`
+    return p.required === true ? `${safeKey}:${typeStr}` : `${safeKey}?:${typeStr}`
   })
   return props.length > 0 ? `{query:{${props.join(';')}}}` : undefined
 }
@@ -294,7 +295,7 @@ function makeHeaderPart(params: readonly Parameter[], aliases: Aliases) {
   const props = params.map((p) => {
     const typeStr = makeParameterType(p, aliases)
     const safeKey = makeSafeKey(p.name)
-    return p.required ? `${safeKey}:${typeStr}` : `${safeKey}?:${typeStr}`
+    return p.required === true ? `${safeKey}:${typeStr}` : `${safeKey}?:${typeStr}`
   })
   return props.length > 0 ? `{header:{${props.join(';')}}}` : undefined
 }
@@ -303,16 +304,16 @@ function makeCookiePart(params: readonly Parameter[], aliases: Aliases) {
   const props = params.map((p) => {
     const typeStr = makeParameterType(p, aliases)
     const safeKey = makeSafeKey(p.name)
-    return p.required ? `${safeKey}:${typeStr}` : `${safeKey}?:${typeStr}`
+    return p.required === true ? `${safeKey}:${typeStr}` : `${safeKey}?:${typeStr}`
   })
   return props.length > 0 ? `{cookie:{${props.join(';')}}}` : undefined
 }
 
 function makeBodyParts(requestBody: Operation['requestBody'], aliases: Aliases): readonly string[] {
-  const resolved = requestBody
+  const resolved = isPresent(requestBody)
     ? makeResolvedRequestBody(requestBody, aliases.components)
     : undefined
-  if (!resolved?.content) return []
+  if (!isPresent(resolved?.content)) return []
   const mediaEntries = Object.entries(resolved.content).filter(
     (entry): entry is [string, { schema: Schema }] => isMediaWithSchema(entry[1]),
   )
@@ -388,11 +389,12 @@ function makeResolvedParameter(parameter: unknown, components: Components | unde
     typeof parameter === 'object' &&
     parameter !== null &&
     isStringRef(parameter) &&
-    components?.parameters
+    isPresent(components?.parameters)
   ) {
     const refName = parameter.$ref.split('/').at(-1)
-    const resolved = refName ? components.parameters[refName] : undefined
-    return resolved && isParameter(resolved) ? resolved : undefined
+    const resolved =
+      refName !== undefined && refName !== '' ? components.parameters[refName] : undefined
+    return isPresent(resolved) && isParameter(resolved) ? resolved : undefined
   }
   return undefined
 }
@@ -400,27 +402,33 @@ function makeResolvedParameter(parameter: unknown, components: Components | unde
 function makeResolvedRequestBody(requestBody: unknown, components: Components | undefined) {
   if (typeof requestBody !== 'object' || requestBody === null) return undefined
   if (isRequestBody(requestBody) && !isStringRef(requestBody)) return requestBody
-  if (isStringRef(requestBody) && components?.requestBodies) {
+  if (isStringRef(requestBody) && isPresent(components?.requestBodies)) {
     const refName = requestBody.$ref.split('/').at(-1)
-    const resolved = refName ? components.requestBodies[refName] : undefined
-    return resolved && isRequestBody(resolved) ? resolved : undefined
+    const resolved =
+      refName !== undefined && refName !== '' ? components.requestBodies[refName] : undefined
+    return isPresent(resolved) && isRequestBody(resolved) ? resolved : undefined
   }
   return undefined
 }
 
 function makeResolvedResponse(response: Responses, components: Components | undefined): Responses {
-  if (response.$ref && components?.responses) {
+  if (isPresent(response.$ref) && isPresent(components?.responses)) {
     const refName = response.$ref.split('/').at(-1)
-    const resolved = refName ? components.responses[refName] : undefined
+    const resolved =
+      refName !== undefined && refName !== '' ? components.responses[refName] : undefined
     return resolved ?? response
   }
   return response
 }
 
 function makeParameterSchema(parameter: Parameter) {
-  if (parameter.content) {
+  if (isPresent(parameter.content)) {
     const firstKey = Object.keys(parameter.content)[0]
-    if (firstKey && parameter.content[firstKey]?.schema) {
+    if (
+      firstKey !== undefined &&
+      firstKey !== '' &&
+      isPresent(parameter.content[firstKey]?.schema)
+    ) {
       return parameter.content[firstKey].schema
     }
   }
@@ -465,14 +473,14 @@ function readerInput(source: string, expression: Node | undefined): string | und
  */
 function makeRefTypeString(ref: string, aliases: Aliases) {
   const { components } = aliases
-  if (!components) return 'unknown'
+  if (!isPresent(components)) return 'unknown'
   const parts = ref.split('/')
   const componentType = parts[2]
   const refName = parts.at(-1)
-  if (!refName) return 'unknown'
-  if (componentType === 'schemas' && components.schemas) {
+  if (refName === undefined || refName === '') return 'unknown'
+  if (componentType === 'schemas' && isPresent(components.schemas)) {
     const schema = components.schemas[refName]
-    return schema ? aliasOf(refName, schema, aliases) : 'unknown'
+    return isPresent(schema) ? aliasOf(refName, schema, aliases) : 'unknown'
   }
   return 'unknown'
 }

@@ -118,7 +118,7 @@ const readSingleQuoted = (code: string, start: number) => {
   let out = ''
   let i = start + 1
   while (i < code.length) {
-    const c = code[i]
+    const c = code[i] ?? ''
     if (c === "'") return { value: out, end: i + 1 }
     if (c === '\n' || c === '\r') return undefined
     if (c === '\\') {

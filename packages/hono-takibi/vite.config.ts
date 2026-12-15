@@ -241,7 +241,18 @@ export default defineConfig({
       'prefer-object-spread': 'error',
       'symbol-description': 'error',
       'typescript/no-deprecated': 'error',
-      'typescript/restrict-plus-operands': 'error',
+      // Purpose: keep `+` between two numbers or two strings: a value that may be missing is
+      //          never added, so `undefined` is not written into a string.
+      // NG:      out += source[i]              // string | undefined
+      // OK:      out += source[i] ?? ''
+      'typescript/restrict-plus-operands': [
+        'error',
+        { allowNumberAndString: false, allowBoolean: false, allowNullish: false },
+      ],
+      // Purpose: say what a value is turned into, and what "there" means, in place of `!!x`.
+      // NG:      const hasFormat = !!schema.format
+      // OK:      const hasFormat = schema.format !== undefined
+      'no-implicit-coercion': 'error',
       'typescript/no-confusing-void-expression': 'error',
       'typescript/only-throw-error': 'error',
       'typescript/prefer-promise-reject-errors': 'error',
@@ -360,10 +371,6 @@ export default defineConfig({
       radix: 'error',
       'prefer-numeric-literals': 'error',
       'prefer-exponentiation-operator': 'error',
-      // `no-implicit-coercion` is deliberately absent: its fix rewrites `!!(a && b)` to
-      // `Boolean(a && b)`, and TypeScript's aliased-condition narrowing (`const ok = !!(a && b)`
-      // implying `a` and `b` later) does not survive the call form. The rule would trade a
-      // real type guarantee for a stylistic one.
       'unicorn/no-typeof-undefined': 'error',
 
       // Control flow and declarations. `curly` is `multi-line` rather than `all` so the
@@ -602,16 +609,24 @@ export default defineConfig({
       'max-nested-callbacks': ['error', 4],
       'max-classes-per-file': ['error', 2],
 
-      // Conditions. A condition is a boolean, a string or a number that is there, or an
-      // explicit question: an `any`, an object the types call always present and a union of
-      // a schema with a boolean (`items`, `additionalProperties`) are asked with `isPresent`
-      // or compared, so `0`, `false` and `null` are never dropped by accident. An optional
-      // string stays a condition: `if (description)` means "written and not empty" in some
-      // 200 places, and that is what it should mean.
-      // A number is never a condition (`allowNumber: false`): `if (minimum)` loses `0`.
+      // Purpose: a condition is a boolean. What may be missing is asked by name, so the reader
+      //          sees whether `undefined`, `null` or `''` is the case that is meant, and `0`,
+      //          `false` and `''` are never dropped by accident. A value read from the document
+      //          is asked with `isPresent`: the types call it `undefined` when it is missing,
+      //          and a key written with nothing after it is `null` in YAML.
+      // NG:      if (!config) { ... }              // config: Config | undefined
+      // OK:      if (config === undefined) { ... }
+      // NG:      if (schema.items) { ... }         // read from the document
+      // OK:      if (isPresent(schema.items)) { ... }
+      // NG:      if (description) { ... }          // description: string | undefined
+      // OK:      if (description !== undefined && description !== '') { ... }
+      // NG:      if (config.split) { ... }         // split?: boolean
+      // OK:      if (config.split === true) { ... }
+      // NG:      if (minimum) { ... }              // loses `0` (`allowNumber: false`)
+      // OK:      if (minimum !== undefined) { ... }
       'typescript/strict-boolean-expressions': [
         'error',
-        { allowNullableBoolean: true, allowNullableString: true, allowNumber: false },
+        { allowNullableObject: false, allowNumber: false },
       ],
       // What the types call impossible is not asked. Where the document may hold what
       // `OpenAPI` does not describe (a key with nothing after it, a `type` that is an

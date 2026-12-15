@@ -80,13 +80,13 @@ function makeNonNullTypeString(
   writer: TypeWriter,
   direct: boolean,
 ) {
-  if (schema.$ref) {
+  if (isPresent(schema.$ref)) {
     return writer.ref(schema.$ref, direct)
   }
-  if (schema.oneOf && schema.oneOf.length > 0) {
+  if (isPresent(schema.oneOf) && schema.oneOf.length > 0) {
     return makeUnionTypeString(schema.oneOf, '|', writer, direct)
   }
-  if (schema.anyOf && schema.anyOf.length > 0) {
+  if (isPresent(schema.anyOf) && schema.anyOf.length > 0) {
     return makeUnionTypeString(schema.anyOf, '|', writer, direct)
   }
   if (intersectedMembers(schema) !== undefined) {
@@ -114,7 +114,7 @@ function makeNonNullTypeString(
     Number.isInteger(value) &&
     (Array.isArray(schema.type) ? schema.type.includes('integer') : schema.type === 'integer') &&
     isBigintFormat(schema)
-  if (schema.enum && schema.enum.length > 0) {
+  if (isPresent(schema.enum) && schema.enum.length > 0) {
     const values = schema.enum.filter((v) => v !== null)
     if (values.length === 0) return 'null'
     return values
@@ -145,10 +145,12 @@ function makeNonNullTypeString(
 // The members of the `allOf` this schema is typed by: none when a `$ref`, a `oneOf` or an
 // `anyOf` beside it is typed instead.
 function intersectedMembers(schema: Schema): readonly Schema[] | undefined {
-  if (schema.$ref) return undefined
-  if (schema.oneOf && schema.oneOf.length > 0) return undefined
-  if (schema.anyOf && schema.anyOf.length > 0) return undefined
-  return schema.allOf && schema.allOf.length > 0 ? schema.allOf.filter(Boolean) : undefined
+  if (isPresent(schema.$ref)) return undefined
+  if (isPresent(schema.oneOf) && schema.oneOf.length > 0) return undefined
+  if (isPresent(schema.anyOf) && schema.anyOf.length > 0) return undefined
+  return isPresent(schema.allOf) && schema.allOf.length > 0
+    ? schema.allOf.filter(Boolean)
+    : undefined
 }
 
 // The `properties` beside an `allOf`, as one more member of the intersection, where the
@@ -159,8 +161,8 @@ function shapeMembers(schema: Schema, writer: TypeWriter): readonly Schema[] {
   return [
     {
       type: 'object',
-      ...(schema.properties ? { properties: schema.properties } : {}),
-      ...(schema.required ? { required: schema.required } : {}),
+      ...(isPresent(schema.properties) ? { properties: schema.properties } : {}),
+      ...(isPresent(schema.required) ? { required: schema.required } : {}),
     },
   ]
 }
@@ -264,7 +266,7 @@ function makeArrayTypeString(schema: Schema, writer: TypeWriter): string {
 function makeObjectTypeString(schema: Schema, writer: TypeWriter): string {
   const { properties, additionalProperties, required } = schema
   const readonlyPrefix = writer.readonly ? 'readonly ' : ''
-  if (!properties || Object.keys(properties).length === 0) {
+  if (!isPresent(properties) || Object.keys(properties).length === 0) {
     // Beside `patternProperties` the base is `z.looseObject({})`, whatever
     // `additionalProperties` says: a key a pattern matches is held to the pattern's schema,
     // not to that of `additionalProperties`, so a value is not known to be either (#629).

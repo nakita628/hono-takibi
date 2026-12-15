@@ -75,7 +75,7 @@ function octalEscapes(source: string) {
   let inClass = false
   let i = 0
   while (i < source.length) {
-    const char = source[i]
+    const char = source[i] ?? ''
     if (char === '\\') {
       const digits = /^[0-9]+/u.exec(source.slice(i + 1))?.[0] ?? ''
       const isBackreference =
