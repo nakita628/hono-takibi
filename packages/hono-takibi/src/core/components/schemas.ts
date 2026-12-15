@@ -5,7 +5,6 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { schemasCode } from '../../generator/zod-openapi-hono/openapi/components/schemas.js'
-import { isPresent } from '../../guard/index.js'
 import { analyzeCircularSchemas, ast, makeSplitSchemaFile } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, renderNamedImport, uncapitalize } from '../../utils/index.js'
@@ -19,7 +18,9 @@ export function schemas(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(schemas)) return yield* new GenerateError({ message: 'No schemas found' })
+    if (schemas === undefined || schemas === null) {
+      return yield* new GenerateError({ message: 'No schemas found' })
+    }
     const schemaNames = Object.keys(schemas)
     if (schemaNames.length === 0) return 'No schemas found'
     if (split) {

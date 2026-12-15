@@ -5,7 +5,6 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { headersCode } from '../../generator/zod-openapi-hono/openapi/components/headers.js'
-import { isPresent } from '../../guard/index.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, uncapitalize } from '../../utils/index.js'
@@ -26,7 +25,9 @@ export function headers(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(headers)) return yield* new GenerateError({ message: 'No headers found' })
+    if (headers === undefined || headers === null) {
+      return yield* new GenerateError({ message: 'No headers found' })
+    }
     const headerNames = Object.keys(headers)
     if (headerNames.length === 0) return 'No headers found'
     if (split) {

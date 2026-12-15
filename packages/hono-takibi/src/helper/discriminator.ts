@@ -15,11 +15,17 @@ export function discriminatedBranches(
   schemas?: { readonly [k: string]: Schema },
 ): readonly { readonly branch: Schema; readonly name: string | undefined }[] | undefined {
   const discriminator = schema.discriminator?.propertyName
-  if (discriminator === undefined || schema.oneOf === undefined || schema.oneOf.length < 2) {
+  if (
+    discriminator === undefined ||
+    discriminator === null ||
+    schema.oneOf === undefined ||
+    schema.oneOf === null ||
+    schema.oneOf.length < 2
+  ) {
     return undefined
   }
   const resolved = schema.oneOf.map((s) => {
-    if (s.$ref === undefined) return { branch: s, name: undefined }
+    if (s.$ref === undefined || s.$ref === null) return { branch: s, name: undefined }
     if (!(isRefOnly(s) && s.$ref.startsWith(COMPONENT_REF_PREFIX.schemas))) return undefined
     const name = decodePercent(s.$ref.slice(COMPONENT_REF_PREFIX.schemas.length))
     const branch = schemas?.[name]
@@ -50,19 +56,26 @@ export function inheritedBase(
   member: Schema,
   schemas?: { readonly [k: string]: Schema },
 ): Schema | undefined {
-  if (!isRefOnly(member) || member.$ref === undefined) return undefined
+  if (!isRefOnly(member) || member.$ref === undefined || member.$ref === null) return undefined
   const parent = resolveSchemaRef(member.$ref, schemas)
   if (parent === undefined) return undefined
   const branches = parent.oneOf ?? parent.anyOf
-  if (branches === undefined) return undefined
+  if (branches === undefined || branches === null) return undefined
   const isExtendedBack = branches.some((branch) => {
-    const subtype = branch.$ref === undefined ? branch : resolveSchemaRef(branch.$ref, schemas)
+    const subtype =
+      branch.$ref === undefined || branch.$ref === null
+        ? branch
+        : resolveSchemaRef(branch.$ref, schemas)
     return subtype?.allOf?.some((part) => part.$ref === member.$ref) ?? false
   })
   if (!isExtendedBack) return undefined
   return {
     type: 'object',
-    ...(parent.properties === undefined ? {} : { properties: parent.properties }),
-    ...(parent.required === undefined ? {} : { required: parent.required }),
+    ...(parent.properties === undefined || parent.properties === null
+      ? {}
+      : { properties: parent.properties }),
+    ...(parent.required === undefined || parent.required === null
+      ? {}
+      : { required: parent.required }),
   }
 }

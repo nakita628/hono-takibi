@@ -5,7 +5,6 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { responsesCode } from '../../generator/zod-openapi-hono/openapi/components/responses.js'
-import { isPresent } from '../../guard/index.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, uncapitalize } from '../../utils/index.js'
@@ -25,7 +24,9 @@ export function responses(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(responses)) return yield* new GenerateError({ message: 'No responses found' })
+    if (responses === undefined || responses === null) {
+      return yield* new GenerateError({ message: 'No responses found' })
+    }
     const responseNames = Object.keys(responses)
     if (responseNames.length === 0) return 'No responses found'
     if (split) {

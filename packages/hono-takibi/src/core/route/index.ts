@@ -4,7 +4,6 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import { isPresent } from '../../guard/index.js'
 import { makeImports, makeRouteEntries } from '../../helper/index.js'
 import type { OpenAPI } from '../../openapi/index.js'
 import { makeBarrel } from '../../utils/index.js'
@@ -25,7 +24,7 @@ export function route(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(routes?.output) || routes.output === '') {
+    if (routes?.output === undefined || routes.output === '') {
       return yield* new GenerateError({ message: 'routes.output is required' })
     }
     const { output, split = false } = routes

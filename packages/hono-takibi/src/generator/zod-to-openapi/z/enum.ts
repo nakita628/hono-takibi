@@ -1,5 +1,4 @@
 import { CANONICAL_JSON_REPLACER } from '../../../constants/index.js'
-import { isPresent } from '../../../guard/index.js'
 import { error } from '../../../helper/message.js'
 import type { Schema } from '../../../openapi/index.js'
 import { bigintLiteral, canonicalJson, makeStringLiteral } from '../../../utils/index.js'
@@ -35,7 +34,10 @@ export function _enum(schema: Schema) {
     (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint')
   const enumMessage = schema['x-enum-message']
   const errorMessage = enumMessage ?? schema['x-error-message']
-  const errorArg = isPresent(errorMessage) && errorMessage !== '' ? `,${error(errorMessage)}` : ''
+  const errorArg =
+    errorMessage !== undefined && errorMessage !== null && errorMessage !== ''
+      ? `,${error(errorMessage)}`
+      : ''
   // Outer literal — used when the literal is the entire schema output.
   const outerLit = (v: unknown, suffix?: string): string => {
     const arg = suffix ?? errorArg
@@ -61,7 +63,9 @@ export function _enum(schema: Schema) {
   // Outer tuple — used when a single tuple is the entire schema output.
   const outerTuple = (items: readonly unknown[]): string =>
     `z.tuple([${items.map(innerLit).join(',')}]${errorArg})`
-  if (!isPresent(schema.enum) || schema.enum.length === 0) return 'z.any()'
+  if (schema.enum === undefined || schema.enum === null || schema.enum.length === 0) {
+    return 'z.any()'
+  }
   if (ht('number') || ht('integer')) {
     return schema.enum.length > 1
       ? `z.union([${schema.enum.map(innerLit).join(',')}]${errorArg})`

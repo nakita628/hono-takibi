@@ -1,4 +1,4 @@
-import { isMedia, isRefObject, isPresent } from '../../../../guard/index.js'
+import { isMedia, isRefObject } from '../../../../guard/index.js'
 import { toIdentifierPascalCase } from '../../../../helper/identifier.js'
 import { makeRef } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
@@ -26,7 +26,7 @@ export function mediaTypesCode(
   readonly?: boolean,
 ) {
   const { mediaTypes } = components
-  if (!isPresent(mediaTypes)) return ''
+  if (mediaTypes === undefined || mediaTypes === null) return ''
   const entries = Object.entries(mediaTypes)
   if (entries.length === 0) return ''
   // Same shapes as the split generator (core/components/mediaTypes.ts): an alias names its

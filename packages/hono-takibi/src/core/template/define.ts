@@ -6,7 +6,6 @@ import { WriteOptions } from '../../context/index.js'
 import { readFile, writeFile } from '../../file/index.js'
 import { fmt } from '../../format/index.js'
 import { app } from '../../generator/zod-openapi-hono/app/index.js'
-import { isPresent } from '../../guard/index.js'
 import {
   appGroups,
   entryNames,
@@ -38,7 +37,7 @@ export function defineTemplate(
   const handlerDir = baseDir === '.' ? 'routes' : `${baseDir}/routes`
   const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
   const handlerImport =
-    isPresent(aliasPrefix) && aliasPrefix !== ''
+    aliasPrefix !== undefined && aliasPrefix !== ''
       ? `${aliasPrefix}/routes`
       : makeModuleSpec(target, { output: handlerDir })
   return Effect.gen(function* () {

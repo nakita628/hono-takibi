@@ -1,7 +1,7 @@
 import type { Node, Program, Statement } from 'oxc-parser'
 
 import { zodToOpenAPI } from '../generator/zod-to-openapi/index.js'
-import { isRecord, isSchemaArray, isPresent } from '../guard/index.js'
+import { isRecord, isSchemaArray } from '../guard/index.js'
 import type { OpenAPI, Schema } from '../openapi/index.js'
 import { cyclicNodes, decodePercent, ensureSuffix } from '../utils/index.js'
 import { discriminatedBranches } from './discriminator.js'
@@ -52,10 +52,10 @@ function findCyclicSchemas(names: readonly string[], deps: ReadonlyMap<string, r
 }
 
 /** Every schema under `schema`, itself first: the shapes a schema nests another in. */
-function nestedSchemas(schema: Schema | boolean | undefined): readonly Schema[] {
-  if (schema === undefined || typeof schema === 'boolean') return []
+function nestedSchemas(schema: Schema | boolean | undefined | null): readonly Schema[] {
+  if (schema === undefined || schema === null || typeof schema === 'boolean') return []
   const items = isSchemaArray(schema.items) ? schema.items : [schema.items]
-  const children: readonly (Schema | boolean | undefined)[] = [
+  const children: readonly (Schema | boolean | undefined | null)[] = [
     ...Object.values(schema.properties ?? {}),
     ...Object.values(schema.patternProperties ?? {}),
     ...(schema.prefixItems ?? []),
@@ -124,7 +124,7 @@ function schemaDepth(
   measuring: ReadonlySet<string>,
 ): number {
   if (schema === undefined || typeof schema === 'boolean') return 0
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     const name =
       resolveSchemaRef(schema.$ref, schemas) === undefined ? undefined : refName(schema.$ref)
     if (name === undefined || measuring.has(name)) return 0
@@ -137,7 +137,7 @@ function schemaDepth(
     ...(schema.prefixItems ?? []),
     ...(isSchemaArray(schema.items) ? schema.items : [schema.items]),
     schema.additionalProperties,
-  ].map((s) => (s === undefined || typeof s === 'boolean' ? 0 : 1 + depth(s)))
+  ].map((s) => (s === undefined || s === null || typeof s === 'boolean' ? 0 : 1 + depth(s)))
   const beside = [...(schema.allOf ?? []), ...(schema.anyOf ?? []), ...(schema.oneOf ?? [])].map(
     depth,
   )
@@ -326,11 +326,11 @@ function topoSort(
   const visit = (key: string): void => {
     if (perm.has(key) || visiting.has(key)) return
     const decl = map.get(key)
-    if (!isPresent(decl)) return
+    if (decl === undefined) return
     visiting.add(key)
     for (const ref of decl.refs) {
       const found = findByName(ref)
-      if (isPresent(found)) visit(makeKey(found.kind, found.name))
+      if (found !== undefined) visit(makeKey(found.kind, found.name))
     }
     visiting.delete(key)
     perm.add(key)

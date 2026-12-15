@@ -216,8 +216,8 @@ export function withoutExtensions(document: OpenAPI): OpenAPI {
   const result = {
     ...document,
     paths,
-    ...(webhooks === undefined ? {} : { webhooks }),
-    ...(components === undefined ? {} : { components }),
+    ...(webhooks === undefined || webhooks === null ? {} : { webhooks }),
+    ...(components === undefined || components === null ? {} : { components }),
   }
   return isOpenAPI(result) ? result : document
 }

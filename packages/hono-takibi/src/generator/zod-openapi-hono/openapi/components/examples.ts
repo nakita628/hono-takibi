@@ -1,4 +1,4 @@
-import { isRefObject, isPresent } from '../../../../guard/index.js'
+import { isRefObject } from '../../../../guard/index.js'
 import { ast, makeConst, makeRef } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
 
@@ -11,7 +11,7 @@ import type { Components } from '../../../../openapi/index.js'
  */
 export function examplesCode(components: Components, exportExamples: boolean, readonly?: boolean) {
   const { examples } = components
-  if (!isPresent(examples)) return ''
+  if (examples === undefined || examples === null) return ''
   const code = Object.keys(examples)
     .map((k) => {
       const example = examples[k]

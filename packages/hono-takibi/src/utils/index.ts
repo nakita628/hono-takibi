@@ -14,9 +14,10 @@ export function normalizeTypes(
     | [
         'string' | 'number' | 'integer' | 'date' | 'boolean' | 'array' | 'object' | 'null',
         ...('string' | 'number' | 'integer' | 'date' | 'boolean' | 'array' | 'object' | 'null')[],
-      ],
+      ]
+    | null,
 ) {
-  return type === undefined ? [] : Array.isArray(type) ? type : [type]
+  return type === undefined || type === null ? [] : Array.isArray(type) ? type : [type]
 }
 
 /**
@@ -79,7 +80,7 @@ export function requestParamsArray(
  * bigintLiteral(9223372036854775807, 'bigint') // → '9223372036854775808n'
  * ```
  */
-export function bigintLiteral(value: number, format: string | undefined) {
+export function bigintLiteral(value: number, format: string | undefined | null) {
   const exact = BigInt(value)
   if (format !== 'int64' && format !== 'uint64') return `${exact}n`
   // What a 64-bit integer holds, unsigned and signed.

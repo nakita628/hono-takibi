@@ -6,7 +6,7 @@ import {
   JSON_MEDIA_TYPE,
   MULTIPART_MEDIA_TYPE,
 } from '../../constants/index.js'
-import { isRecord, isRefObject, isSchemaArray, isPresent } from '../../guard/index.js'
+import { isRecord, isRefObject, isSchemaArray } from '../../guard/index.js'
 import type { OpenAPI, Operation, Parameter, PathItem, Schema } from '../../openapi/index.js'
 import { decodePercent, escapeHtml } from '../../utils/index.js'
 
@@ -82,7 +82,7 @@ const documentCaches = new WeakMap<OpenAPI, DocumentCache>()
 
 function cacheOf(doc: OpenAPI): DocumentCache {
   const found = documentCaches.get(doc)
-  if (isPresent(found)) return found
+  if (found !== undefined) return found
   const made: DocumentCache = {
     resolved: new Map(),
     outgoing: new Map(),
@@ -129,7 +129,7 @@ function makeIdAllocator() {
   }
 }
 
-function firstNonEmpty(...values: readonly (string | undefined)[]) {
+function firstNonEmpty(...values: readonly (string | undefined | null)[]) {
   return values.find((value) => typeof value === 'string' && value.trim() !== '')
 }
 
@@ -200,7 +200,7 @@ function componentSchemaName(ref: string) {
   const segments = pointerSegments(ref)
   if (segments?.length !== 3) return undefined
   const [root, section, name] = segments
-  return root === 'components' && section === 'schemas' && isPresent(name) && name !== ''
+  return root === 'components' && section === 'schemas' && name !== undefined && name !== ''
     ? name
     : undefined
 }
@@ -230,7 +230,11 @@ function schemaAnchor(name: string, doc: OpenAPI) {
 
 /** A `$ref` to a schema under `components.schemas`: linked in a table, listed under Schemas. */
 function isComponentRef(schema: Schema) {
-  return schema.$ref !== undefined && componentSchemaName(schema.$ref) !== undefined
+  return (
+    schema.$ref !== undefined &&
+    schema.$ref !== null &&
+    componentSchemaName(schema.$ref) !== undefined
+  )
 }
 
 function makeSchemaLink(name: string, doc: OpenAPI) {
@@ -334,7 +338,7 @@ function withRef(visited: ReadonlySet<string>, ref: string) {
  * reference is unknown or already on the current path.
  */
 function derefSchema(schema: Schema, doc: OpenAPI, visited: ReadonlySet<string>) {
-  if (!isPresent(schema.$ref)) return { schema, visited }
+  if (schema.$ref === undefined || schema.$ref === null) return { schema, visited }
   if (visited.has(schema.$ref)) return undefined
   const resolved = resolveRef(schema.$ref, doc)
   if (!isSchemaLike(resolved)) return undefined
@@ -391,10 +395,11 @@ function isRecursiveRef(ref: string, doc: OpenAPI) {
  * it opens is inside one.
  */
 function expandSchema(schema: Schema, doc: OpenAPI, inside: Inside) {
-  const recursive = schema.$ref !== undefined && isRecursiveRef(schema.$ref, doc)
+  const recursive =
+    schema.$ref !== undefined && schema.$ref !== null && isRecursiveRef(schema.$ref, doc)
   if (recursive && inside) return undefined
   const target = derefSchema(schema, doc, new Set<string>())
-  return !isPresent(target) ? undefined : { schema: target.schema, inside: inside || recursive }
+  return target === undefined ? undefined : { schema: target.schema, inside: inside || recursive }
 }
 
 function primaryType(schema: Schema) {
@@ -407,12 +412,15 @@ function isObjectSchema(
   schema: Schema,
 ): schema is Schema & { readonly properties: NonNullable<Schema['properties']> } {
   if (!isRecord(schema.properties)) return false
-  if (schema.type === undefined) return true
+  if (schema.type === undefined || schema.type === null) return true
   return Array.isArray(schema.type) ? schema.type.includes('object') : schema.type === 'object'
 }
 
 function isArraySchema(schema: Schema) {
-  return primaryType(schema) === 'array' || (schema.type === undefined && 'items' in schema)
+  return (
+    primaryType(schema) === 'array' ||
+    ((schema.type === undefined || schema.type === null) && 'items' in schema)
+  )
 }
 
 function arrayItemSchema(schema: Schema) {
@@ -463,7 +471,9 @@ function baseTypeOf(schema: Schema, doc: OpenAPI, visited: ReadonlySet<string>) 
     ].join(' | ')
   }
   if (schema.const !== undefined) return inferType(schema.const)
-  if (isPresent(schema.enum) && schema.enum.length > 0) return inferType(schema.enum[0])
+  if (schema.enum !== undefined && schema.enum !== null && schema.enum.length > 0) {
+    return inferType(schema.enum[0])
+  }
   return 'object'
 }
 
@@ -477,17 +487,21 @@ function formatSchemaType(
   visited: ReadonlySet<string> = new Set<string>(),
 ): string {
   if (!isSchemaLike(schema)) return 'object'
-  if (isPresent(schema.$ref)) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     const name = componentSchemaName(schema.$ref)
-    if (isPresent(name) && name !== '') return makeSchemaLink(name, doc)
+    if (name !== undefined && name !== '') return makeSchemaLink(name, doc)
     // A reference outside `components.schemas` has no anchor: describe its target.
     const target = derefSchema(schema, doc, visited)
-    return isPresent(target) ? formatSchemaType(target.schema, doc, target.visited) : 'object'
+    return target !== undefined ? formatSchemaType(target.schema, doc, target.visited) : 'object'
   }
   if (isArraySchema(schema)) {
     const item = arrayItemSchema(schema)
-    if (isPresent(item)) return `[${formatSchemaType(item, doc, visited)}]`
-    if (isPresent(schema.prefixItems) && schema.prefixItems.length > 0) {
+    if (item !== undefined) return `[${formatSchemaType(item, doc, visited)}]`
+    if (
+      schema.prefixItems !== undefined &&
+      schema.prefixItems !== null &&
+      schema.prefixItems.length > 0
+    ) {
       return `[${schema.prefixItems.map((entry) => formatSchemaType(entry, doc, visited)).join(', ')}]`
     }
     return 'array'
@@ -507,7 +521,7 @@ function formatSchemaType(
  * @see https://www.rfc-editor.org/rfc/rfc5737 - Documentation IPv4 (192.0.2.0/24)
  * @see https://www.rfc-editor.org/rfc/rfc3849 - Documentation IPv6 (2001:DB8::/32)
  */
-function makeDefaultString(format: string | undefined) {
+function makeDefaultString(format: string | undefined | null) {
   // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the default branch covers every other format
   switch (format) {
     case 'email':
@@ -551,7 +565,9 @@ function makeStringExample(schema: Schema) {
   const base = 'string'
   const min = schema.minLength ?? 0
   const padded = min > base.length ? base.repeat(Math.ceil(min / base.length)).slice(0, min) : base
-  return schema.maxLength !== undefined && schema.maxLength < padded.length
+  return schema.maxLength !== undefined &&
+    schema.maxLength !== null &&
+    schema.maxLength < padded.length
     ? padded.slice(0, Math.max(0, schema.maxLength))
     : padded
 }
@@ -565,22 +581,25 @@ function makeNumberExample(schema: Schema, integer: boolean) {
   const lower =
     typeof schema.exclusiveMinimum === 'number'
       ? schema.exclusiveMinimum + step
-      : schema.minimum !== undefined && schema.exclusiveMinimum === true
+      : schema.minimum !== undefined && schema.minimum !== null && schema.exclusiveMinimum === true
         ? schema.minimum + step
         : schema.minimum
   const upper =
     typeof schema.exclusiveMaximum === 'number'
       ? schema.exclusiveMaximum - step
-      : schema.maximum !== undefined && schema.exclusiveMaximum === true
+      : schema.maximum !== undefined && schema.maximum !== null && schema.exclusiveMaximum === true
         ? schema.maximum - step
         : schema.maximum
-  const start = lower ?? (upper !== undefined && upper < 0 ? upper : 0)
-  const bounded = upper !== undefined && start > upper ? upper : start
+  const start = lower ?? (upper !== undefined && upper !== null && upper < 0 ? upper : 0)
+  const bounded = upper !== undefined && upper !== null && start > upper ? upper : start
   const whole = integer ? Math.ceil(bounded) : bounded
   const multiple = schema.multipleOf
-  if (multiple === undefined || multiple <= 0) return Number(whole.toPrecision(12))
+  if (multiple === undefined || multiple === null || multiple <= 0) {
+    return Number(whole.toPrecision(12))
+  }
   const raised = Math.ceil(whole / multiple) * multiple
-  const fitted = upper !== undefined && raised > upper ? raised - multiple : raised
+  const fitted =
+    upper !== undefined && upper !== null && raised > upper ? raised - multiple : raised
   return Number(fitted.toPrecision(12))
 }
 
@@ -639,9 +658,9 @@ function makeExampleFromSchema(
 
   if (schema.example !== undefined) return schema.example
 
-  if (isPresent(schema.$ref)) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     const target = expandSchema(schema, doc, inside)
-    if (!isPresent(target)) return {}
+    if (target === undefined) return {}
     return makeExampleFromSchema(target.schema, doc, direction, target.inside)
   }
 
@@ -652,7 +671,9 @@ function makeExampleFromSchema(
 
   if (schema.default !== undefined) return schema.default
 
-  if (isPresent(schema.enum) && schema.enum.length > 0) return schema.enum[0]
+  if (schema.enum !== undefined && schema.enum !== null && schema.enum.length > 0) {
+    return schema.enum[0]
+  }
 
   const variant = variantsOf(schema).find(
     ({ schema: entry }) =>
@@ -666,7 +687,7 @@ function makeExampleFromSchema(
     (isSchemaLike(extra) && !isArraySchema(schema))
   ) {
     const result: { [k: string]: unknown } = {}
-    const parts = [...(schema.allOf ?? []), ...(isPresent(variant) ? [variant.schema] : [])]
+    const parts = [...(schema.allOf ?? []), ...(variant !== undefined ? [variant.schema] : [])]
     for (const part of parts) {
       const example = makeExampleFromSchema(part, doc, direction, inside)
       if (isRecord(example)) Object.assign(result, example)
@@ -686,7 +707,7 @@ function makeExampleFromSchema(
   if (isArraySchema(schema)) {
     if (schema.maxItems === 0) return []
     const item = arrayItemSchema(schema)
-    if (isPresent(item)) {
+    if (item !== undefined) {
       const value = makeExampleFromSchema(item, doc, direction, inside)
       const count = Math.max(schema.minItems ?? 1, 1)
       return Array.from({ length: count }, () => value)
@@ -696,7 +717,7 @@ function makeExampleFromSchema(
     )
   }
 
-  if (isPresent(variant)) {
+  if (variant !== undefined) {
     return makeExampleFromSchema(variant.schema, doc, direction, inside)
   }
 
@@ -711,7 +732,9 @@ function extractMediaExample(media: MediaLike, doc: OpenAPI) {
 function makeMediaExample(media: MediaLike, doc: OpenAPI, direction: Direction) {
   const mediaExample = extractMediaExample(media, doc)
   if (mediaExample !== undefined) return mediaExample
-  return isPresent(media.schema) ? makeExampleFromSchema(media.schema, doc, direction) : undefined
+  return media.schema !== undefined
+    ? makeExampleFromSchema(media.schema, doc, direction)
+    : undefined
 }
 
 function securityRequirements(
@@ -750,7 +773,7 @@ function describeSecurityScheme(
   switch (scheme.type) {
     case 'http': {
       const httpScheme = httpSchemeOf(scheme)
-      if (!isPresent(httpScheme) || httpScheme === '') return []
+      if (httpScheme === undefined || httpScheme === '') return []
       return [`- HTTP Authentication, scheme: ${httpScheme} ${desc}`.trimEnd(), '']
     }
     case 'apiKey': {
@@ -815,7 +838,7 @@ function makeAuthenticationSection(doc: OpenAPI): readonly string[] {
     // An entry that only points at another scheme is described under that scheme.
     if (isRefObject(schemes[name])) return []
     const scheme = securitySchemeOf(name, doc)
-    return isPresent(scheme) ? describeSecurityScheme(name, scheme) : []
+    return scheme !== undefined ? describeSecurityScheme(name, scheme) : []
   })
   if (lines.length === 0) return []
   return ['# Authentication', '', ...lines]
@@ -932,7 +955,7 @@ function makeParameterExample(parameter: Parameter, doc: OpenAPI) {
   const listed = firstExampleValue(parameter.examples, doc)
   if (listed !== undefined) return listed
   const schema = parameterSchema(parameter, doc)
-  return isPresent(schema) ? makeExampleFromSchema(schema, doc, 'request') : 'string'
+  return schema !== undefined ? makeExampleFromSchema(schema, doc, 'request') : 'string'
 }
 
 function makeEncodedPair(name: string, value: unknown) {
@@ -946,7 +969,11 @@ function makeEncodedPair(name: string, value: unknown) {
 function serializeQueryParameter(parameter: Parameter, value: unknown): readonly string[] {
   const style = parameter.style ?? 'form'
   const explode = parameter.explode ?? style === 'form'
-  if (parameter.content !== undefined && parameter.schema === undefined) {
+  if (
+    parameter.content !== undefined &&
+    parameter.content !== null &&
+    (parameter.schema === undefined || parameter.schema === null)
+  ) {
     return [makeEncodedPair(parameter.name, value)]
   }
   if (Array.isArray(value)) {
@@ -1008,7 +1035,11 @@ function makePathParameterText(parameter: Parameter, value: unknown) {
   const style = parameter.style ?? 'simple'
   const explode = parameter.explode ?? false
   const name = encodeURIComponent(parameter.name)
-  if (parameter.content !== undefined && parameter.schema === undefined) {
+  if (
+    parameter.content !== undefined &&
+    parameter.content !== null &&
+    (parameter.schema === undefined || parameter.schema === null)
+  ) {
     return encodePathValue(value)
   }
   const pairs = isRecord(value)
@@ -1058,7 +1089,7 @@ function makeSampleCredentials(operation: Operation, doc: OpenAPI): SampleCreden
   const cookies = new Set<string>()
   for (const name of Object.keys(first ?? {})) {
     const scheme = securitySchemeOf(name, doc)
-    if (!isPresent(scheme)) continue
+    if (scheme === undefined) continue
     const httpScheme = scheme.type === 'http' ? httpSchemeOf(scheme) : undefined
     if (httpScheme === 'basic') {
       headers.add(`Authorization: Basic \${CREDENTIALS}`)
@@ -1070,7 +1101,7 @@ function makeSampleCredentials(operation: Operation, doc: OpenAPI): SampleCreden
       headers.add(`Authorization: Bearer \${ACCESS_TOKEN}`)
     } else if (scheme.type === 'apiKey') {
       const parameterName = toText(scheme.name)
-      if (!isPresent(parameterName) || parameterName === '') continue
+      if (parameterName === undefined || parameterName === '') continue
       const schemeIn = toText(scheme.in) ?? 'header'
       if (schemeIn === 'header') headers.add(`${parameterName}: \${API_KEY}`)
       if (schemeIn === 'query') query.add(`${encodeURIComponent(parameterName)}=\${API_KEY}`)
@@ -1110,7 +1141,7 @@ function makeSampleBodyArgs(
   doc: OpenAPI,
   curl: boolean,
 ): readonly string[] {
-  if (!isPresent(picked) || !hasPayload(picked.media)) return []
+  if (picked === undefined || !hasPayload(picked.media)) return []
   const { media } = picked
   const mediaType = baseMediaType(picked.mediaType)
   const example = makeMediaExample(media, doc, 'request')
@@ -1125,9 +1156,8 @@ function makeSampleBodyArgs(
   }
   if (mediaType === MULTIPART_MEDIA_TYPE) {
     if (!isRecord(example)) return []
-    const target = isPresent(media.schema)
-      ? derefSchema(media.schema, doc, new Set<string>())
-      : undefined
+    const target =
+      media.schema !== undefined ? derefSchema(media.schema, doc, new Set<string>()) : undefined
     const properties = target?.schema.properties ?? {}
     const entries = Object.entries(example)
     if (curl) {
@@ -1184,13 +1214,14 @@ function makeCodeSample(
   // curl writes the multipart boundary into the header itself; a hand-written
   // `Content-Type: multipart/form-data` would drop it. `hono request` sends the
   // header as given, so it names the boundary the body is framed with.
-  const contentType = !isPresent(picked)
-    ? undefined
-    : !isMultipart
-      ? picked.mediaType
-      : curl || bodyArgs.length === 0
-        ? undefined
-        : `${MULTIPART_MEDIA_TYPE}; boundary=${MULTIPART_BOUNDARY}`
+  const contentType =
+    picked === undefined
+      ? undefined
+      : !isMultipart
+        ? picked.mediaType
+        : curl || bodyArgs.length === 0
+          ? undefined
+          : `${MULTIPART_MEDIA_TYPE}; boundary=${MULTIPART_BOUNDARY}`
   const accept = acceptedMediaType(operation, doc)
   const cookies = [
     ...params
@@ -1199,12 +1230,15 @@ function makeCodeSample(
     ...credentials.cookies,
   ]
   const headers = [
-    ...(isPresent(contentType) && contentType !== '' ? [`Content-Type: ${contentType}`] : []),
-    ...(isPresent(accept) && accept !== '' ? [`Accept: ${baseMediaType(accept)}`] : []),
+    ...(contentType !== undefined && contentType !== '' ? [`Content-Type: ${contentType}`] : []),
+    ...(accept !== undefined && accept !== '' ? [`Accept: ${baseMediaType(accept)}`] : []),
     ...credentials.headers,
     ...params
       .filter((p) => p.in === 'header' && !isReservedHeader(p.name))
-      .map((p) => `${p.name}: ${serializeHeaderValue(makeParameterExample(p, doc), p.explode)}`),
+      .map(
+        (p) =>
+          `${p.name}: ${serializeHeaderValue(makeParameterExample(p, doc), p.explode ?? false)}`,
+      ),
     ...(cookies.length > 0 ? [`Cookie: ${cookies.join('; ')}`] : []),
   ].map((header) =>
     SHELL_VARIABLE_PATTERN.test(header)
@@ -1224,7 +1258,7 @@ function makeCodeSample(
     /\{([^{}]+)\}/gu,
     (placeholder: string, name: string) => {
       const parameter = allParams.find((p) => p.in === 'path' && p.name === name)
-      if (!isPresent(parameter)) return placeholder
+      if (parameter === undefined) return placeholder
       const value = makePathParameterText(parameter, makeParameterExample(parameter, doc))
       return value === '' ? placeholder : value
     },
@@ -1281,7 +1315,7 @@ function toYaml(value: unknown, indent = 0): string {
 
 function makeBodyParameterBlock(operation: Operation, doc: OpenAPI): readonly string[] {
   const picked = getBodyMedia(operation, doc)
-  if (!isPresent(picked) || !hasPayload(picked.media)) return []
+  if (picked === undefined || !hasPayload(picked.media)) return []
   // A binary body is a file: there is no text to show for it.
   if (
     isBinarySchema(picked.media.schema, doc) &&
@@ -1312,10 +1346,10 @@ function enumValuesOf(
 ): readonly unknown[] {
   if (!isSchemaLike(schema)) return []
   const target = derefSchema(schema, doc, visited)
-  if (!isPresent(target)) return []
+  if (target === undefined) return []
   if (Array.isArray(target.schema.enum)) return target.schema.enum
   const item = isArraySchema(target.schema) ? arrayItemSchema(target.schema) : undefined
-  return isPresent(item) ? enumValuesOf(item, doc, target.visited) : []
+  return item !== undefined ? enumValuesOf(item, doc, target.visited) : []
 }
 
 function formatEnumValue(value: unknown) {
@@ -1332,7 +1366,7 @@ function restrictionsOf(schema: Schema) {
 function describe(description: unknown, deprecated: unknown) {
   const text = toText(description)
   if (deprecated !== true) return text ?? 'none'
-  return isPresent(text) && text !== '' ? `**Deprecated.** ${text}` : '**Deprecated.**'
+  return text !== undefined && text !== '' ? `**Deprecated.** ${text}` : '**Deprecated.**'
 }
 
 /**
@@ -1346,7 +1380,7 @@ function collectRequired(
 ): readonly string[] {
   if (!isSchemaLike(schema)) return []
   const target = derefSchema(schema, doc, visited)
-  if (!isPresent(target)) return []
+  if (target === undefined) return []
   return [
     ...(target.schema.required ?? []),
     ...(target.schema.allOf ?? []).flatMap((part) => collectRequired(part, doc, target.visited)),
@@ -1371,7 +1405,7 @@ function flattenFields(
 ): readonly FieldRow[] {
   if (!isSchemaLike(schema)) return []
   const target = expandSchema(schema, doc, inside)
-  if (!isPresent(target)) return []
+  if (target === undefined) return []
   const current = target.schema
   const within = target.inside
   const nestedPrefix = prefix ? `${prefix} »` : '»'
@@ -1386,14 +1420,14 @@ function flattenFields(
   const nestedRows = (propSchema: Schema): readonly FieldRow[] => {
     if (!options.deep || isComponentRef(propSchema)) return []
     const prop = expandSchema(propSchema, doc, within)
-    if (!isPresent(prop)) return []
+    if (prop === undefined) return []
     if (hasFields(prop.schema)) {
       return flattenFields(prop.schema, doc, nestedPrefix, options, [], prop.inside)
     }
     const item = isArraySchema(prop.schema) ? arrayItemSchema(prop.schema) : undefined
-    if (isPresent(item) && isComponentRef(item)) return []
-    const resolvedItem = isPresent(item) ? expandSchema(item, doc, prop.inside) : undefined
-    if (isPresent(resolvedItem) && hasFields(resolvedItem.schema)) {
+    if (item !== undefined && isComponentRef(item)) return []
+    const resolvedItem = item !== undefined ? expandSchema(item, doc, prop.inside) : undefined
+    if (resolvedItem !== undefined && hasFields(resolvedItem.schema)) {
       return flattenFields(resolvedItem.schema, doc, nestedPrefix, options, [], resolvedItem.inside)
     }
     return []
@@ -1446,7 +1480,7 @@ function flattenFields(
   if (rows.length > 0 || !options.deep || !isArraySchema(current)) return rows
 
   const item = arrayItemSchema(current)
-  if (!isPresent(item)) return []
+  if (item === undefined) return []
   const anonymous: readonly FieldRow[] = options.anonymous
     ? [
         {
@@ -1461,7 +1495,7 @@ function flattenFields(
     : []
   if (isComponentRef(item)) return anonymous
   const resolvedItem = expandSchema(item, doc, within)
-  if (!(isPresent(resolvedItem) && hasFields(resolvedItem.schema))) return anonymous
+  if (!(resolvedItem !== undefined && hasFields(resolvedItem.schema))) return anonymous
   return [
     ...anonymous,
     ...flattenFields(
@@ -1500,7 +1534,7 @@ function makeEnumTable(
 
 function makeBodyFields(operation: Operation, doc: OpenAPI) {
   const schema = getBodyMedia(operation, doc)?.media.schema
-  if (!isPresent(schema)) return []
+  if (schema === undefined) return []
   return flattenFields(schema, doc, '»', { direction: 'request', deep: true, anonymous: false })
 }
 
@@ -1520,7 +1554,7 @@ function makeParametersTable(
       required: p.required === true,
       description: describe(p.description, p.deprecated),
     })),
-    ...(isPresent(bodySchema)
+    ...(bodySchema !== undefined
       ? [
           {
             name: 'body',
@@ -1561,7 +1595,7 @@ function makeParameterEnums(
   return makeEnumTable('Parameter', [
     ...params.map((p) => {
       const schema = parameterSchema(p, doc)
-      return { name: p.name, enums: isPresent(schema) ? enumValuesOf(schema, doc) : [] }
+      return { name: p.name, enums: schema !== undefined ? enumValuesOf(schema, doc) : [] }
     }),
     ...makeBodyFields(operation, doc),
   ])
@@ -1607,12 +1641,16 @@ function makeResponsesTable(
 ): readonly string[] {
   const rows = resolvedResponses(operation, doc).map(({ statusCode, response }) => {
     const schema = pickMedia(response.content, doc)?.media.schema
-    const name = isPresent(schema?.$ref) ? componentSchemaName(schema.$ref) : undefined
-    const schemaStr = isPresent(schema)
-      ? isPresent(name) && name !== ''
-        ? makeSchemaLink(name, doc)
-        : 'Inline'
-      : 'None'
+    const name =
+      schema?.$ref !== undefined && schema.$ref !== null
+        ? componentSchemaName(schema.$ref)
+        : undefined
+    const schemaStr =
+      schema !== undefined
+        ? name !== undefined && name !== ''
+          ? makeSchemaLink(name, doc)
+          : 'Inline'
+        : 'None'
     const description = toText(response.description) ?? ''
     return `|${escapeCell(statusCode)}|${statusMeaning(statusCode)}|${escapeCell(description)}|${schemaStr}|`
   })
@@ -1635,9 +1673,15 @@ function makeResponseSchemaSection(
   // oxlint-disable-next-line oxc/no-map-spread -- flatMap fans out each entry into its lines
   const tables = resolvedResponses(operation, doc).flatMap(({ statusCode, response }) => {
     const schema = pickMedia(response.content, doc)?.media.schema
-    if (!isPresent(schema)) return []
+    if (schema === undefined) return []
     // A named schema is linked from the Responses table and listed under Schemas.
-    if (isPresent(schema.$ref) && componentSchemaName(schema.$ref) !== undefined) return []
+    if (
+      schema.$ref !== undefined &&
+      schema.$ref !== null &&
+      componentSchemaName(schema.$ref) !== undefined
+    ) {
+      return []
+    }
     const fields = flattenFields(schema, doc, '', {
       direction: 'response',
       deep: true,
@@ -1665,10 +1709,9 @@ function makeResponseHeadersSection(operation: Operation, doc: OpenAPI): readonl
       const declared = isSchemaLike(header.schema)
         ? header.schema
         : listMedia(header.content, doc)[0]?.media.schema
-      const schema = isPresent(declared)
-        ? derefSchema(declared, doc, new Set<string>())?.schema
-        : undefined
-      const formatted = isPresent(schema) ? formatSchemaType(schema, doc) : 'string'
+      const schema =
+        declared !== undefined ? derefSchema(declared, doc, new Set<string>())?.schema : undefined
+      const formatted = schema !== undefined ? formatSchemaType(schema, doc) : 'string'
       const type = schema?.format ? formatted.replace(`(${schema.format})`, '') : formatted
       return [
         `|${escapeCell(statusCode)}|${escapeCell(name)}|${escapeCell(type)}|${escapeCell(schema?.format ?? '')}|${escapeCell(describe(header.description, header.deprecated))}|`,
@@ -1690,7 +1733,7 @@ function makeResponseExamples(operation: Operation, doc: OpenAPI): readonly stri
   // oxlint-disable-next-line oxc/no-map-spread -- flatMap fans out each entry into its lines
   return resolvedResponses(operation, doc).flatMap(({ statusCode, response }) => {
     const json = pickJsonMedia(response.content, doc)
-    if (isPresent(json)) {
+    if (json !== undefined) {
       const example = makeMediaExample(json.media, doc, 'response')
       if (example === undefined) return []
       return [
@@ -1704,7 +1747,7 @@ function makeResponseExamples(operation: Operation, doc: OpenAPI): readonly stri
     const other = listMedia(response.content, doc).find(
       ({ media }) => extractMediaExample(media, doc) !== undefined,
     )
-    if (!isPresent(other)) return []
+    if (other === undefined) return []
     const example = extractMediaExample(other.media, doc)
     const block =
       typeof example === 'string'
@@ -1747,7 +1790,7 @@ function makeCallbacksSection(
 function makeExternalDocsLine(externalDocs: unknown): readonly string[] {
   if (!isRecord(externalDocs)) return []
   const url = toText(externalDocs.url)
-  if (!isPresent(url) || url === '') return []
+  if (url === undefined || url === '') return []
   const label = toText(externalDocs.description) ?? 'External documentation'
   return [`<a href="${escapeHtml(url)}">${escapeHtml(toSingleLine(label))}</a>`, '']
 }
@@ -1779,7 +1822,7 @@ function makeSchemasSection(doc: OpenAPI): readonly string[] {
         '',
         ...makeFence(JSON.stringify(makeExampleFromSchema(schema, doc), null, 2), 'json'),
         '',
-        ...(isPresent(description) && description !== '' ? [description.trimEnd(), ''] : []),
+        ...(description !== undefined && description !== '' ? [description.trimEnd(), ''] : []),
         ...(fields.length > 0 ? ['### Properties', '', ...makeFieldTable(fields)] : []),
         ...makeEnumTable('Property', fields),
       ]
@@ -1879,13 +1922,13 @@ function makeOperationSection(
     ...(toText(operation.operationId) !== undefined
       ? [`<a id="opId${escapeHtml(operation.operationId ?? '')}"></a>`, '']
       : []),
-    ...(isPresent(sample) ? [...makeCodeSample(endpoint, doc, sample), ''] : []),
+    ...(sample !== undefined ? [...makeCodeSample(endpoint, doc, sample), ''] : []),
     makeInlineCode(`${method.toUpperCase()} ${pathStr}`),
     '',
     ...(operation.deprecated === true
       ? ['<aside class="warning">', 'This operation is deprecated', '</aside>', '']
       : []),
-    ...(isPresent(description) && description !== '' ? [description, ''] : []),
+    ...(description !== undefined && description !== '' ? [description, ''] : []),
     ...makeExternalDocsLine(operation.externalDocs),
     ...makeBodyParameterBlock(operation, doc),
     ...makeParametersTable(operation, slugBase, params, doc),
@@ -1929,7 +1972,7 @@ function makeServerLines(doc: OpenAPI): readonly string[] {
       })
       const description = toText(server.description)
       const suffix =
-        isPresent(description) && description !== ''
+        description !== undefined && description !== ''
           ? ` - ${escapeHtml(toSingleLine(description))}`
           : ''
       return [`* <a href="${escapeHtml(url)}">${escapeHtml(url)}</a>${suffix}`, '']
@@ -1949,18 +1992,18 @@ function makeInfoLines(doc: OpenAPI): readonly string[] {
   const licenseName = toText(license.name)
   const licenseUrl = toText(license.url)
   const lines = [
-    ...(isPresent(termsOfService) && termsOfService !== ''
+    ...(termsOfService !== undefined && termsOfService !== ''
       ? [`<a href="${escapeHtml(termsOfService)}">Terms of service</a>`]
       : []),
-    ...(isPresent(email) && email !== ''
+    ...(email !== undefined && email !== ''
       ? [`Email: <a href="mailto:${escapeHtml(email)}">${escapeHtml(contactName ?? email)}</a> `]
       : []),
-    ...(isPresent(contactUrl) && contactUrl !== ''
+    ...(contactUrl !== undefined && contactUrl !== ''
       ? [`Web: <a href="${escapeHtml(contactUrl)}">${escapeHtml(contactName ?? contactUrl)}</a> `]
       : []),
-    ...(isPresent(licenseName) && licenseName !== ''
+    ...(licenseName !== undefined && licenseName !== ''
       ? [
-          isPresent(licenseUrl) && licenseUrl !== ''
+          licenseUrl !== undefined && licenseUrl !== ''
             ? `License: <a href="${escapeHtml(licenseUrl)}">${escapeHtml(licenseName)}</a>`
             : `License: ${escapeHtml(licenseName)}`,
         ]
@@ -1992,8 +2035,8 @@ export function makeDocs(
     '',
     '> Scroll down for code samples, example requests and responses. Select a language for code samples from the tabs above or the mobile navigation menu.',
     '',
-    ...(isPresent(summary) && summary !== '' ? [summary.trimEnd(), ''] : []),
-    ...(isPresent(description) && description !== '' ? [description.trimEnd(), ''] : []),
+    ...(summary !== undefined && summary !== '' ? [summary.trimEnd(), ''] : []),
+    ...(description !== undefined && description !== '' ? [description.trimEnd(), ''] : []),
     ...makeServerLines(openAPI),
     ...makeInfoLines(openAPI),
     ...makeExternalDocsLine(openAPI.externalDocs),
@@ -2005,7 +2048,7 @@ export function makeDocs(
       return [
         `<h1 id="${tagId}">${escapeHtml(group.name)}</h1>`,
         '',
-        ...(isPresent(tagDescription) && tagDescription !== '' ? [tagDescription, ''] : []),
+        ...(tagDescription !== undefined && tagDescription !== '' ? [tagDescription, ''] : []),
         ...makeExternalDocsLine(group.tag?.externalDocs),
         ...group.endpoints.flatMap((endpoint) =>
           makeOperationSection(endpoint, openAPI, allocate, sample),

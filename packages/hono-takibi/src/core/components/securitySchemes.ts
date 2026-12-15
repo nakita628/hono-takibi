@@ -4,7 +4,6 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import { isPresent } from '../../guard/index.js'
 import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeExportConst } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -18,7 +17,7 @@ export function securitySchemes(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(securitySchemes)) {
+    if (securitySchemes === undefined || securitySchemes === null) {
       return yield* new GenerateError({ message: 'No securitySchemes found' })
     }
     const keys = Object.keys(securitySchemes)

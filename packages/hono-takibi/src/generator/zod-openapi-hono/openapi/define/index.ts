@@ -1,5 +1,5 @@
 import { HTTP_METHODS } from '../../../../constants/index.js'
-import { isPathItemEntry, isPresent } from '../../../../guard/index.js'
+import { isPathItemEntry } from '../../../../guard/index.js'
 import { routeName } from '../../../../helper/identifier.js'
 import {
   makeRouteProperties,
@@ -37,7 +37,7 @@ export function defineEntries(
     const resolved = resolveItem(pathItem)
     return HTTP_METHODS.flatMap((method) => {
       const operation = resolved[method]
-      if (!isPresent(operation?.responses)) return []
+      if (operation?.responses === undefined || operation.responses === null) return []
       const parameters = [...(resolved.parameters ?? []), ...(operation.parameters ?? [])]
         .map(resolve)
         .filter((p) => p !== undefined)
@@ -55,7 +55,9 @@ export function defineEntries(
         {
           name: entryName,
           path,
-          ...(isPresent(effective.tags) ? { tags: effective.tags } : {}),
+          ...(effective.tags !== undefined && effective.tags !== null
+            ? { tags: effective.tags }
+            : {}),
           code: `export const ${entryName}Route=defineOpenAPIRoute({route:createRoute({${properties}}${asConst}),handler:async(c)=>{},addRoute:true})`,
         },
       ]

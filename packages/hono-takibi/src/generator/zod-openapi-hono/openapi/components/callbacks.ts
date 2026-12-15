@@ -1,4 +1,4 @@
-import { isCallbacks, isPresent } from '../../../../guard/index.js'
+import { isCallbacks } from '../../../../guard/index.js'
 import { makeCallback, makeConst } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
 
@@ -23,7 +23,7 @@ export function callbacksCode(
   readonly?: boolean,
 ) {
   const { callbacks } = components
-  if (!isPresent(callbacks)) return ''
+  if (callbacks === undefined || callbacks === null) return ''
   const asConst = readonly === true ? ' as const' : ''
   return Object.entries(callbacks)
     .map(([k, callbackOrRef]) => {

@@ -143,13 +143,13 @@ export function appGroups(
         inlineHandlerFileNames ??
         // The handler files the operations are written to, in document order.
         Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
-          Object.entries(pathItem).flatMap(([method, operation]) =>
+          Object.entries(pathItem ?? {}).flatMap(([method, operation]) =>
             isHttpMethod(method) && isOperation(operation) ? [makeHandlerFileName(path)] : [],
           ),
         )
       ).map((file) => groupNameOf(handlerNameOf(file)))
     : Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
-        Object.entries(pathItem).flatMap(([method, operation]) =>
+        Object.entries(pathItem ?? {}).flatMap(([method, operation]) =>
           isHttpMethod(method) && isOperation(operation) ? [pathGroupOf(path)] : [],
         ),
       )
@@ -219,7 +219,7 @@ function resolveHandlerFileName(
   },
 ) {
   const located = existing.locations.get(key)
-  if (isPresent(located)) return located
+  if (located !== undefined) return located
   if (existing.fileNames.includes(expected)) return expected
   const name = handlerNameOf(expected).toLowerCase()
   return existing.fileNames.find((file) => handlerNameOf(file).toLowerCase() === name) ?? expected
@@ -260,7 +260,7 @@ function makePaths(output: string, pathAlias: string | undefined, routeImport?: 
   const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
   const importFrom =
     routeImport ??
-    (isPresent(aliasPrefix) && aliasPrefix !== ''
+    (aliasPrefix !== undefined && aliasPrefix !== ''
       ? `${aliasPrefix}/${routeModuleName}`
       : `../${routeModuleName}`)
   // const testImportFrom = aliasPrefix ?? '..'
@@ -504,7 +504,7 @@ export function zodOpenAPIHonoHandler(
     )
     const specHandlers = makeMergedHandlers(
       Object.entries(paths).flatMap(([path, pathItem]) =>
-        Object.entries(pathItem)
+        Object.entries(pathItem ?? {})
           .filter(
             (entry): entry is [string, Operation] =>
               isHttpMethod(entry[0]) && isOperation(entry[1]),
@@ -571,7 +571,7 @@ function resolveInlineHandlerFiles(
     const existing = yield* scanExistingHandlerFiles(handlerPath, collectInlineRouteNames)
     return new Map(
       Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
-        Object.entries(pathItem)
+        Object.entries(pathItem ?? {})
           .filter(
             (entry): entry is [string, Operation] =>
               isHttpMethod(entry[0]) && isOperation(entry[1]),
@@ -681,7 +681,7 @@ export function defineOpenAPIRouteHandler(
       ? dirname(componentsOutput)
       : componentsOutput.replace(/\.ts$/u, '')
     const componentsImport =
-      isPresent(aliasPrefix) && aliasPrefix !== ''
+      aliasPrefix !== undefined && aliasPrefix !== ''
         ? `${aliasPrefix}/${relative(baseDir, componentsModulePath).replaceAll('\\', '/')}`
         : undefined
     const componentsMap = Object.fromEntries(

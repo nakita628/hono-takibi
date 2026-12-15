@@ -1,4 +1,3 @@
-import { isPresent } from '../../../../guard/index.js'
 import { makeConst, makeRequestBody } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
 
@@ -24,7 +23,7 @@ export function requestBodiesCode(
   readonly?: boolean,
 ) {
   const requestBodies = components.requestBodies
-  if (!isPresent(requestBodies)) return ''
+  if (requestBodies === undefined || requestBodies === null) return ''
   const asConst = readonly === true ? ' as const' : ''
   return Object.entries(requestBodies)
     .map(([k, body]) => {

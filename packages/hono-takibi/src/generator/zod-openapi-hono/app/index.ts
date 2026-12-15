@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 
-import { isHttpMethod, isOperation, isPresent } from '../../../guard/index.js'
+import { isHttpMethod, isOperation } from '../../../guard/index.js'
 import { routeName as makeRouteName } from '../../../helper/identifier.js'
 import {
   appGroups,
@@ -38,7 +38,7 @@ export function app(
   const getRouteMaps = () => {
     const paths = openapi.paths
     return Object.entries(paths).flatMap(([path, pathItem]) =>
-      Object.entries(pathItem).flatMap(([method, operation]) => {
+      Object.entries(pathItem ?? {}).flatMap(([method, operation]) => {
         // routes.ts declares no route for an operation without `responses`, nor `handlers/` a
         // handler for it, so the app registers none either (#545).
         if (!(isHttpMethod(method) && isOperation(operation))) return [] as const
@@ -70,7 +70,7 @@ export function app(
     const routeNames = [...new Set(routeMappings.map((m) => m.routeName))]
     const handlerModule =
       handlerModuleOverride ??
-      (isPresent(aliasPrefix) && aliasPrefix !== '' ? `${aliasPrefix}/handlers` : './handlers')
+      (aliasPrefix !== undefined && aliasPrefix !== '' ? `${aliasPrefix}/handlers` : './handlers')
     const routesImport =
       routeNames.length > 0 ? `import{${routeNames.join(',')}}from'${handlerModule}'` : ''
     const importSection = [honoImport, routesImport].filter(Boolean).join('\n')
@@ -102,7 +102,7 @@ export function app(
     const handlerFileNames = inlineHandlerFileNames ?? [
       ...new Set(
         Object.entries(openapi.paths).flatMap(([path, pathItem]) =>
-          Object.entries(pathItem).flatMap(([method, operation]) =>
+          Object.entries(pathItem ?? {}).flatMap(([method, operation]) =>
             isHttpMethod(method) && isOperation(operation) ? [makeHandlerFileName(path)] : [],
           ),
         ),
@@ -114,7 +114,7 @@ export function app(
     const handlerExportNames = files.map(handlerExportOf)
     const handlerModule =
       handlerModuleOverride ??
-      (isPresent(aliasPrefix) && aliasPrefix !== '' ? `${aliasPrefix}/handlers` : './handlers')
+      (aliasPrefix !== undefined && aliasPrefix !== '' ? `${aliasPrefix}/handlers` : './handlers')
     const handlerImport =
       handlerExportNames.length > 0
         ? `import{${handlerExportNames.join(',')}}from'${handlerModule}'`
@@ -142,7 +142,7 @@ export function app(
   const routeNames = [...new Set(routeMappings.map((m) => m.routeName))]
   const routeModule =
     routeImport ??
-    (isPresent(aliasPrefix) && aliasPrefix !== ''
+    (aliasPrefix !== undefined && aliasPrefix !== ''
       ? `${aliasPrefix}/${routeBasename}`
       : `./${routeBasename}`)
   const routesImport =
@@ -150,7 +150,7 @@ export function app(
   const handlerNames = [...new Set(routeMappings.map((m) => m.handlerName))]
   const handlerModule =
     handlerModuleOverride ??
-    (isPresent(aliasPrefix) && aliasPrefix !== '' ? `${aliasPrefix}/handlers` : './handlers')
+    (aliasPrefix !== undefined && aliasPrefix !== '' ? `${aliasPrefix}/handlers` : './handlers')
   const handlerImport =
     handlerNames.length > 0 ? `import{${handlerNames.join(',')}}from'${handlerModule}'` : ''
   const importSection = [honoImport, routesImport, handlerImport].filter(Boolean).join('\n')

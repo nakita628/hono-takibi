@@ -4,7 +4,6 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import { isPresent } from '../../guard/index.js'
 import { makeImports, makeWebhookEntries } from '../../helper/index.js'
 import type { OpenAPI } from '../../openapi/index.js'
 import { makeBarrel } from '../../utils/index.js'
@@ -26,10 +25,10 @@ export function webhooks(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(webhooks?.output) || webhooks.output === '') {
+    if (webhooks?.output === undefined || webhooks.output === '') {
       return yield* new GenerateError({ message: 'webhooks.output is required' })
     }
-    if (!isPresent(openAPI.webhooks)) {
+    if (openAPI.webhooks === undefined || openAPI.webhooks === null) {
       return yield* new GenerateError({ message: 'No webhooks found' })
     }
     const { output, split = false } = webhooks

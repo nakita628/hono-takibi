@@ -5,7 +5,7 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { examplesCode } from '../../generator/zod-openapi-hono/openapi/components/examples.js'
-import { isRecord, isPresent } from '../../guard/index.js'
+import { isRecord } from '../../guard/index.js'
 import { toIdentifierPascalCase } from '../../helper/identifier.js'
 import { makeRef } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
@@ -19,7 +19,9 @@ export function examples(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(examples)) return yield* new GenerateError({ message: 'No examples found' })
+    if (examples === undefined || examples === null) {
+      return yield* new GenerateError({ message: 'No examples found' })
+    }
     const keys = Object.keys(examples)
     if (keys.length === 0) return 'No examples found'
     const asConst = readonly === true ? ' as const' : ''

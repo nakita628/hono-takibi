@@ -1,4 +1,3 @@
-import { isPresent } from '../../../../guard/index.js'
 import { makeConst } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
 
@@ -24,7 +23,7 @@ export function securitySchemesCode(
   readonly?: boolean,
 ) {
   const { securitySchemes } = components
-  if (!isPresent(securitySchemes)) return ''
+  if (securitySchemes === undefined || securitySchemes === null) return ''
   const asConst = readonly === true ? ' as const' : ''
   return Object.keys(securitySchemes)
     .map(

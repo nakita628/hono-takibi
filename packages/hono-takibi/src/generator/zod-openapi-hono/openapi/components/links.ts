@@ -1,4 +1,4 @@
-import { isRefObject, isPresent } from '../../../../guard/index.js'
+import { isRefObject } from '../../../../guard/index.js'
 import { ast, makeConst, makeLinkOrReference, makeRef } from '../../../../helper/index.js'
 import type { Components } from '../../../../openapi/index.js'
 
@@ -20,7 +20,7 @@ import type { Components } from '../../../../openapi/index.js'
  */
 export function linksCode(components: Components, exportLinks: boolean, readonly?: boolean) {
   const { links } = components
-  if (!isPresent(links)) return ''
+  if (links === undefined || links === null) return ''
   const asConst = readonly === true ? ' as const' : ''
   // A `$ref` link is its target's constant, as an example and a media type are (#607); the
   // sort puts the target first.

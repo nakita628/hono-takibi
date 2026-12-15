@@ -4,7 +4,7 @@ import { Effect } from 'effect'
 
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
-import { isCallbacks, isPresent } from '../../guard/index.js'
+import { isCallbacks } from '../../guard/index.js'
 import { makeCallback, makeConst, makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, uncapitalize } from '../../utils/index.js'
@@ -24,7 +24,9 @@ export function callbacks(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(callbacks)) return yield* new GenerateError({ message: 'No callbacks found' })
+    if (callbacks === undefined || callbacks === null) {
+      return yield* new GenerateError({ message: 'No callbacks found' })
+    }
     const keys = Object.keys(callbacks)
     if (keys.length === 0) return 'No callbacks found'
     const asConst = readonly === true ? ' as const' : ''

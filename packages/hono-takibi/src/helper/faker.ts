@@ -253,10 +253,15 @@ function fakerPattern(pattern: string) {
 
 function makeBoundedPattern(
   pattern: string,
-  minLength: number | undefined,
-  maxLength: number | undefined,
+  minLength: number | undefined | null,
+  maxLength: number | undefined | null,
 ) {
-  if (minLength === undefined && maxLength === undefined) return pattern
+  if (
+    (minLength === undefined || minLength === null) &&
+    (maxLength === undefined || maxLength === null)
+  ) {
+    return pattern
+  }
   const repeated = /^((?:\[(?:\\.|[^\]\\])+\]|\\[dws]|\.))([+*])$/u.exec(pattern)
   if (repeated === null) return pattern
   const [, atom = '', quantifier] = repeated
@@ -300,7 +305,12 @@ const BOUNDED_FORMATS: {
 
 function makeBoundedFormat(schema: Schema) {
   const { format, minLength, maxLength } = schema
-  if (format === undefined || (minLength === undefined && maxLength === undefined)) {
+  if (
+    format === undefined ||
+    format === null ||
+    ((minLength === undefined || minLength === null) &&
+      (maxLength === undefined || maxLength === null))
+  ) {
     return undefined
   }
   if (format === 'password') {
@@ -310,11 +320,14 @@ function makeBoundedFormat(schema: Schema) {
   }
   const frame = (
     Object.hasOwn(BOUNDED_FORMATS, format) ? (BOUNDED_FORMATS[format] ?? []) : []
-  ).find(({ head, tail }) => maxLength === undefined || maxLength - head.length - tail.length >= 1)
+  ).find(
+    ({ head, tail }) =>
+      maxLength === undefined || maxLength === null || maxLength - head.length - tail.length >= 1,
+  )
   if (frame === undefined) return undefined
   const fixed = frame.head.length + frame.tail.length
   const min = Math.max(1, (minLength ?? 0) - fixed)
-  const max = maxLength === undefined ? Math.max(min, 20) : maxLength - fixed
+  const max = maxLength === undefined || maxLength === null ? Math.max(min, 20) : maxLength - fixed
   return `\`${frame.head}\${faker.string.alpha({ length: { min: ${min}, max: ${max} }, casing: 'lower' })}${frame.tail}\``
 }
 
@@ -335,14 +348,25 @@ function makeExampleLiteral(schema: Schema) {
   const types = normalizeTypes(schema.type)
   // Without a declared type (a `$ref` or combinator sibling) the literal's type
   // cannot be checked against the target, so the generated value is kept.
-  if (schema.$ref !== undefined || (types.length === 0 && !isPresent(schema.enum))) return undefined
+  if (
+    (schema.$ref !== undefined && schema.$ref !== null) ||
+    (types.length === 0 && (schema.enum === undefined || schema.enum === null))
+  ) {
+    return undefined
+  }
   const isAccepted = (type: Type) => types.length === 0 || types.includes(type)
   if (example === null) {
     return types.includes('null') || schema.nullable === true ? 'null' : undefined
   }
-  if (isPresent(schema.enum) && !schema.enum.some((member) => member === example)) return undefined
+  if (
+    schema.enum !== undefined &&
+    schema.enum !== null &&
+    !schema.enum.some((member) => member === example)
+  ) {
+    return undefined
+  }
   // An enum member must keep its literal type to satisfy the route's `z.enum`.
-  const asConst = isPresent(schema.enum) ? ' as const' : ''
+  const asConst = schema.enum !== undefined && schema.enum !== null ? ' as const' : ''
   if (typeof example === 'string') {
     if (!isAccepted('string') || schema.format === 'binary') return undefined
     return `${JSON.stringify(example)}${asConst}`
@@ -372,12 +396,12 @@ function shiftBound(bound: number, step: number) {
 
 function numericRange(
   schema: {
-    readonly minimum?: number
-    readonly maximum?: number
-    readonly exclusiveMinimum?: number | boolean
-    readonly exclusiveMaximum?: number | boolean
-    readonly multipleOf?: number
-    readonly format?: string
+    readonly minimum?: number | null
+    readonly maximum?: number | null
+    readonly exclusiveMinimum?: number | boolean | null
+    readonly exclusiveMaximum?: number | boolean | null
+    readonly multipleOf?: number | null
+    readonly format?: string | null
   },
   integer: boolean,
 ) {
@@ -394,16 +418,29 @@ function numericRange(
       : schema.exclusiveMaximum === true
         ? schema.maximum
         : undefined
-  const shiftedMin = exclusiveMin === undefined ? schema.minimum : shiftBound(exclusiveMin, step)
-  const shiftedMax = exclusiveMax === undefined ? schema.maximum : shiftBound(exclusiveMax, -step)
+  const shiftedMin =
+    exclusiveMin === undefined || exclusiveMin === null
+      ? schema.minimum
+      : shiftBound(exclusiveMin, step)
+  const shiftedMax =
+    exclusiveMax === undefined || exclusiveMax === null
+      ? schema.maximum
+      : shiftBound(exclusiveMax, -step)
   const isInverted =
-    !integer && shiftedMin !== undefined && shiftedMax !== undefined && shiftedMin > shiftedMax
+    !integer &&
+    shiftedMin !== undefined &&
+    shiftedMin !== null &&
+    shiftedMax !== undefined &&
+    shiftedMax !== null &&
+    shiftedMin > shiftedMax
   const min = isInverted ? (exclusiveMin ?? schema.minimum) : shiftedMin
   const max = isInverted ? (exclusiveMax ?? schema.maximum) : shiftedMax
   return {
-    ...(min !== undefined ? { min } : {}),
-    ...(max !== undefined ? { max } : {}),
-    ...(schema.multipleOf !== undefined ? { multipleOf: schema.multipleOf } : {}),
+    ...(min !== undefined && min !== null ? { min } : {}),
+    ...(max !== undefined && max !== null ? { max } : {}),
+    ...(schema.multipleOf !== undefined && schema.multipleOf !== null
+      ? { multipleOf: schema.multipleOf }
+      : {}),
   }
 }
 
@@ -480,7 +517,9 @@ function containsRecursion(value: string) {
 }
 
 function recursiveCall(schema: Schema, recursive: ReadonlySet<string> | undefined) {
-  if (!(isPresent(schema.$ref) && isPresent(recursive))) return undefined
+  if (!(schema.$ref !== undefined && schema.$ref !== null && recursive !== undefined)) {
+    return undefined
+  }
   const refName = schema.$ref.split('/').at(-1)
   return refName !== undefined && recursive.has(refName)
     ? `${mockFunctionName(refName)}(depth + 1)`
@@ -504,9 +543,9 @@ export function mockFunctionSignature(refName: string, isRecursive: boolean) {
 // unchanged when it has no `$ref` or the target is unknown (so callers can
 // treat unresolved refs conservatively).
 function resolveRef(schema: Schema, schemas: { readonly [k: string]: Schema } | undefined) {
-  if (!isPresent(schema.$ref)) return schema
+  if (schema.$ref === undefined || schema.$ref === null) return schema
   const name = schema.$ref.split('/').at(-1)
-  const resolved = isPresent(name) && name !== '' ? schemas?.[name] : undefined
+  const resolved = name !== undefined && name !== '' ? schemas?.[name] : undefined
   return resolved ?? schema
 }
 
@@ -522,12 +561,23 @@ function isKnownScalar(
 ): boolean {
   const resolved = resolveRef(schema, schemas)
   const types = normalizeTypes(resolved.type)
-  if (isPresent(resolved.enum) || resolved.const !== undefined) return true
-  if (isPresent(resolved.properties) || types.includes('object')) return false
-  if (isPresent(resolved.allOf) && resolved.allOf.length > 0) {
+  if ((resolved.enum !== undefined && resolved.enum !== null) || resolved.const !== undefined) {
+    return true
+  }
+  if (
+    (resolved.properties !== undefined && resolved.properties !== null) ||
+    types.includes('object')
+  ) {
+    return false
+  }
+  if (resolved.allOf !== undefined && resolved.allOf !== null && resolved.allOf.length > 0) {
     return resolved.allOf.every((s) => isKnownScalar(s, schemas))
   }
-  if (isPresent(resolved.oneOf) || isPresent(resolved.anyOf) || types.includes('array')) {
+  if (
+    (resolved.oneOf !== undefined && resolved.oneOf !== null) ||
+    (resolved.anyOf !== undefined && resolved.anyOf !== null) ||
+    types.includes('array')
+  ) {
     return false
   }
   return types.length > 0
@@ -543,7 +593,10 @@ const HASH_BYTES: { readonly [k: string]: number } = {
 
 function hashFaker(schema: Schema) {
   const alg = schema['x-hashAlg']
-  const bytes = alg !== undefined && Object.hasOwn(HASH_BYTES, alg) ? HASH_BYTES[alg] : undefined
+  const bytes =
+    alg !== undefined && alg !== null && Object.hasOwn(HASH_BYTES, alg)
+      ? HASH_BYTES[alg]
+      : undefined
   if (bytes === undefined) return undefined
   const enc = schema['x-hashEnc'] ?? 'hex'
   if (enc === 'hex') {
@@ -559,17 +612,25 @@ function makeVendorFormat(schema: Schema) {
   const hash = hashFaker(schema)
   if (hash !== undefined) return hash
   const { format } = schema
-  if (schema['x-emailRegex'] !== undefined && format === 'email') {
+  if (
+    schema['x-emailRegex'] !== undefined &&
+    schema['x-emailRegex'] !== null &&
+    format === 'email'
+  ) {
     return `faker.helpers.fromRegExp(${makeStringLiteral(fakerPattern(schema['x-emailRegex']).replaceAll('.+', '[a-z]{5,10}').replaceAll('.*', '[a-z]{0,10}'))})`
   }
   const version = schema['x-uuidVersion']?.slice(1)
   if (version !== undefined && (format === 'uuid' || format === 'guid')) {
     return `faker.helpers.fromRegExp('[0-9a-f]{8}-[0-9a-f]{4}-${version}[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}')`
   }
-  if (schema['x-macDelimiter'] !== undefined && format === 'mac') {
+  if (
+    schema['x-macDelimiter'] !== undefined &&
+    schema['x-macDelimiter'] !== null &&
+    format === 'mac'
+  ) {
     return `faker.internet.mac().replaceAll(':', ${makeStringLiteral(schema['x-macDelimiter'])})`
   }
-  if (schema['x-jwtAlg'] !== undefined && format === 'jwt') {
+  if (schema['x-jwtAlg'] !== undefined && schema['x-jwtAlg'] !== null && format === 'jwt') {
     return `faker.internet.jwt({ header: { alg: ${makeStringLiteral(schema['x-jwtAlg'])} } })`
   }
   const protocol = /^\^?(https?)\$?$/u.exec(schema['x-urlProtocol'] ?? '')?.[1]
@@ -584,10 +645,16 @@ function makeVendorFormat(schema: Schema) {
 
 function makeAffixedValue(schema: Schema, value: string) {
   const parts = [
-    ...(schema['x-startsWith'] === undefined ? [] : [makeStringLiteral(schema['x-startsWith'])]),
+    ...(schema['x-startsWith'] === undefined || schema['x-startsWith'] === null
+      ? []
+      : [makeStringLiteral(schema['x-startsWith'])]),
     value,
-    ...(schema['x-includes'] === undefined ? [] : [makeStringLiteral(schema['x-includes'])]),
-    ...(schema['x-endsWith'] === undefined ? [] : [makeStringLiteral(schema['x-endsWith'])]),
+    ...(schema['x-includes'] === undefined || schema['x-includes'] === null
+      ? []
+      : [makeStringLiteral(schema['x-includes'])]),
+    ...(schema['x-endsWith'] === undefined || schema['x-endsWith'] === null
+      ? []
+      : [makeStringLiteral(schema['x-endsWith'])]),
   ]
   const joined = parts.length === 1 ? value : `[${parts.join(', ')}].join('')`
   if (schema['x-uppercase'] === true) return `${joined}.toUpperCase()`
@@ -606,7 +673,7 @@ function objectShape(
   schemas: { readonly [k: string]: Schema } | undefined,
   seen: ReadonlySet<string> = new Set(),
 ): ObjectShape | undefined {
-  if (isPresent(schema.$ref)) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     if (seen.has(schema.$ref)) return undefined
     const resolved = resolveRef(schema, schemas)
     return resolved === schema
@@ -614,12 +681,16 @@ function objectShape(
       : objectShape(resolved, schemas, new Set([...seen, schema.$ref]))
   }
   if (
-    isPresent(schema.oneOf) ||
-    isPresent(schema.anyOf) ||
-    isPresent(schema.not) ||
-    (isPresent(schema['x-refine']) && schema['x-refine'] !== '') ||
-    (isPresent(schema['x-superRefine']) && schema['x-superRefine'] !== '') ||
-    schema.minProperties !== undefined
+    (schema.oneOf !== undefined && schema.oneOf !== null) ||
+    (schema.anyOf !== undefined && schema.anyOf !== null) ||
+    (schema.not !== undefined && schema.not !== null) ||
+    (schema['x-refine'] !== undefined &&
+      schema['x-refine'] !== null &&
+      schema['x-refine'] !== '') ||
+    (schema['x-superRefine'] !== undefined &&
+      schema['x-superRefine'] !== null &&
+      schema['x-superRefine'] !== '') ||
+    (schema.minProperties !== undefined && schema.minProperties !== null)
   ) {
     return undefined
   }
@@ -628,7 +699,13 @@ function objectShape(
   const members = (schema.allOf ?? []).map((member) => objectShape(member, schemas, seen))
   if (members.some((member) => member === undefined)) return undefined
   const shapes = members.filter((member) => member !== undefined)
-  if (shapes.length === 0 && types.length === 0 && schema.properties === undefined) return undefined
+  if (
+    shapes.length === 0 &&
+    types.length === 0 &&
+    (schema.properties === undefined || schema.properties === null)
+  ) {
+    return undefined
+  }
   return {
     required: new Set([...shapes.flatMap((m) => [...m.required]), ...(schema.required ?? [])]),
     properties: new Map([
@@ -643,7 +720,7 @@ function propertyType(
   schema: Schema | undefined,
   schemas: { readonly [k: string]: Schema } | undefined,
 ) {
-  return isPresent(schema) ? normalizeTypes(resolveRef(schema, schemas).type).join(',') : ''
+  return schema !== undefined ? normalizeTypes(resolveRef(schema, schemas).type).join(',') : ''
 }
 
 function alsoMatches(
@@ -681,8 +758,8 @@ function exclusiveVariants(
 }
 
 // The keys a subschema requires; a boolean schema requires none.
-function requiredOf(sub: Schema | boolean | undefined) {
-  return typeof sub === 'object' ? (sub.required ?? []) : []
+function requiredOf(sub: Schema | boolean | undefined | null) {
+  return typeof sub === 'object' && sub !== null ? (sub.required ?? []) : []
 }
 
 export function schemaToFaker(
@@ -700,7 +777,7 @@ export function schemaToFaker(
   const isGeneratedString =
     schema.type === 'string' &&
     schema.const === undefined &&
-    schema.enum === undefined &&
+    (schema.enum === undefined || schema.enum === null) &&
     !value.startsWith('"')
   return isGeneratedString ? makeAffixedValue(schema, value) : value
 }
@@ -723,21 +800,25 @@ function schemaValue(
     const example = makeExampleLiteral(schema)
     if (example !== undefined) return example
   }
-  if (isPresent(schema.enum) && schema.enum.length > 0) {
+  if (schema.enum !== undefined && schema.enum !== null && schema.enum.length > 0) {
     const values = schema.enum.map((v) => JSON.stringify(v)).join(', ')
     return `faker.helpers.arrayElement([${values}] as const)`
   }
-  if (isPresent(schema.$ref)) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     const call = recursiveCall(schema, options.recursive)
     if (call !== undefined) return `(depth < ${MAX_RECURSION_DEPTH} ? ${call} : undefined)`
     // An empty trailing segment falls back too.
     const last = schema.$ref.split('/').pop()
-    const refName = !isPresent(last) || last === '' ? 'unknown' : last
+    const refName = last === undefined || last === '' ? 'unknown' : last
     return `${mockFunctionName(refName)}()`
   }
   // `properties` with no `type` is an object, as the Zod output reads it (#606). A union
   // beside them is left to the union branch below.
-  if (isUntypedObject(schema) && !isPresent(schema.oneOf) && !isPresent(schema.anyOf)) {
+  if (
+    isUntypedObject(schema) &&
+    (schema.oneOf === undefined || schema.oneOf === null) &&
+    (schema.anyOf === undefined || schema.anyOf === null)
+  ) {
     return schemaValue({ ...schema, type: 'object' }, propertyName, options)
   }
   // OpenAPI 3.1 / JSON Schema type array: mock the member the zod schema is
@@ -746,14 +827,19 @@ function schemaValue(
   if (Array.isArray(schema.type)) {
     const types: readonly Type[] = schema.type
     const primary =
-      schema.properties !== undefined && types.includes('object')
+      schema.properties !== undefined && schema.properties !== null && types.includes('object')
         ? 'object'
         : TYPE_PRIORITY.find((typeName) => types.includes(typeName))
     if (primary === undefined) return types.includes('null') ? 'null' : 'undefined'
     const value = schemaToFaker({ ...schema, type: primary }, propertyName, options)
     return types.includes('null') ? `faker.helpers.arrayElement([${value}, null])` : value
   }
-  if (schema.type === 'array' && isPresent(schema.prefixItems) && schema.prefixItems.length > 0) {
+  if (
+    schema.type === 'array' &&
+    schema.prefixItems !== undefined &&
+    schema.prefixItems !== null &&
+    schema.prefixItems.length > 0
+  ) {
     return `[${schema.prefixItems.map((item) => schemaToFaker(item, undefined, options)).join(', ')}]`
   }
   if (schema.type === 'array' && isPresent(schema.items)) {
@@ -774,11 +860,12 @@ function schemaValue(
       schema.uniqueItems === true
         ? `faker.helpers.uniqueArray(() => (${itemFaker}), ${length})`
         : `Array.from({ length: ${length} }, () => (${itemFaker}))`
-    const contained = isPresent(schema.contains)
-      ? Array.from({ length: schema.minContains ?? 1 }, () =>
-          schemaToFaker(schema.contains ?? {}, undefined, options),
-        )
-      : []
+    const contained =
+      schema.contains !== undefined && schema.contains !== null
+        ? Array.from({ length: schema.minContains ?? 1 }, () =>
+            schemaToFaker(schema.contains ?? {}, undefined, options),
+          )
+        : []
     const items = contained.length > 0 ? `[...${drawn}, ${contained.join(', ')}]` : drawn
     const fewest =
       (schema.minItems ?? 0) > 0
@@ -827,8 +914,13 @@ function schemaValue(
       .join(', ')
   }
   // Beside `allOf` the properties are one member more of the composition below (#606).
-  const composed = schema.allOf !== undefined && schema.allOf.length > 0
-  if (schema.type === 'object' && isPresent(schema.properties) && !composed) {
+  const composed = schema.allOf !== undefined && schema.allOf !== null && schema.allOf.length > 0
+  if (
+    schema.type === 'object' &&
+    schema.properties !== undefined &&
+    schema.properties !== null &&
+    !composed
+  ) {
     const required = [
       ...(schema.required ?? []),
       ...requiredOf(schema.then),
@@ -841,7 +933,7 @@ function schemaValue(
   }
   if (
     schema.type === 'object' &&
-    !isPresent(schema.properties) &&
+    (schema.properties === undefined || schema.properties === null) &&
     isPresent(schema.additionalProperties) &&
     !composed
   ) {
@@ -851,8 +943,8 @@ function schemaValue(
     // violate, so those stay `{}`.
     if (
       typeof schema.additionalProperties === 'boolean' ||
-      schema.propertyNames !== undefined ||
-      schema.patternProperties !== undefined
+      (schema.propertyNames !== undefined && schema.propertyNames !== null) ||
+      (schema.patternProperties !== undefined && schema.patternProperties !== null)
     ) {
       return '{}'
     }
@@ -864,7 +956,7 @@ function schemaValue(
       ? `(depth < ${MAX_RECURSION_DEPTH} ? ${map} : {})`
       : map
   }
-  if (isPresent(schema.allOf) && composed) {
+  if (schema.allOf !== undefined && schema.allOf !== null && composed) {
     // A scalar refinement (`allOf` of only scalar/enum members, no own
     // properties) is not an object composition — spreading its primitive value
     // would corrupt it (`{ ...'follow' }` → `{0:'f',...}`). A single member (the
@@ -875,11 +967,11 @@ function schemaValue(
     // mixed `allOf` are spread; scalar members there (a contradictory schema)
     // are dropped since they cannot spread into an object.
     if (
-      !isPresent(schema.properties) &&
+      (schema.properties === undefined || schema.properties === null) &&
       schema.allOf.every((s) => isKnownScalar(s, options.schemas))
     ) {
       const [only] = schema.allOf
-      if (schema.allOf.length === 1 && isPresent(only)) {
+      if (schema.allOf.length === 1 && only !== undefined) {
         return schemaToFaker(only, propertyName, options)
       }
       const mergedScalar = schema.allOf
@@ -902,19 +994,22 @@ function schemaValue(
         .filter(([k]) => required.includes(k) && !(member.required ?? []).includes(k))
         .map(([k, v]) => renderProps({ [k]: v }, [k])),
     )
-    const own = isPresent(schema.properties) ? [renderProps(schema.properties, required)] : []
+    const own =
+      schema.properties !== undefined && schema.properties !== null
+        ? [renderProps(schema.properties, required)]
+        : []
     const entries = [...spreads, ...promoted, ...own].filter((entry) => entry !== '')
     return entries.length === 0 ? '{}' : `{ ${entries.join(', ')} }`
   }
   const union =
-    isPresent(schema.oneOf) && schema.oneOf.length > 0
-      ? isPresent(schema.discriminator)
+    schema.oneOf !== undefined && schema.oneOf !== null && schema.oneOf.length > 0
+      ? schema.discriminator !== undefined && schema.discriminator !== null
         ? schema.oneOf
         : exclusiveVariants(schema.oneOf, options.schemas)
-      : isPresent(schema.anyOf) && schema.anyOf.length > 0
+      : schema.anyOf !== undefined && schema.anyOf !== null && schema.anyOf.length > 0
         ? schema.anyOf
         : undefined
-  if (isPresent(union)) {
+  if (union !== undefined) {
     const variants = union.map((s) => ({
       call: recursiveCall(s, options.recursive),
       value: schemaToFaker(s, propertyName, options),
@@ -934,7 +1029,7 @@ function schemaValue(
     return numericFaker(schema, numericRange(schema, type === 'integer'))
   }
   if (type === 'string' && schema.contentEncoding === 'base64') {
-    return isPresent(schema.contentSchema)
+    return schema.contentSchema !== undefined && schema.contentSchema !== null
       ? `(btoa(JSON.stringify(${schemaToFaker(schema.contentSchema, undefined, options)})) as any)`
       : 'btoa(faker.string.alphanumeric(12))'
   }
@@ -944,7 +1039,7 @@ function schemaValue(
       : undefined
   const formatHint =
     boundedHint ?? (schema.format ? lookup(FORMAT_TO_FAKER, schema.format) : undefined)
-  if (isPresent(formatHint) && formatHint !== '' && isHintCompatible(type, formatHint)) {
+  if (formatHint !== undefined && formatHint !== '' && isHintCompatible(type, formatHint)) {
     return formatHint
   }
   // A property-name hint is a guess; the declared `type` and explicit string
@@ -953,18 +1048,18 @@ function schemaValue(
   // `integer`, or a `pattern`-violating string — 422 in the host app), so such
   // schemas fall through to the type/constraint-aware branches below.
   const nameHint =
-    isPresent(propertyName) && propertyName !== '' ? propertyNameHint(propertyName) : undefined
-  if (isPresent(nameHint) && nameHint !== '' && isHintCompatible(type, nameHint)) {
+    propertyName !== undefined && propertyName !== '' ? propertyNameHint(propertyName) : undefined
+  if (nameHint !== undefined && nameHint !== '' && isHintCompatible(type, nameHint)) {
     const hasStringConstraint =
-      schema.pattern !== undefined ||
-      schema.minLength !== undefined ||
-      schema.maxLength !== undefined
+      (schema.pattern !== undefined && schema.pattern !== null) ||
+      (schema.minLength !== undefined && schema.minLength !== null) ||
+      (schema.maxLength !== undefined && schema.maxLength !== null)
     if (!(type === 'string' && hasStringConstraint)) {
       return nameHint
     }
   }
   if (type === 'string') {
-    if (isPresent(schema.pattern) && schema.pattern !== '') {
+    if (schema.pattern !== undefined && schema.pattern !== null && schema.pattern !== '') {
       const pattern = makeBoundedPattern(
         fakerPattern(schema.pattern),
         schema.minLength,
@@ -992,9 +1087,9 @@ function schemaValue(
  * a generated test requests this value and the generated mock answers 404.
  */
 export function getNonExistentValue(schema?: Schema, schemas?: { readonly [k: string]: Schema }) {
-  if (!isPresent(schema)) return '__non_existent__'
+  if (schema === undefined) return '__non_existent__'
   const resolved =
-    isPresent(schema.$ref) && isPresent(schemas)
+    schema.$ref !== undefined && schema.$ref !== null && schemas !== undefined
       ? (schemas[schema.$ref.replace(COMPONENT_REF_PREFIX.schemas, '')] ?? schema)
       : schema
   const types = normalizeTypes(resolved.type)

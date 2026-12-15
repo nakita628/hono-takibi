@@ -1,4 +1,3 @@
-import { isPresent } from '../../../guard/index.js'
 import { baseError, error } from '../../../helper/message.js'
 import { makeBoundErrorArgs } from '../../../helper/zod.js'
 import type { Schema } from '../../../openapi/index.js'
@@ -95,7 +94,9 @@ export function number(schema: Schema) {
   // invalid-type message doesn't bleed into a multipleOf constraint failure.
   const multipleOfMessage = schema['x-multipleOf-message'] ?? errorMessage
   const multipleOfErrorArg =
-    isPresent(multipleOfMessage) && multipleOfMessage !== '' ? `,${error(multipleOfMessage)}` : ''
+    multipleOfMessage !== undefined && multipleOfMessage !== null && multipleOfMessage !== ''
+      ? `,${error(multipleOfMessage)}`
+      : ''
   const multipleOf =
     typeof schema.multipleOf === 'number'
       ? `.multipleOf(${schema.multipleOf}${multipleOfErrorArg})`

@@ -49,7 +49,7 @@ const ALL_SCALARS: readonly WireKind[] = ['number', 'truth', 'string']
 export const WIRE_NULL = "(val)=>(val==='null'?null:val)"
 
 /** Looks a `#/components/schemas/<name>` reference up; anything else is not resolved. */
-export function resolveSchemaRef(ref: string, schemas: Schemas | undefined) {
+export function resolveSchemaRef(ref: string, schemas: Schemas | undefined | null) {
   if (!ref.startsWith(COMPONENT_REF_PREFIX.schemas)) return undefined
   const name = ref.slice(COMPONENT_REF_PREFIX.schemas.length)
   if (name.includes('/')) return undefined
@@ -64,7 +64,7 @@ function primitiveKind(value: unknown) {
   return undefined
 }
 
-function typeKind(type: string, format: string | undefined) {
+function typeKind(type: string, format: string | undefined | null) {
   if (type === 'null') return null
   if (type === 'string') return 'string'
   if (type === 'boolean') return 'boolean'
@@ -96,27 +96,27 @@ function intersectKinds(a: readonly WireKind[], b: readonly WireKind[]): readonl
  */
 export function wireKinds(
   schema: Schema | boolean,
-  schemas: Schemas | undefined,
+  schemas: Schemas | undefined | null,
   seen: readonly string[] = [],
 ): readonly WireKind[] | undefined {
   if (typeof schema === 'boolean') return undefined
   if (
     schema['x-coerce'] === true ||
-    schema['x-stringbool'] !== undefined ||
-    schema['x-preprocess'] !== undefined ||
-    schema['x-transform'] !== undefined ||
-    schema['x-pipe'] !== undefined ||
-    schema['x-codec'] !== undefined
+    (schema['x-stringbool'] !== undefined && schema['x-stringbool'] !== null) ||
+    (schema['x-preprocess'] !== undefined && schema['x-preprocess'] !== null) ||
+    (schema['x-transform'] !== undefined && schema['x-transform'] !== null) ||
+    (schema['x-pipe'] !== undefined && schema['x-pipe'] !== null) ||
+    (schema['x-codec'] !== undefined && schema['x-codec'] !== null)
   ) {
     return undefined
   }
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     if (seen.includes(schema.$ref)) return undefined
     const target = resolveSchemaRef(schema.$ref, schemas)
     return target === undefined ? undefined : wireKinds(target, schemas, [...seen, schema.$ref])
   }
-  if (schema.properties !== undefined) return undefined
-  if (schema.allOf !== undefined) {
+  if (schema.properties !== undefined && schema.properties !== null) return undefined
+  if (schema.allOf !== undefined && schema.allOf !== null) {
     if (schema.allOf.length === 0) return undefined
     const branches = schema.allOf.map((branch) => wireKinds(branch, schemas, seen))
     if (branches.some((kinds) => kinds === undefined)) return undefined
@@ -127,7 +127,7 @@ export function wireKinds(
     return kinds.length > 0 ? kinds : undefined
   }
   const union = schema.anyOf ?? schema.oneOf
-  if (union !== undefined) {
+  if (union !== undefined && union !== null) {
     if (union.length === 0) return undefined
     const branches = union.map((branch) => wireKinds(branch, schemas, seen))
     if (branches.some((kinds) => kinds === undefined)) return undefined
@@ -137,7 +137,9 @@ export function wireKinds(
   const typed = types
     .map((type) => typeKind(type, schema.format))
     .filter((kind) => kind !== undefined && kind !== null)
-  if (schema.not !== undefined) return typed.length > 0 ? [...new Set(typed)] : ALL_SCALARS
+  if (schema.not !== undefined && schema.not !== null) {
+    return typed.length > 0 ? [...new Set(typed)] : ALL_SCALARS
+  }
   // `type: number, const: 2` is met by "2.0" as much as by "2": a whole number in a schema
   // declared as `number` is still read with the number grammar.
   // An int64 is a bigint in the generated schema, and so are the literals of its enum.
@@ -151,7 +153,7 @@ export function wireKinds(
     if (kind === undefined) return undefined
     return kind === null ? [] : [widen(kind)]
   }
-  if (schema.enum !== undefined) {
+  if (schema.enum !== undefined && schema.enum !== null) {
     const members = schema.enum.map(primitiveKind)
     if (members.includes(undefined)) return undefined
     return [...new Set(members.filter((kind) => kind !== undefined && kind !== null).map(widen))]
@@ -164,26 +166,26 @@ export function wireKinds(
     return types.every((type) => type === 'null') ? [] : undefined
   }
   const hasComposite =
-    schema.items !== undefined ||
-    schema.prefixItems !== undefined ||
-    schema.contains !== undefined ||
-    schema.minItems !== undefined ||
-    schema.maxItems !== undefined ||
-    schema.uniqueItems !== undefined ||
-    schema.additionalProperties !== undefined ||
-    schema.patternProperties !== undefined ||
-    schema.propertyNames !== undefined ||
-    schema.required !== undefined
+    (schema.items !== undefined && schema.items !== null) ||
+    (schema.prefixItems !== undefined && schema.prefixItems !== null) ||
+    (schema.contains !== undefined && schema.contains !== null) ||
+    (schema.minItems !== undefined && schema.minItems !== null) ||
+    (schema.maxItems !== undefined && schema.maxItems !== null) ||
+    (schema.uniqueItems !== undefined && schema.uniqueItems !== null) ||
+    (schema.additionalProperties !== undefined && schema.additionalProperties !== null) ||
+    (schema.patternProperties !== undefined && schema.patternProperties !== null) ||
+    (schema.propertyNames !== undefined && schema.propertyNames !== null) ||
+    (schema.required !== undefined && schema.required !== null)
   if (hasComposite) return undefined
   const hasConstraint =
-    schema.minimum !== undefined ||
-    schema.maximum !== undefined ||
-    schema.exclusiveMinimum !== undefined ||
-    schema.exclusiveMaximum !== undefined ||
-    schema.multipleOf !== undefined ||
-    schema.minLength !== undefined ||
-    schema.maxLength !== undefined ||
-    schema.pattern !== undefined
+    (schema.minimum !== undefined && schema.minimum !== null) ||
+    (schema.maximum !== undefined && schema.maximum !== null) ||
+    (schema.exclusiveMinimum !== undefined && schema.exclusiveMinimum !== null) ||
+    (schema.exclusiveMaximum !== undefined && schema.exclusiveMaximum !== null) ||
+    (schema.multipleOf !== undefined && schema.multipleOf !== null) ||
+    (schema.minLength !== undefined && schema.minLength !== null) ||
+    (schema.maxLength !== undefined && schema.maxLength !== null) ||
+    (schema.pattern !== undefined && schema.pattern !== null)
   // A schema that names no type takes a value of any: a typeless `minimum` bounds a number
   // and says nothing about text, a typeless `minLength` the reverse. One that constrains
   // nothing takes the text as it is.
@@ -196,11 +198,11 @@ export function wireKinds(
  */
 export function needsWireConversion(
   schema: Schema | boolean,
-  schemas: Schemas | undefined,
+  schemas: Schemas | undefined | null,
   seen: readonly string[] = [],
 ): boolean {
   if (typeof schema === 'boolean') return false
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     if (seen.includes(schema.$ref)) return false
     const target = resolveSchemaRef(schema.$ref, schemas)
     return target === undefined
@@ -210,7 +212,7 @@ export function needsWireConversion(
   const kinds = wireKinds(schema, schemas, seen)
   if (kinds !== undefined) return kinds.some((kind) => kind !== 'string')
   const items = schema.items
-  const children: readonly (Schema | boolean | undefined)[] = [
+  const children: readonly (Schema | boolean | undefined | null)[] = [
     ...(schema.allOf ?? []),
     ...(schema.anyOf ?? []),
     ...(schema.oneOf ?? []),
@@ -220,7 +222,9 @@ export function needsWireConversion(
     schema.additionalProperties,
     schema.contains,
   ]
-  return children.some((child) => child !== undefined && needsWireConversion(child, schemas, seen))
+  return children.some(
+    (child) => child !== undefined && child !== null && needsWireConversion(child, schemas, seen),
+  )
 }
 
 /**
@@ -232,15 +236,16 @@ export function needsWireConversion(
 export function isDecoratedRef(schema: Schema) {
   return (
     schema.$ref !== undefined &&
+    schema.$ref !== null &&
     (schema.default !== undefined ||
       schema.nullable === true ||
       normalizeTypes(schema.type).includes('null') ||
       schema['x-prefault'] !== undefined ||
       schema['x-catch'] !== undefined ||
       schema['x-readonly'] === true ||
-      schema['x-refine'] !== undefined ||
-      schema['x-superRefine'] !== undefined ||
-      schema['x-brand'] !== undefined)
+      (schema['x-refine'] !== undefined && schema['x-refine'] !== null) ||
+      (schema['x-superRefine'] !== undefined && schema['x-superRefine'] !== null) ||
+      (schema['x-brand'] !== undefined && schema['x-brand'] !== null))
   )
 }
 
@@ -253,10 +258,10 @@ export function isDecoratedRef(schema: Schema) {
  */
 export function inlineWireRefs(
   schema: Schema,
-  schemas: Schemas | undefined,
+  schemas: Schemas | undefined | null,
   seen: readonly string[] = [],
 ): Schema {
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     const target = resolveSchemaRef(schema.$ref, schemas)
     // The schema of the parameter itself, decorated: the component is written out with
     // the decoration beside it.
@@ -281,14 +286,16 @@ export function inlineWireRefs(
   const items = schema.items
   return {
     ...schema,
-    ...(schema.allOf === undefined ? {} : { allOf: each(schema.allOf) }),
-    ...(schema.anyOf === undefined ? {} : { anyOf: each(schema.anyOf) }),
-    ...(schema.oneOf === undefined ? {} : { oneOf: each(schema.oneOf) }),
-    ...(schema.prefixItems === undefined ? {} : { prefixItems: each(schema.prefixItems) }),
-    ...(items === undefined || typeof items === 'boolean'
+    ...(schema.allOf === undefined || schema.allOf === null ? {} : { allOf: each(schema.allOf) }),
+    ...(schema.anyOf === undefined || schema.anyOf === null ? {} : { anyOf: each(schema.anyOf) }),
+    ...(schema.oneOf === undefined || schema.oneOf === null ? {} : { oneOf: each(schema.oneOf) }),
+    ...(schema.prefixItems === undefined || schema.prefixItems === null
+      ? {}
+      : { prefixItems: each(schema.prefixItems) }),
+    ...(items === undefined || items === null || typeof items === 'boolean'
       ? {}
       : { items: isSchemaArray(items) ? each(items) : inlineWireRefs(items, schemas, seen) }),
-    ...(schema.properties === undefined
+    ...(schema.properties === undefined || schema.properties === null
       ? {}
       : {
           properties: Object.fromEntries(
@@ -298,7 +305,7 @@ export function inlineWireRefs(
             ]),
           ),
         }),
-    ...(typeof schema.additionalProperties === 'object'
+    ...(typeof schema.additionalProperties === 'object' && schema.additionalProperties !== null
       ? { additionalProperties: inlineWireRefs(schema.additionalProperties, schemas, seen) }
       : {}),
   }
@@ -316,7 +323,7 @@ export function wireKeep(
   seen: readonly string[] = [],
 ): readonly string[] {
   if (typeof schema === 'boolean') return []
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     if (seen.includes(schema.$ref)) return []
     const target = resolveSchemaRef(schema.$ref, schemas)
     return target === undefined ? [] : wireKeep(target, schemas, [...seen, schema.$ref])
@@ -457,7 +464,7 @@ function makeSplitOn(separator: string, trim = false) {
  */
 export function wireStyle(parameter: Parameter, isArray: boolean) {
   // A `content` parameter is one encoded document, not a serialised list.
-  if (parameter.content !== undefined) return undefined
+  if (parameter.content !== undefined && parameter.content !== null) return undefined
   // A one-element array is serialised as a single `?ids=1`, which arrives as a bare string.
   const bothArities = '(val)=>(val===undefined||Array.isArray(val)?val:[val])'
   if (parameter.in === 'cookie') {
@@ -518,10 +525,10 @@ type WireObject = {
 
 function resolveObject(
   schema: Schema,
-  schemas: Schemas | undefined,
+  schemas: Schemas | undefined | null,
   seen: readonly string[] = [],
 ): Schema | undefined {
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     if (seen.includes(schema.$ref)) return undefined
     const target = resolveSchemaRef(schema.$ref, schemas)
     return target === undefined ? undefined : resolveObject(target, schemas, [...seen, schema.$ref])
@@ -537,7 +544,9 @@ function resolveObject(
   // (`z.record` / `z.looseObject` / `z.strictObject`), so it is gathered as well —
   // unless another keyword stands beside it, when the emitter refines instead.
   return normalizeTypes(schema.type).includes('object') ||
-    (schema.type === undefined && schema.properties !== undefined) ||
+    ((schema.type === undefined || schema.type === null) &&
+      schema.properties !== undefined &&
+      schema.properties !== null) ||
     isUntypedObject(schema)
     ? schema
     : undefined
@@ -575,15 +584,18 @@ function objectReader(
  */
 export function wireObject(
   parameter: Parameter,
-  schemas: Schemas | undefined,
+  schemas: Schemas | undefined | null,
 ): WireObject | undefined {
-  if (parameter.schema === undefined) return undefined
+  if (parameter.schema === undefined || parameter.schema === null) return undefined
   const object = resolveObject(parameter.schema, schemas)
   if (object === undefined) return undefined
   const properties = Object.keys(object.properties ?? {})
   const name = parameter.name
   const value = (reader: string): WireObject => ({ name, how: 'value', properties, reader })
-  const open = object.additionalProperties !== undefined && object.additionalProperties !== false
+  const open =
+    object.additionalProperties !== undefined &&
+    object.additionalProperties !== null &&
+    object.additionalProperties !== false
   const spread = (): WireObject | undefined =>
     properties.length > 0 || open
       ? { name, how: 'spread', properties, ...(open ? { open: true as const } : {}) }
@@ -710,13 +722,13 @@ function mayTakeNull(
   if (schema.nullable === true) return true
   const types = normalizeTypes(schema.type)
   if (types.length > 0) return types.includes('null')
-  if (schema.$ref !== undefined) {
+  if (schema.$ref !== undefined && schema.$ref !== null) {
     if (seen.includes(schema.$ref)) return false
     const target = resolveSchemaRef(schema.$ref, schemas)
     return target !== undefined && mayTakeNull(target, schemas, [...seen, schema.$ref])
   }
   if (schema.const !== undefined) return schema.const === null
-  if (schema.enum !== undefined) return schema.enum.includes(null)
+  if (schema.enum !== undefined && schema.enum !== null) return schema.enum.includes(null)
   const union = [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])]
   return (
     (union.length === 0 || union.some((branch) => mayTakeNull(branch, schemas, seen))) &&
@@ -764,7 +776,14 @@ export function nullReading(schema: Schema | boolean, schemas: Schemas | undefin
       return undefined
     }
     const items = schema.items
-    if (items === undefined || typeof items === 'boolean' || isSchemaArray(items)) return undefined
+    if (
+      items === undefined ||
+      items === null ||
+      typeof items === 'boolean' ||
+      isSchemaArray(items)
+    ) {
+      return undefined
+    }
     const elements = wireKinds(items, schemas)
     return elements !== undefined && !elements.includes('string') && mayTakeNull(schema, schemas)
       ? 'first'
@@ -793,9 +812,9 @@ export const WIRE_INHERITED =
 export const WIRE_EMPTY = "(val)=>(val===''?undefined:val)"
 
 /** Whether an empty value of the parameter is read as absent. */
-export function isEmptyAbsent(parameter: Parameter, schemas: Schemas | undefined) {
+export function isEmptyAbsent(parameter: Parameter, schemas: Schemas | undefined | null) {
   if (parameter.in !== 'query' || parameter.allowEmptyValue !== true) return false
-  if (parameter.schema === undefined) return false
+  if (parameter.schema === undefined || parameter.schema === null) return false
   const kinds = wireKinds(parameter.schema, schemas)
   return kinds === undefined || !kinds.includes('string')
 }

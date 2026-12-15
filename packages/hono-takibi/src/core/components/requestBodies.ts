@@ -5,7 +5,6 @@ import { Effect } from 'effect'
 import { emit } from '../../emit/index.js'
 import { GenerateError } from '../../error/index.js'
 import { requestBodiesCode } from '../../generator/zod-openapi-hono/openapi/components/request-bodies.js'
-import { isPresent } from '../../guard/index.js'
 import { makeImports } from '../../helper/index.js'
 import type { Components } from '../../openapi/index.js'
 import { makeBarrel, uncapitalize } from '../../utils/index.js'
@@ -26,7 +25,7 @@ export function requestBodies(
   schemas?: Components['schemas'],
 ) {
   return Effect.gen(function* () {
-    if (!isPresent(requestBodies)) {
+    if (requestBodies === undefined || requestBodies === null) {
       return yield* new GenerateError({ message: 'No requestBodies found' })
     }
     const bodyNames = Object.keys(requestBodies)
@@ -38,7 +37,7 @@ export function requestBodies(
           ...Object.entries(requestBodies).map(([bodyName, requestBody]) => {
             const singleComponent = {
               requestBodies: { [bodyName]: requestBody },
-              ...(schemas === undefined ? {} : { schemas }),
+              ...(schemas === undefined || schemas === null ? {} : { schemas }),
             }
             const code = requestBodiesCode(singleComponent, true, readonly)
             const filePath = path.join(outDir, `${uncapitalize(bodyName)}.ts`)
@@ -55,7 +54,7 @@ export function requestBodies(
       return `Generated requestBodies code written to ${outDir}/*.ts (index.ts included)`
     }
     const bodyDefinitions = requestBodiesCode(
-      { requestBodies, ...(schemas === undefined ? {} : { schemas }) },
+      { requestBodies, ...(schemas === undefined || schemas === null ? {} : { schemas }) },
       true,
       readonly,
     )

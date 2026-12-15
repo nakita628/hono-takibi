@@ -612,11 +612,15 @@ export default defineConfig({
       // Purpose: a condition is a boolean. What may be missing is asked by name, so the reader
       //          sees whether `undefined`, `null` or `''` is the case that is meant, and `0`,
       //          `false` and `''` are never dropped by accident. A value read from the document
-      //          is asked with `isPresent`: the types call it `undefined` when it is missing,
-      //          and a key written with nothing after it is `null` in YAML.
+      //          is `undefined` when its key is missing and `null` when the key is written with
+      //          nothing after it (YAML), and the types of `src/openapi` say both, so both are
+      //          asked. `isPresent` is kept for a schema that may be a boolean, where `false`
+      //          is "nothing" too.
       // NG:      if (!config) { ... }              // config: Config | undefined
       // OK:      if (config === undefined) { ... }
-      // NG:      if (schema.items) { ... }         // read from the document
+      // NG:      if (schema.pattern) { ... }       // read from the document
+      // OK:      if (schema.pattern !== undefined && schema.pattern !== null) { ... }
+      // NG:      if (schema.items) { ... }         // Schema | boolean, read from the document
       // OK:      if (isPresent(schema.items)) { ... }
       // NG:      if (description) { ... }          // description: string | undefined
       // OK:      if (description !== undefined && description !== '') { ... }
