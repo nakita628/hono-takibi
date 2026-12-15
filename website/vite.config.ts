@@ -8,6 +8,7 @@ export default defineConfig({
       '.vitepress/cache/**',
       '.vitepress/dist/**',
       'test-results/**',
+      'playwright-report/**',
       // Ambient wildcard modules (`*.vue`, `*.css`) have to be a script file, which
       // import/unambiguous rejects.
       '.vitepress/env.d.ts',
@@ -652,6 +653,7 @@ export default defineConfig({
       '.vitepress/cache/**',
       '.vitepress/dist/**',
       'test-results/**',
+      'playwright-report/**',
     ],
   },
 })
