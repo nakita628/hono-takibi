@@ -26,7 +26,7 @@ export function webhooks(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (webhooks?.output === undefined || webhooks.output === '') {
+    if (!isPresent(webhooks?.output) || webhooks.output === '') {
       return yield* new GenerateError({ message: 'webhooks.output is required' })
     }
     if (!isPresent(openAPI.webhooks)) {

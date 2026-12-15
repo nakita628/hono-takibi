@@ -1,3 +1,4 @@
+import { isPresent } from '../../../guard/index.js'
 import { baseError, error } from '../../../helper/message.js'
 import { JSON_BIGINT } from '../../../helper/wire.js'
 import { makeBoundErrorArgs } from '../../../helper/zod.js'
@@ -124,9 +125,7 @@ export function integer(
       : undefined
   const multipleOfMessage = schema['x-multipleOf-message'] ?? errorMessage
   const multipleOfErrorArg =
-    multipleOfMessage !== undefined && multipleOfMessage !== ''
-      ? `,${error(multipleOfMessage)}`
-      : ''
+    isPresent(multipleOfMessage) && multipleOfMessage !== '' ? `,${error(multipleOfMessage)}` : ''
   const multipleOf =
     schema.multipleOf !== undefined && typeof schema.multipleOf === 'number'
       ? `.multipleOf(${lit(schema.multipleOf)}${multipleOfErrorArg})`
@@ -138,7 +137,7 @@ export function integer(
     const constraints = [minimum, exclusiveMinimum, maximum, exclusiveMaximum, multipleOf]
       .filter((v) => v !== undefined)
       .join('')
-    const intErrorArg = errorMessage !== undefined && errorMessage !== '' ? error(errorMessage) : ''
+    const intErrorArg = isPresent(errorMessage) && errorMessage !== '' ? error(errorMessage) : ''
     return `z.coerce.number(${baseErrorArg}).int(${intErrorArg})${constraints}`
   }
   if (numberPipe) return `z.coerce.number(${baseErrorArg}).pipe(${innerChain})`

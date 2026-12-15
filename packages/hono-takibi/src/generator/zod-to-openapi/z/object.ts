@@ -40,12 +40,12 @@ export function object(
   // message slot, falling back to x-error-message when unset.
   const minPropertiesMessage = schema['x-minProperties-message'] ?? errorMessage
   const minErrorArg =
-    minPropertiesMessage !== undefined && minPropertiesMessage !== ''
+    isPresent(minPropertiesMessage) && minPropertiesMessage !== ''
       ? `,${error(minPropertiesMessage)}`
       : ''
   const maxPropertiesMessage = schema['x-maxProperties-message'] ?? errorMessage
   const maxErrorArg =
-    maxPropertiesMessage !== undefined && maxPropertiesMessage !== ''
+    isPresent(maxPropertiesMessage) && maxPropertiesMessage !== ''
       ? `,${error(maxPropertiesMessage)}`
       : ''
   const patternPropertiesMessage = schema['x-patternProperties-message'] ?? errorMessage
@@ -54,7 +54,7 @@ export function object(
   // The pattern message slot, if set, OVERRIDES the inner issue's message
   // (otherwise we keep Zod's native message verbatim — code/expected stay).
   const patternPropertiesMessageOverride =
-    patternPropertiesMessage !== undefined && patternPropertiesMessage !== ''
+    isPresent(patternPropertiesMessage) && patternPropertiesMessage !== ''
       ? `,message:${issueMessage(patternPropertiesMessage, 'issue')}`
       : ''
   // `x-if-message` overrides the inner issue message emitted by the
@@ -67,15 +67,13 @@ export function object(
   const thenMessage = thenMessageSlot ?? ifMessage
   const elseMessage = elseMessageSlot ?? ifMessage
   const ifMessageOverride =
-    ifMessage !== undefined && ifMessage !== ''
-      ? `,message:${issueMessage(ifMessage, 'issue')}`
-      : ''
+    isPresent(ifMessage) && ifMessage !== '' ? `,message:${issueMessage(ifMessage, 'issue')}` : ''
   const thenOverride =
-    thenMessage !== undefined && thenMessage !== ''
+    isPresent(thenMessage) && thenMessage !== ''
       ? `,message:${issueMessage(thenMessage, 'issue')}`
       : ''
   const elseOverride =
-    elseMessage !== undefined && elseMessage !== ''
+    isPresent(elseMessage) && elseMessage !== ''
       ? `,message:${issueMessage(elseMessage, 'issue')}`
       : ''
   // `x-properties-message` overrides the inner issue
@@ -156,21 +154,21 @@ export function object(
     const errorMessageEffective = hasProperties ? errorMessage : undefined
     if (
       !hasStrictAdditional &&
-      (propertiesMessage === undefined || propertiesMessage === '') &&
-      (errorMessageEffective === undefined || errorMessageEffective === '')
+      (!isPresent(propertiesMessage) || propertiesMessage === '') &&
+      (!isPresent(errorMessageEffective) || errorMessageEffective === '')
     ) {
       return ''
     }
     const unrecExpr =
       hasStrictAdditional &&
-      additionalPropertiesMessage !== undefined &&
+      isPresent(additionalPropertiesMessage) &&
       additionalPropertiesMessage !== ''
         ? issueMessage(additionalPropertiesMessage, 'issue')
         : 'undefined'
     const otherExpr =
-      propertiesMessage !== undefined && propertiesMessage !== ''
+      isPresent(propertiesMessage) && propertiesMessage !== ''
         ? issueMessage(propertiesMessage, 'issue')
-        : errorMessageEffective !== undefined && errorMessageEffective !== ''
+        : isPresent(errorMessageEffective) && errorMessageEffective !== ''
           ? issueMessage(errorMessageEffective, 'issue')
           : 'undefined'
     return `,{error:(issue)=>issue.code==='unrecognized_keys'?${unrecExpr}:${otherExpr}}`
@@ -208,7 +206,7 @@ export function object(
       ? `.refine((val)=>Object.keys(val).length<=${schema.maxProperties}${maxErrorArg})`
       : ''
   const propertyNamesMessageField =
-    propertyNamesMessage !== undefined && propertyNamesMessage !== ''
+    isPresent(propertyNamesMessage) && propertyNamesMessage !== ''
       ? `,message:${issueMessage(propertyNamesMessage, "{code:'custom',path:[k],input:o}")}`
       : ''
   const propertyNames =

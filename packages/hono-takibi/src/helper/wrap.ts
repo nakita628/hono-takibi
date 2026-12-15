@@ -591,7 +591,7 @@ function makeSerializedParam(param: Parameter) {
             ? `"examples":${makeExamples(mediaExamples)}`
             : undefined
           const mediaEntries =
-            examplesEntry !== undefined && examplesEntry !== ''
+            isPresent(examplesEntry) && examplesEntry !== ''
               ? [...restEntries, examplesEntry]
               : restEntries
           return `${JSON.stringify(mediaType)}:{${mediaEntries.join(',')}}`
@@ -1378,9 +1378,7 @@ export function wrap(
           ...timeMetaProps,
           ...bigintMetaProps,
           ...patternMetaProps,
-          openapiSchemaBody !== undefined &&
-          openapiSchemaBody !== '' &&
-          openapiSchemaBody.length > 0
+          isPresent(openapiSchemaBody) && openapiSchemaBody !== '' && openapiSchemaBody.length > 0
             ? openapiSchemaBody
             : undefined,
         ]

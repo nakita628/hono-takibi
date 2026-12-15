@@ -33,7 +33,7 @@ export function zodType(
     (!isPresent(schema.properties) || Object.keys(schema.properties).length === 0)
   // Use inline index signature for record-like types in cyclic groups to avoid TS2456
   // TypeScript doesn't allow Record<string,T> in cyclic type references
-  if (cyclicGroup !== undefined && cyclicGroup.size > 0 && isRecordLike) {
+  if (isPresent(cyclicGroup) && cyclicGroup.size > 0 && isRecordLike) {
     // `additionalProperties: true` is `z.looseObject({})`, whose values are `unknown`; a
     // record of records would say the values are objects (#379).
     const valueType =

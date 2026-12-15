@@ -134,7 +134,7 @@ function makePickAllBodyInfo(componentsRequestBodies: { readonly [k: string]: un
     const requestBody = operation.requestBody
     if (!isRecord(requestBody)) return undefined
     const refName = refRequestBodyName(requestBody)
-    if (refName !== undefined && refName !== '') {
+    if (isPresent(refName) && refName !== '') {
       const resolved = componentsRequestBodies[refName]
       if (isRecord(resolved) && isRecord(resolved.content)) {
         return pickAllBodyInfoFromContent(resolved.content)

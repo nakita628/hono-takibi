@@ -1,5 +1,6 @@
 import path from 'node:path'
 
+import { isPresent } from '../guard/index.js'
 import { ensureSuffix, renderNamedImport } from '../utils/index.js'
 import { toIdentifierPascalCase } from './identifier.js'
 
@@ -68,7 +69,7 @@ const SCAN = new RegExp(
 function classifyRef(name: string) {
   return COMPONENT_SUFFIXES.reduce<readonly [string, string] | undefined>(
     (best, entry) =>
-      name.endsWith(entry[1]) && (best === undefined || entry[1].length > best[1].length)
+      name.endsWith(entry[1]) && (!isPresent(best) || entry[1].length > best[1].length)
         ? entry
         : best,
     undefined,
@@ -95,7 +96,7 @@ export function makeImports(
     const target = components?.[k]
     return (
       target?.specifier?.(fromFile) ??
-      (target !== undefined ? makeModuleSpec(fromFile, target) : `${fallbackPrefix}/${k}`)
+      (isPresent(target) ? makeModuleSpec(fromFile, target) : `${fallbackPrefix}/${k}`)
     )
   }
   const defined = new Set(
@@ -105,7 +106,7 @@ export function makeImports(
     .filter((name): name is string => Boolean(name) && !defined.has(name))
     .reduce<ReadonlyMap<string, ReadonlySet<string>>>((acc, name) => {
       const kind = classifyRef(name)
-      if (kind === undefined || kind === '') return acc
+      if (!isPresent(kind) || kind === '') return acc
       return new Map(acc).set(kind, new Set([...(acc.get(kind) ?? []), name]))
     }, new Map())
   const needsCreateRoute = code.includes('createRoute(')
@@ -120,7 +121,7 @@ export function makeImports(
   // of scan-encounter order which varies with source layout.
   const componentImports = COMPONENT_SUFFIXES.flatMap(([kind]) => {
     const names = grouped.get(kind)
-    return names !== undefined ? [renderNamedImport([...names].toSorted(), resolvePath(kind))] : []
+    return isPresent(names) ? [renderNamedImport([...names].toSorted(), resolvePath(kind))] : []
   })
   return [honoLine, ...componentImports, '\n', code, ''].filter(Boolean).join('\n')
 }

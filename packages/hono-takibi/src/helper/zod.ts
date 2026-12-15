@@ -1727,7 +1727,7 @@ function collectBranchBody(
     return collectBranchBody(target, recurse, schemas, new Set([...reading, sub.$ref]), parse)
   }
   const branchStmts = (branches: readonly Schema[] | undefined) =>
-    branches !== undefined
+    isPresent(branches)
       ? branches
           .map((branch) =>
             conditionalBranchStmt(branch, recurse, schemas, reading, undefined, parse),
@@ -1787,7 +1787,7 @@ function makeUnevaluatedEvaluationStmts(
   parse: Parse = parseSync,
 ) {
   const branchStmts = (branches: readonly Schema[] | undefined, countVar?: string) =>
-    branches !== undefined
+    isPresent(branches)
       ? branches
           .map((sub) => conditionalBranchStmt(sub, recurse, schemas, undefined, countVar, parse))
           .filter((s): s is string => s !== undefined)
@@ -1953,9 +1953,9 @@ export function makeBoundErrorArgs(
   const exclusiveMessage =
     schema[bound === 'minimum' ? 'x-exclusiveMinimum-message' : 'x-exclusiveMaximum-message'] ??
     errorMessage
-  const arg = message !== undefined && message !== '' ? error(message) : ''
+  const arg = isPresent(message) && message !== '' ? error(message) : ''
   const exclusiveArg =
-    exclusiveMessage !== undefined && exclusiveMessage !== '' ? error(exclusiveMessage) : ''
+    isPresent(exclusiveMessage) && exclusiveMessage !== '' ? error(exclusiveMessage) : ''
   return {
     arg,
     part: arg ? `,${arg}` : '',

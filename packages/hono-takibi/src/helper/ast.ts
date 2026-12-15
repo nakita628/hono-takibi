@@ -1,7 +1,7 @@
 import type { Node, Program, Statement } from 'oxc-parser'
 
 import { zodToOpenAPI } from '../generator/zod-to-openapi/index.js'
-import { isRecord, isSchemaArray } from '../guard/index.js'
+import { isRecord, isSchemaArray, isPresent } from '../guard/index.js'
 import type { OpenAPI, Schema } from '../openapi/index.js'
 import { cyclicNodes, decodePercent, ensureSuffix } from '../utils/index.js'
 import { discriminatedBranches } from './discriminator.js'
@@ -326,11 +326,11 @@ function topoSort(
   const visit = (key: string): void => {
     if (perm.has(key) || visiting.has(key)) return
     const decl = map.get(key)
-    if (decl === undefined) return
+    if (!isPresent(decl)) return
     visiting.add(key)
     for (const ref of decl.refs) {
       const found = findByName(ref)
-      if (found !== undefined) visit(makeKey(found.kind, found.name))
+      if (isPresent(found)) visit(makeKey(found.kind, found.name))
     }
     visiting.delete(key)
     perm.add(key)

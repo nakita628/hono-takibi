@@ -35,8 +35,7 @@ export function _enum(schema: Schema) {
     (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint')
   const enumMessage = schema['x-enum-message']
   const errorMessage = enumMessage ?? schema['x-error-message']
-  const errorArg =
-    errorMessage !== undefined && errorMessage !== '' ? `,${error(errorMessage)}` : ''
+  const errorArg = isPresent(errorMessage) && errorMessage !== '' ? `,${error(errorMessage)}` : ''
   // Outer literal — used when the literal is the entire schema output.
   const outerLit = (v: unknown, suffix?: string): string => {
     const arg = suffix ?? errorArg

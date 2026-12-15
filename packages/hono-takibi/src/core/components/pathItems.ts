@@ -26,7 +26,7 @@ export function pathItems(
   readonly?: boolean,
 ) {
   return Effect.gen(function* () {
-    if (pathItemsConfig?.output === undefined || pathItemsConfig.output === '') {
+    if (!isPresent(pathItemsConfig?.output) || pathItemsConfig.output === '') {
       return yield* new GenerateError({ message: 'pathItems.output is required' })
     }
     if (!isPresent(components.pathItems)) {

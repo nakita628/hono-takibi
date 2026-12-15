@@ -8,7 +8,7 @@ import { fmt } from '../format/index.js'
 // Test code generation is deprecated: hono-takibi no longer generates test files.
 // import { makeHandlerTestCode, makeHandlerTestContext } from '../generator/test/index.js'
 import { defineEntries } from '../generator/zod-openapi-hono/openapi/define/index.js'
-import { isHttpMethod, isOperation } from '../guard/index.js'
+import { isHttpMethod, isOperation, isPresent } from '../guard/index.js'
 import {
   collectExportedNames,
   collectInlineRouteNames,
@@ -219,7 +219,7 @@ function resolveHandlerFileName(
   },
 ) {
   const located = existing.locations.get(key)
-  if (located !== undefined) return located
+  if (isPresent(located)) return located
   if (existing.fileNames.includes(expected)) return expected
   const name = handlerNameOf(expected).toLowerCase()
   return existing.fileNames.find((file) => handlerNameOf(file).toLowerCase() === name) ?? expected
@@ -260,7 +260,7 @@ function makePaths(output: string, pathAlias: string | undefined, routeImport?: 
   const aliasPrefix = pathAlias?.endsWith('/') === true ? pathAlias.slice(0, -1) : pathAlias
   const importFrom =
     routeImport ??
-    (aliasPrefix !== undefined && aliasPrefix !== ''
+    (isPresent(aliasPrefix) && aliasPrefix !== ''
       ? `${aliasPrefix}/${routeModuleName}`
       : `../${routeModuleName}`)
   // const testImportFrom = aliasPrefix ?? '..'
@@ -362,7 +362,7 @@ function makeMergedHandlers<
 
   for (const handler of handlers) {
     const existing = handlerMap.get(handler.fileName)
-    if (existing !== undefined) {
+    if (isPresent(existing)) {
       handlerMap.set(handler.fileName, {
         ...handler,
         contents: [...existing.contents, ...handler.contents],
@@ -681,7 +681,7 @@ export function defineOpenAPIRouteHandler(
       ? dirname(componentsOutput)
       : componentsOutput.replace(/\.ts$/u, '')
     const componentsImport =
-      aliasPrefix !== undefined && aliasPrefix !== ''
+      isPresent(aliasPrefix) && aliasPrefix !== ''
         ? `${aliasPrefix}/${relative(baseDir, componentsModulePath).replaceAll('\\', '/')}`
         : undefined
     const componentsMap = Object.fromEntries(

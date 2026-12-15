@@ -393,7 +393,7 @@ function makeResolvedParameter(parameter: unknown, components: Components | unde
   ) {
     const refName = parameter.$ref.split('/').at(-1)
     const resolved =
-      refName !== undefined && refName !== '' ? components.parameters[refName] : undefined
+      isPresent(refName) && refName !== '' ? components.parameters[refName] : undefined
     return isPresent(resolved) && isParameter(resolved) ? resolved : undefined
   }
   return undefined
@@ -405,7 +405,7 @@ function makeResolvedRequestBody(requestBody: unknown, components: Components | 
   if (isStringRef(requestBody) && isPresent(components?.requestBodies)) {
     const refName = requestBody.$ref.split('/').at(-1)
     const resolved =
-      refName !== undefined && refName !== '' ? components.requestBodies[refName] : undefined
+      isPresent(refName) && refName !== '' ? components.requestBodies[refName] : undefined
     return isPresent(resolved) && isRequestBody(resolved) ? resolved : undefined
   }
   return undefined
@@ -415,7 +415,7 @@ function makeResolvedResponse(response: Responses, components: Components | unde
   if (isPresent(response.$ref) && isPresent(components?.responses)) {
     const refName = response.$ref.split('/').at(-1)
     const resolved =
-      refName !== undefined && refName !== '' ? components.responses[refName] : undefined
+      isPresent(refName) && refName !== '' ? components.responses[refName] : undefined
     return resolved ?? response
   }
   return response
@@ -424,11 +424,7 @@ function makeResolvedResponse(response: Responses, components: Components | unde
 function makeParameterSchema(parameter: Parameter) {
   if (isPresent(parameter.content)) {
     const firstKey = Object.keys(parameter.content)[0]
-    if (
-      firstKey !== undefined &&
-      firstKey !== '' &&
-      isPresent(parameter.content[firstKey]?.schema)
-    ) {
+    if (isPresent(firstKey) && firstKey !== '' && isPresent(parameter.content[firstKey]?.schema)) {
       return parameter.content[firstKey].schema
     }
   }
@@ -477,7 +473,7 @@ function makeRefTypeString(ref: string, aliases: Aliases) {
   const parts = ref.split('/')
   const componentType = parts[2]
   const refName = parts.at(-1)
-  if (refName === undefined || refName === '') return 'unknown'
+  if (!isPresent(refName) || refName === '') return 'unknown'
   if (componentType === 'schemas' && isPresent(components.schemas)) {
     const schema = components.schemas[refName]
     return isPresent(schema) ? aliasOf(refName, schema, aliases) : 'unknown'

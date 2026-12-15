@@ -42,7 +42,7 @@ import { inlineWireRefs, isEmptyAbsent, WIRE_FORM, makeWireGather, wireObject } 
 
 export function makeRef($ref: string) {
   const rawRef = $ref.split('/').at(-1)
-  if (rawRef === undefined || rawRef === '') return 'Schema'
+  if (!isPresent(rawRef) || rawRef === '') return 'Schema'
   const decodedRef = decodePercent(rawRef)
   const section = COMPONENT_NAMES.find((name) => $ref.startsWith(COMPONENT_REF_PREFIX[name]))
   const suffix = section === undefined ? 'Schema' : COMPONENT_SUFFIXES[section]
@@ -413,7 +413,7 @@ export function makeMedia(
       : undefined,
     media.example !== undefined ? `example:${JSON.stringify(media.example)}` : undefined,
     isPresent(media.examples) ? `examples:${makeExamples(media.examples)}` : undefined,
-    encodingCode !== undefined && encodingCode !== '' ? `encoding:{${encodingCode}}` : undefined,
+    isPresent(encodingCode) && encodingCode !== '' ? `encoding:{${encodingCode}}` : undefined,
     isPresent(media.prefixEncoding)
       ? `prefixEncoding:{${makeEncoding(media.prefixEncoding, readonly)}}`
       : undefined,
@@ -445,10 +445,8 @@ export function makeEncoding(encoding: Encoding, readonly?: boolean): string {
     isPresent(encoding.contentType) && encoding.contentType !== ''
       ? `contentType:${JSON.stringify(encoding.contentType)}`
       : undefined,
-    headersCode !== undefined && headersCode !== '' ? `headers:{${headersCode}}` : undefined,
-    nestedEncoding !== undefined && nestedEncoding !== ''
-      ? `encoding:{${nestedEncoding}}`
-      : undefined,
+    isPresent(headersCode) && headersCode !== '' ? `headers:{${headersCode}}` : undefined,
+    isPresent(nestedEncoding) && nestedEncoding !== '' ? `encoding:{${nestedEncoding}}` : undefined,
     isPresent(encoding.prefixEncoding)
       ? `prefixEncoding:{${makeEncoding(encoding.prefixEncoding, readonly)}}`
       : undefined,
@@ -467,7 +465,7 @@ export function makeRequest(
   schemas?: { readonly [k: string]: Schema },
 ) {
   const result = [
-    parameters !== undefined && parameters.length > 0
+    isPresent(parameters) && parameters.length > 0
       ? makeRequestParams(parameters, readonly, schemas)
       : undefined,
     (isPresent(requestBody) && '$ref' in requestBody && requestBody.$ref) ||
@@ -696,7 +694,7 @@ export function makePathItem(pathItem: PathItem) {
     isPresent(pathItem.patch) ? `patch:${makeOperation(pathItem.patch)}` : undefined,
     isPresent(pathItem.trace) ? `trace:${makeOperation(pathItem.trace)}` : undefined,
     isPresent(pathItem.query) ? `query:${makeOperation(pathItem.query)}` : undefined,
-    additionalOperationsCode !== undefined && additionalOperationsCode !== ''
+    isPresent(additionalOperationsCode) && additionalOperationsCode !== ''
       ? `additionalOperations:{${additionalOperationsCode}}`
       : undefined,
     isPresent(pathItem.servers) ? `servers:${JSON.stringify(pathItem.servers)}` : undefined,
@@ -738,7 +736,7 @@ export function makeRouteProperties(
     isPresent(operation.operationId) && operation.operationId !== ''
       ? `operationId:${JSON.stringify(operation.operationId)}`
       : undefined,
-    request !== undefined && request !== '' ? `request:${request}` : undefined,
+    isPresent(request) && request !== '' ? `request:${request}` : undefined,
     isPresent(operation.responses)
       ? `responses:${makeOperationResponses(operation.responses, readonly, schemas)}`
       : undefined,
@@ -764,7 +762,7 @@ export function resolveParameter(openapi: OpenAPI) {
   return (parameter: Parameter | { readonly $ref?: string }): Parameter | undefined => {
     if ('name' in parameter && 'in' in parameter) return parameter
     const ref = '$ref' in parameter ? parameter.$ref : undefined
-    if (ref === undefined || ref === '' || !isParameterRef(ref)) return undefined
+    if (!isPresent(ref) || ref === '' || !isParameterRef(ref)) return undefined
     const resolved = openapi.components?.parameters?.[ref.slice(ref.lastIndexOf('/') + 1)]
     if (!isPresent(resolved)) return undefined
     return { ...resolved, $ref: ref }

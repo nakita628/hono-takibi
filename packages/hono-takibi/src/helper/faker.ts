@@ -480,7 +480,7 @@ function containsRecursion(value: string) {
 }
 
 function recursiveCall(schema: Schema, recursive: ReadonlySet<string> | undefined) {
-  if (!(isPresent(schema.$ref) && recursive !== undefined)) return undefined
+  if (!(isPresent(schema.$ref) && isPresent(recursive))) return undefined
   const refName = schema.$ref.split('/').at(-1)
   return refName !== undefined && recursive.has(refName)
     ? `${mockFunctionName(refName)}(depth + 1)`
@@ -506,7 +506,7 @@ export function mockFunctionSignature(refName: string, isRecursive: boolean) {
 function resolveRef(schema: Schema, schemas: { readonly [k: string]: Schema } | undefined) {
   if (!isPresent(schema.$ref)) return schema
   const name = schema.$ref.split('/').at(-1)
-  const resolved = name !== undefined && name !== '' ? schemas?.[name] : undefined
+  const resolved = isPresent(name) && name !== '' ? schemas?.[name] : undefined
   return resolved ?? schema
 }
 
@@ -732,7 +732,7 @@ function schemaValue(
     if (call !== undefined) return `(depth < ${MAX_RECURSION_DEPTH} ? ${call} : undefined)`
     // An empty trailing segment falls back too.
     const last = schema.$ref.split('/').pop()
-    const refName = last === undefined || last === '' ? 'unknown' : last
+    const refName = !isPresent(last) || last === '' ? 'unknown' : last
     return `${mockFunctionName(refName)}()`
   }
   // `properties` with no `type` is an object, as the Zod output reads it (#606). A union
@@ -914,7 +914,7 @@ function schemaValue(
       : isPresent(schema.anyOf) && schema.anyOf.length > 0
         ? schema.anyOf
         : undefined
-  if (union !== undefined) {
+  if (isPresent(union)) {
     const variants = union.map((s) => ({
       call: recursiveCall(s, options.recursive),
       value: schemaToFaker(s, propertyName, options),
@@ -944,7 +944,7 @@ function schemaValue(
       : undefined
   const formatHint =
     boundedHint ?? (schema.format ? lookup(FORMAT_TO_FAKER, schema.format) : undefined)
-  if (formatHint !== undefined && formatHint !== '' && isHintCompatible(type, formatHint)) {
+  if (isPresent(formatHint) && formatHint !== '' && isHintCompatible(type, formatHint)) {
     return formatHint
   }
   // A property-name hint is a guess; the declared `type` and explicit string
@@ -953,8 +953,8 @@ function schemaValue(
   // `integer`, or a `pattern`-violating string — 422 in the host app), so such
   // schemas fall through to the type/constraint-aware branches below.
   const nameHint =
-    propertyName !== undefined && propertyName !== '' ? propertyNameHint(propertyName) : undefined
-  if (nameHint !== undefined && nameHint !== '' && isHintCompatible(type, nameHint)) {
+    isPresent(propertyName) && propertyName !== '' ? propertyNameHint(propertyName) : undefined
+  if (isPresent(nameHint) && nameHint !== '' && isHintCompatible(type, nameHint)) {
     const hasStringConstraint =
       schema.pattern !== undefined ||
       schema.minLength !== undefined ||
@@ -994,7 +994,7 @@ function schemaValue(
 export function getNonExistentValue(schema?: Schema, schemas?: { readonly [k: string]: Schema }) {
   if (!isPresent(schema)) return '__non_existent__'
   const resolved =
-    isPresent(schema.$ref) && schemas !== undefined
+    isPresent(schema.$ref) && isPresent(schemas)
       ? (schemas[schema.$ref.replace(COMPONENT_REF_PREFIX.schemas, '')] ?? schema)
       : schema
   const types = normalizeTypes(resolved.type)

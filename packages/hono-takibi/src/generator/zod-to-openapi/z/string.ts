@@ -88,7 +88,7 @@ function makeFormatOptions(schema: Schema): readonly string[] {
       const regex = schema['x-emailRegex']
       const preset = schema['x-emailPattern']
       return [
-        regex !== undefined && regex !== ''
+        isPresent(regex) && regex !== ''
           ? `pattern:/${escapeRegexLiteral(regex)}/`
           : preset && Object.hasOwn(EMAIL_PATTERN_PRESET, preset)
             ? `pattern:z.regexes.${EMAIL_PATTERN_PRESET[preset]}`
@@ -159,9 +159,7 @@ export function string(
     const opts = [
       enc ? `enc:${JSON.stringify(enc)}` : undefined,
       // `error(...)` returns `{error:...}`; strip the braces to merge it into the options object
-      errorMessage !== undefined && errorMessage !== ''
-        ? error(errorMessage).slice(1, -1)
-        : undefined,
+      isPresent(errorMessage) && errorMessage !== '' ? error(errorMessage).slice(1, -1) : undefined,
     ].filter((v) => v !== undefined)
     const optsStr = opts.length > 0 ? `,{${opts.join(',')}}` : ''
     return `z.hash(${JSON.stringify(algo)}${optsStr})`
@@ -171,7 +169,7 @@ export function string(
   // value. The user-supplied string (complete `z.codec(...)` expression)
   // replaces the base schema verbatim.
   const codec = schema['x-codec']
-  if (codec !== undefined && !coerce && (hashBase === undefined || hashBase === '')) {
+  if (codec !== undefined && !coerce && (!isPresent(hashBase) || hashBase === '')) {
     return codec
   }
 
@@ -184,7 +182,7 @@ export function string(
   const contentSchema = schema.contentSchema
   if (
     (enc !== undefined || mediaType !== undefined || contentSchema !== undefined) &&
-    (hashBase === undefined || hashBase === '') &&
+    (!isPresent(hashBase) || hashBase === '') &&
     !isBinaryFile(schema)
   ) {
     const baseStr = (() => {
@@ -199,7 +197,7 @@ export function string(
     // 0x89 expands to 0xC2 0x89). JSON families round-trip through
     // JSON.parse with a guarded try/catch so syntax errors surface as
     // Zod issues instead of uncaught exceptions.
-    const mt = mediaType !== undefined && mediaType !== '' ? mediaType.toLowerCase() : ''
+    const mt = isPresent(mediaType) && mediaType !== '' ? mediaType.toLowerCase() : ''
     const isBinary = /^(image|audio|video)\//u.test(mt) || mt === OCTET_STREAM_MEDIA_TYPE
     const isJson = mt.length > 0 && mt.includes('json')
     const isEncoded = enc === 'base64' || enc === 'base64url'
@@ -210,7 +208,7 @@ export function string(
     // issue rather than an uncaught throw at safeParse time.
     const jsonParseStep = (textExpr: string) => {
       const issueExpr =
-        errorMessage !== undefined && errorMessage !== ''
+        isPresent(errorMessage) && errorMessage !== ''
           ? `{code:"custom",message:${issueMessage(errorMessage, '{code:"custom",path:[],input:val}')},params:{cause:err instanceof Error?err.message:String(err)}}`
           : '{code:"custom",params:{cause:err instanceof Error?err.message:String(err)}}'
       return `.transform((val,ctx)=>{try{return JSON.parse(${textExpr})}catch(err){ctx.addIssue(${issueExpr});return z.NEVER}})`
@@ -253,15 +251,15 @@ export function string(
     schema.format && Object.hasOwn(FORMAT_STRING, schema.format)
       ? FORMAT_STRING[schema.format]
       : undefined
-  const isTransformFormat = schema.format !== undefined && TRANSFORM_FORMATS.has(schema.format)
-  const isValidationFormat = format !== undefined && format !== '' && !isTransformFormat
+  const isTransformFormat = isPresent(schema.format) && TRANSFORM_FORMATS.has(schema.format)
+  const isValidationFormat = isPresent(format) && format !== '' && !isTransformFormat
   // Transform extensions applied as pre-validation when paired with a
   // validation format (e.g. email, uuid). Otherwise they chain after the base.
   const trimX = schema['x-trim'] === true
   const lowerX = schema['x-toLowerCase'] === true
   const upperX = schema['x-toUpperCase'] === true
   const normalizeX = schema['x-normalize']
-  const hasPreTransform = trimX || lowerX || upperX || normalizeX !== undefined
+  const hasPreTransform = trimX || lowerX || upperX || isPresent(normalizeX)
   // For validation formats (e.g. `email`), transforms must wrap via `.pipe()`
   // so they apply before the format's own check. For plain `z.string()` chains
   // (no format), transforms are inserted before refinements in the method
@@ -269,11 +267,11 @@ export function string(
   const usePipe = isValidationFormat && hasPreTransform && !coerce
 
   const makeValidationBase = (): string => {
-    if (hashBase !== undefined && hashBase !== '') return hashBase
+    if (isPresent(hashBase) && hashBase !== '') return hashBase
     if (coerce && schema.format && DATE_FORMATS.has(schema.format)) {
       return baseErrorArg ? `z.coerce.date(${baseErrorArg})` : 'z.coerce.date()'
     }
-    if (format === undefined || format === '') {
+    if (!isPresent(format) || format === '') {
       if (coerce) return baseErrorArg ? `z.coerce.string(${baseErrorArg})` : 'z.coerce.string()'
       return baseErrorArg ? `z.string(${baseErrorArg})` : 'z.string()'
     }
@@ -282,7 +280,7 @@ export function string(
     if (isOffsetTime(schema)) {
       const pattern = offsetTimePattern(schema['x-isoPrecision'])
       const message =
-        errorMessage !== undefined && errorMessage !== '' ? `,${error(errorMessage)}` : ''
+        isPresent(errorMessage) && errorMessage !== '' ? `,${error(errorMessage)}` : ''
       return `z.string(${baseErrorArg}).regex(/${pattern}/${message})`
     }
     // `z.trim()` / `z.toLowerCase()` / `z.toUpperCase()` are checks, not schemas — they
@@ -320,26 +318,25 @@ export function string(
   // need an explicit fallback to honor the contract in openapi/index.ts.
   const patternMessage = schema['x-pattern-message'] ?? errorMessage
   const patternMessagePart =
-    patternMessage !== undefined && patternMessage !== '' ? `,${error(patternMessage)}` : ''
+    isPresent(patternMessage) && patternMessage !== '' ? `,${error(patternMessage)}` : ''
   // A pattern no JavaScript literal can stand for is left to the document (`wrap` keeps it
   // in `.openapi({pattern})`) rather than written into one that does not parse.
   // `z.file()` has no `.regex()`: a pattern on a binary string describes the encoded text,
   // which the file is not (#413); `wrap` keeps it in the document.
   const literal =
     schema.pattern === undefined || isBinaryFile(schema) ? undefined : regexLiteral(schema.pattern)
-  const pattern =
-    literal !== undefined
-      ? `.regex(/${escapeRegexLiteral(literal.source)}/${literal.flags}${patternMessagePart})`
-      : undefined
+  const pattern = isPresent(literal)
+    ? `.regex(/${escapeRegexLiteral(literal.source)}/${literal.flags}${patternMessagePart})`
+    : undefined
   const lengthMessage = schema['x-length-message'] ?? errorMessage
   const lengthMessagePart =
-    lengthMessage !== undefined && lengthMessage !== '' ? `,${error(lengthMessage)}` : ''
+    isPresent(lengthMessage) && lengthMessage !== '' ? `,${error(lengthMessage)}` : ''
   const minLengthMessage = schema['x-minLength-message'] ?? errorMessage
   const minLengthMessagePart =
-    minLengthMessage !== undefined && minLengthMessage !== '' ? `,${error(minLengthMessage)}` : ''
+    isPresent(minLengthMessage) && minLengthMessage !== '' ? `,${error(minLengthMessage)}` : ''
   const maxLengthMessage = schema['x-maxLength-message'] ?? errorMessage
   const maxLengthMessagePart =
-    maxLengthMessage !== undefined && maxLengthMessage !== '' ? `,${error(maxLengthMessage)}` : ''
+    isPresent(maxLengthMessage) && maxLengthMessage !== '' ? `,${error(maxLengthMessage)}` : ''
   const isFixedLength =
     schema.minLength !== undefined &&
     schema.maxLength !== undefined &&
@@ -349,7 +346,7 @@ export function string(
   const mimeTypes = isBinaryFile(schema) ? fileMimeTypes(schema) : undefined
   const mimeMessage = schema['x-contentMediaType-message'] ?? errorMessage
   const mimeMessagePart =
-    mimeMessage !== undefined && mimeMessage !== '' ? `,${error(mimeMessage)}` : ''
+    isPresent(mimeMessage) && mimeMessage !== '' ? `,${error(mimeMessage)}` : ''
   const mime =
     mimeTypes === undefined
       ? undefined
