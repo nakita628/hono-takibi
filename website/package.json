@@ -9,7 +9,7 @@
     "build": "NODE_OPTIONS=--max-old-space-size=2560 vitepress build",
     "preview": "vitepress preview",
     "test:e2e": "playwright test",
-    "deploy": "pnpm build && wrangler deploy"
+    "deploy": "pnpm build && cf deploy .vitepress/dist"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
@@ -35,6 +35,7 @@
     "@typespec/streams": "catalog:",
     "@typespec/versioning": "catalog:",
     "@typespec/xml": "catalog:",
+    "cf": "catalog:",
     "hono": "catalog:",
     "hono-takibi": "workspace:*",
     "js-yaml": "^5.5.0",
@@ -48,7 +49,6 @@
     "vitepress": "2.0.0-alpha.21",
     "vitepress-plugin-group-icons": "^1.8.1",
     "vue": "^3.5.45",
-    "wrangler": "catalog:",
     "zod": "catalog:"
   }
 }

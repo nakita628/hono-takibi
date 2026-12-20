@@ -57,6 +57,10 @@
       },
     },
     "website": {
+      "entry": [
+        // Read by the `cf` CLI.
+        "cloudflare.config.ts",
+      ],
       "ignoreDependencies": [
         // The browser builds of oxc-parser / oxc-transform import these bindings without
         // listing them (see pnpm-workspace.yaml).
