@@ -115,4 +115,4 @@ export const HTTP_METHODS = [
  * `JSON.stringify` would otherwise throw on.
  */
 export const CANONICAL_JSON_REPLACER =
-  "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"
+  "(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"

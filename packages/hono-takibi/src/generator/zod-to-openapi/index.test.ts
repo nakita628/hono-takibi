@@ -17190,7 +17190,7 @@ describe('an x-*-message written as an arrow function (#601)', () => {
 describe('an object as a value of enum, and of the const / enum of a not (#604)', () => {
   // The replacer the comparison hands `JSON.stringify`: keys in one order, a bigint as a number.
   const canonical =
-    "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"
+    "(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"
 
   it.concurrent('compares an object whatever the order of its keys', () => {
     const member = zodToOpenAPI({ type: 'object', enum: [{ b: 2, a: 1 }] } as unknown as Schema)
@@ -18152,7 +18152,7 @@ describe('a typed object beside not keeps required, and the not sees the undecla
   }
   const base = 'z.object({a:z.string()}).openapi({"required":["a"]})'
   const sorted =
-    "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"
+    "(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"
 
   it.concurrent('a not that requires an undeclared key excludes the object that has it', () => {
     const code = zodToOpenAPI({ ...object, not: { required: ['z'] } })
@@ -18230,7 +18230,7 @@ describe('a typed array beside not sees the undeclared keys of its items (#676)'
   }
   const base = 'z.array(z.object({a:z.string().exactOptional()}).openapi({"required":[]}))'
   const sorted =
-    "(_,v)=>typeof v==='bigint'?Number(v):typeof v==='object'&&v!==null&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v"
+    "(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"
   const containsZ = `z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){{const m=val.filter((i)=>z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(!Object.hasOwn(val,"z")){ctx.addIssue({code:'custom'})}}}).openapi({"required":["z"]}).safeParse(i).success).length;if(m<1){ctx.addIssue({code:'custom'})}}}})`
 
   it.concurrent('a not about an undeclared key of an item excludes the array that has it', () => {
