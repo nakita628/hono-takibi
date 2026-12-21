@@ -981,6 +981,44 @@ export default defineConfig({
         },
       },
       {
+        files: ['src/generator/zod-to-openapi/index.ts', 'src/generator/zod-to-openapi/z/**'],
+        // The tests beside the emitters keep every rule: an override that names them here
+        // would turn `unicorn/consistent-function-scoping` off for them as well.
+        excludeFiles: ['**/*.test.ts'],
+        rules: {
+          // Purpose: a module of the schema emitter is one function, the one it exports. What
+          //          the function needs, a table or a step, is written inside it: the module
+          //          is read from its signature down, and nothing beside the function grows
+          //          into a second one. A barrel only re-exports, so it stays as it is.
+          // NG:      const FORMAT_STRING = { email: 'email()' }
+          //          export function string(schema: Schema) { ... }
+          // NG:      function offsetTimePattern(precision: number) { ... }
+          //          export function string(schema: Schema) { ... }
+          // NG:      export function string(schema: Schema) { ... }
+          //          export function text(schema: Schema) { ... }
+          // OK:      export function string(schema: Schema) {
+          //            const formatString = { email: 'email()' }
+          //            const offsetTimePattern = (precision: number) => `...`
+          //            ...
+          //          }
+          // OK:      export * from './string.js'
+          'custom/single-function-module': 'error',
+          // Purpose: the other half of the same decision. This rule moves a function that
+          //          captures nothing out of the function it is written in, to the module
+          //          level, which `custom/single-function-module` keeps empty.
+          //          What it guards against, a helper built again on every call, was measured:
+          //          tens of nanoseconds a call, about 1% of generating the code of the test
+          //          documents.
+          // NG:      function isStructured(value: unknown) { ... }
+          //          export function zodToOpenAPI(schema: Schema | boolean) { ... }
+          // OK:      export function zodToOpenAPI(schema: Schema | boolean) {
+          //            const isStructured = (value: unknown) => ...
+          //            ...
+          //          }
+          'unicorn/consistent-function-scoping': 'off',
+        },
+      },
+      {
         files: ['src/helper/**'],
         rules: {
           'no-restricted-imports': [

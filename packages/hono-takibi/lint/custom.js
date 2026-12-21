@@ -46,6 +46,11 @@
 //                              `SwaggerParser.bundle()` read it: the call is returned as it is,
 //                              and `parseOpenAPI` is the only function the module declares, so
 //                              no step that rewrites the document can be added there
+//   custom/single-function-module a module of the schema emitter (`zodToOpenAPI` and each
+//                              emitter of `z/`) declares one function, the one it exports. A
+//                              table or a step the function needs is written inside it, so the
+//                              module is read from its signature down and nothing beside the
+//                              function is left to grow into a second one
 //
 // Tests are exempt from the structural rules: a test arranges and asserts imperatively when that
 // is the clearest way to spell the fixture out. `no-partial-assertion` is the one rule that
@@ -806,6 +811,49 @@ export default {
               message:
                 'Return what `SwaggerParser.bundle()` read as it is: `return (await SwaggerParser.bundle(input)) as OpenAPI`. Nothing is called on it and it is bound to no name.',
             })
+          },
+        }
+      },
+    },
+    // Purpose: a module of the schema emitter is one function, the one it exports. What the
+    //          function needs, a table or a step, is written inside it: the module is read
+    //          from its signature down, and nothing beside the function grows into a second one.
+    //          An import and a re-export name another module, so a barrel stays as it is.
+    // NG:      const FORMAT_STRING = { email: 'email()' }
+    //          export function string(schema: Schema) { ... }
+    // NG:      function offsetTimePattern(precision: number) { ... }
+    //          export function string(schema: Schema) { ... }
+    // NG:      export function string(schema: Schema) { ... }
+    //          export function text(schema: Schema) { ... }
+    // OK:      export function string(schema: Schema) {
+    //            const formatString = { email: 'email()' }
+    //            const offsetTimePattern = (precision: number) => `...`
+    //            ...
+    //          }
+    // OK:      export * from './string.js'
+    'single-function-module': {
+      meta: { docs: { description: 'a module declares one function, the one it exports' } },
+      create(context) {
+        return {
+          Program(node) {
+            let hasFunction = false
+            for (const statement of node.body) {
+              // An import and a re-export declare nothing here.
+              if (statement.source) continue
+              if (
+                !hasFunction &&
+                statement.type === 'ExportNamedDeclaration' &&
+                statement.declaration?.type === 'FunctionDeclaration'
+              ) {
+                hasFunction = true
+                continue
+              }
+              context.report({
+                node: statement,
+                message:
+                  'This module declares one function, the one it exports. Write a constant or a helper inside that function and a type in its signature; a second exported function is a module of its own.',
+              })
+            }
           },
         }
       },

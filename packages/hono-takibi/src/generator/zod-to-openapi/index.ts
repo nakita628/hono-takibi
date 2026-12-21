@@ -70,113 +70,6 @@ import {
 // oxlint-disable-next-line import/no-cycle -- the schema emitter and its per-type emitters recurse into each other
 import { _enum, integer, number, object, string } from './z/index.js'
 
-// Wrap an emission with a check on the raw input: the `unevaluatedProperties`
-// check of a union (#466), the sibling shape that could not be distributed
-// (#461), the message and `unevaluatedProperties` of an `allOf`, the
-// `additionalProperties: false` of an intersection operand (#470), the
-// combinators beside the emitted one (#469).
-// `z.preprocess` runs on the raw input — a `.superRefine` on the schema would
-// see the parsed output, from which a stripping object branch had already
-// dropped the keys the check is about — and `@hono/zod-openapi` renders it by
-// its output side, so the generated OpenAPI document keeps the schema (a
-// `z.unknown().check(...).pipe(Schema)` renders by its input side, i.e. `{}`,
-// #479). No issue forwarding is needed: the pipe stops once the preprocess
-// callback adds an issue, and when the check adds none the schema runs and
-// reports its own errors. Returns `zod` unchanged when the check is ''
-// (nothing to check), so schemas without it emit exactly what they did.
-// The `unevaluatedProperties` check itself only reports when the union
-// succeeds — it counts the branch matches its own branch-match `safeParse`
-// calls already decide (see `makeUnevaluatedPropertiesCheck`) — so no
-// separate success-gate parse is needed for it: a gate would re-parse the
-// whole value, and on a recursive schema each level would pay gate + pipe +
-// branch-match, i.e. ~3^depth (#480).
-// `val` is typed as the schema's input type (`z.input<typeof Schema>`) so
-// `z.input` of the wrapped schema stays that type instead of degrading to
-// `unknown` — an untyped callback would make RPC clients lose the request
-// type. The output type is unchanged.
-// A check that parses a schema of the document comes with an asynchronous form
-// (`RawCheck.async`): `safeParse` throws when that schema has an asynchronous
-// refinement, which a `safeParseAsync` of the whole schema would otherwise have
-// handled. The check is then run again, awaited — what it had reported so far is
-// taken back first — and answers with a promise, which only an asynchronous parse
-// reaches. Such a check is a check on a transform that hands its input on, piped into
-// the schema, not a `z.preprocess`: a callback of `z.preprocess` that answers with a
-// promise under a synchronous parse — the sync attempt of a check around this schema —
-// leaves a promise behind that Zod pipes into the schema and that then rejects
-// unhandled; a check that answers with one fails that parse and nothing more. The
-// document renders either by the schema, and `z.input` is the same.
-// `declarations` are statements put before `Schema`: an operand the check parses
-// is declared once and named in both, instead of being built again on every parse.
-function withRawCheck(
-  zod: string,
-  check: string | RawCheck | undefined,
-  declarations: readonly string[] = [],
-): string {
-  const raw = typeof check === 'string' ? { sync: check } : check
-  if (raw === undefined || raw.sync === '') return zod
-  if (raw.async === undefined) {
-    return withRawStatements(zod, `(${raw.sync})(ctx)`, declarations)
-  }
-  return `(()=>{${declarations.join('')}const Schema=${zod};return z.transform((val: z.input<typeof Schema>)=>val).check((ctx: z.core.ParsePayload)=>{const reported=ctx.issues.length;try{return (${raw.sync})(ctx)}catch(error){if(!(error instanceof z.core.$ZodAsyncError))throw error;ctx.issues.length=reported;return (${raw.async})(ctx)}}).pipe(Schema)})()`
-}
-
-// A check of what the schema hands out, as a refinement after it: `(val,ctx)=>`. Like a
-// check on the raw input, one that parses a schema of the document is run again, awaited,
-// when that schema turns out to have an asynchronous refinement. It reports nothing before
-// its last parse, so there is nothing to take back.
-function withOutputCheck(zod: string, check: RawCheck | undefined): string {
-  if (check === undefined) return zod
-  if (check.async === undefined) return `${zod}.superRefine(${check.sync})`
-  return `${zod}.superRefine((val,ctx)=>{try{return (${check.sync})(val,ctx)}catch(error){if(!(error instanceof z.core.$ZodAsyncError))throw error;return (${check.async})(val,ctx)}})`
-}
-
-// The same wrapper around the statements of the callback, which read `ctx` and `Schema`.
-function withRawStatements(
-  zod: string,
-  statements: string,
-  declarations: readonly string[] = [],
-): string {
-  return `(()=>{${declarations.join('')}const Schema=${zod};return z.preprocess((val: z.input<typeof Schema>,ctx)=>{${statements};return val},Schema)})()`
-}
-
-/**
- * Whether a schema is a reference with nothing beside it that constrains a value: the
- * `$ref` alone, or with the annotations `title` and `description`.
- */
-function isAnnotatedRef(schema: Schema): schema is Schema & { readonly $ref: string } {
-  return (
-    typeof schema.$ref === 'string' &&
-    Object.keys(schema).every((key) => key === '$ref' || key === 'title' || key === 'description')
-  )
-}
-
-/** Whether a value is an object or an array: one that `===` compares by reference. */
-function isStructured(value: unknown) {
-  return typeof value === 'object' && value !== null
-}
-
-// The keywords beside a combinator that the document states (#598): those of them a
-// Schema Object has. The check on the raw input holds the others as well.
-const STATED_SIBLING_KEYWORDS = new Set([
-  'minLength',
-  'maxLength',
-  'pattern',
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'multipleOf',
-  'minItems',
-  'maxItems',
-  'uniqueItems',
-  'items',
-  'prefixItems',
-  'minProperties',
-  'maxProperties',
-  'enum',
-  'const',
-])
-
 export function zodToOpenAPI(
   schema: Schema | boolean,
   meta?: {
@@ -283,6 +176,71 @@ export function zodToOpenAPI(
     schema['x-coerce'] !== true
   // The file's `anyOf` of media types is not a combinator (see the `anyOf` path).
   const isMimeAnyOf = isBinaryFile(schema) && hasMimeAlternatives(schema)
+  // Wrap an emission with a check on the raw input: the `unevaluatedProperties`
+  // check of a union (#466), the sibling shape that could not be distributed
+  // (#461), the message and `unevaluatedProperties` of an `allOf`, the
+  // `additionalProperties: false` of an intersection operand (#470), the
+  // combinators beside the emitted one (#469).
+  // `z.preprocess` runs on the raw input — a `.superRefine` on the schema would
+  // see the parsed output, from which a stripping object branch had already
+  // dropped the keys the check is about — and `@hono/zod-openapi` renders it by
+  // its output side, so the generated OpenAPI document keeps the schema (a
+  // `z.unknown().check(...).pipe(Schema)` renders by its input side, i.e. `{}`,
+  // #479). No issue forwarding is needed: the pipe stops once the preprocess
+  // callback adds an issue, and when the check adds none the schema runs and
+  // reports its own errors. Returns `zod` unchanged when the check is ''
+  // (nothing to check), so schemas without it emit exactly what they did.
+  // The `unevaluatedProperties` check itself only reports when the union
+  // succeeds — it counts the branch matches its own branch-match `safeParse`
+  // calls already decide (see `makeUnevaluatedPropertiesCheck`) — so no
+  // separate success-gate parse is needed for it: a gate would re-parse the
+  // whole value, and on a recursive schema each level would pay gate + pipe +
+  // branch-match, i.e. ~3^depth (#480).
+  // `val` is typed as the schema's input type (`z.input<typeof Schema>`) so
+  // `z.input` of the wrapped schema stays that type instead of degrading to
+  // `unknown` — an untyped callback would make RPC clients lose the request
+  // type. The output type is unchanged.
+  // A check that parses a schema of the document comes with an asynchronous form
+  // (`RawCheck.async`): `safeParse` throws when that schema has an asynchronous
+  // refinement, which a `safeParseAsync` of the whole schema would otherwise have
+  // handled. The check is then run again, awaited — what it had reported so far is
+  // taken back first — and answers with a promise, which only an asynchronous parse
+  // reaches. Such a check is a check on a transform that hands its input on, piped into
+  // the schema, not a `z.preprocess`: a callback of `z.preprocess` that answers with a
+  // promise under a synchronous parse — the sync attempt of a check around this schema —
+  // leaves a promise behind that Zod pipes into the schema and that then rejects
+  // unhandled; a check that answers with one fails that parse and nothing more. The
+  // document renders either by the schema, and `z.input` is the same.
+  // `declarations` are statements put before `Schema`: an operand the check parses
+  // is declared once and named in both, instead of being built again on every parse.
+  const withRawCheck = (
+    zod: string,
+    check: string | RawCheck | undefined,
+    declarations: readonly string[] = [],
+  ): string => {
+    const raw = typeof check === 'string' ? { sync: check } : check
+    if (raw === undefined || raw.sync === '') return zod
+    if (raw.async === undefined) {
+      return `(()=>{${declarations.join('')}const Schema=${zod};return z.preprocess((val: z.input<typeof Schema>,ctx)=>{(${raw.sync})(ctx);return val},Schema)})()`
+    }
+    return `(()=>{${declarations.join('')}const Schema=${zod};return z.transform((val: z.input<typeof Schema>)=>val).check((ctx: z.core.ParsePayload)=>{const reported=ctx.issues.length;try{return (${raw.sync})(ctx)}catch(error){if(!(error instanceof z.core.$ZodAsyncError))throw error;ctx.issues.length=reported;return (${raw.async})(ctx)}}).pipe(Schema)})()`
+  }
+  // A check of what the schema hands out, as a refinement after it: `(val,ctx)=>`. Like a
+  // check on the raw input, one that parses a schema of the document is run again, awaited,
+  // when that schema turns out to have an asynchronous refinement. It reports nothing before
+  // its last parse, so there is nothing to take back.
+  const withOutputCheck = (zod: string, check: RawCheck | undefined): string => {
+    if (check === undefined) return zod
+    if (check.async === undefined) return `${zod}.superRefine(${check.sync})`
+    return `${zod}.superRefine((val,ctx)=>{try{return (${check.sync})(val,ctx)}catch(error){if(!(error instanceof z.core.$ZodAsyncError))throw error;return (${check.async})(val,ctx)}})`
+  }
+  // Whether a schema is a reference with nothing beside it that constrains a value: the
+  // `$ref` alone, or with the annotations `title` and `description`.
+  const isAnnotatedRef = (sub: Schema): sub is Schema & { readonly $ref: string } =>
+    typeof sub.$ref === 'string' &&
+    Object.keys(sub).every((key) => key === '$ref' || key === 'title' || key === 'description')
+  // Whether a value is an object or an array: one that `===` compares by reference.
+  const isStructured = (value: unknown) => typeof value === 'object' && value !== null
   // A keyword that is a schema, as the document states it: the one schema of a list.
   const statedSchema = (key: string, value: Schema | boolean | undefined | null) => {
     if (typeof value === 'boolean') return [`${key}:${value}`]
@@ -401,10 +359,31 @@ export function zodToOpenAPI(
       // `.openapi()` as said by the schema, and here nothing in the schema says them.
       const statedKeywords = (() => {
         if (!besideCombinator || keywordCheck === undefined) return []
+        // The keywords beside a combinator that the document states (#598): those of them a
+        // Schema Object has. The check on the raw input holds the others as well.
+        const statedSiblingKeywords = new Set([
+          'minLength',
+          'maxLength',
+          'pattern',
+          'minimum',
+          'maximum',
+          'exclusiveMinimum',
+          'exclusiveMaximum',
+          'multipleOf',
+          'minItems',
+          'maxItems',
+          'uniqueItems',
+          'items',
+          'prefixItems',
+          'minProperties',
+          'maxProperties',
+          'enum',
+          'const',
+        ])
         const literal = schemaList(
           [
             Object.fromEntries(
-              Object.entries(target).filter(([key]) => STATED_SIBLING_KEYWORDS.has(key)),
+              Object.entries(target).filter(([key]) => statedSiblingKeywords.has(key)),
             ),
           ],
           childOptions?.schemas,
