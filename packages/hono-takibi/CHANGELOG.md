@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/nakita628/hono-takibi/compare/v0.36.0...v0.37.0) (2026-12-21)
+
+
+### Features
+
+* **docs:** the docs are formatted with oxfmt, and `file` and a schema emitter module do one thing each ([#739](https://github.com/nakita628/hono-takibi/issues/739)) ([ae0379a](https://github.com/nakita628/hono-takibi/commit/ae0379a82b3a8f2a56b55ca0892b8ea4866f9892))
+
 ## [0.36.0](https://github.com/nakita628/hono-takibi/compare/v0.35.27...v0.36.0) (2026-12-14)
 
 
