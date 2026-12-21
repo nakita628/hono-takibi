@@ -63,14 +63,6 @@ function makeBaseUrl(baseUrl: BaseUrl) {
 
 export type Credentials = 'include' | 'same-origin' | 'omit'
 
-// The second argument of `hc`: `credentials` is written into the file as the one `init` it
-// stands for, and nothing is written without it.
-function makeOptions(credentials: Credentials | undefined) {
-  return credentials === undefined
-    ? ('' as const)
-    : (`,{init:{credentials:${JSON.stringify(credentials)}}}` as const)
-}
-
 /**
  * The typed client, as the `hcWithType` of the Hono guide: the type of the client is
  * declared once, so that it is worked out when this file is compiled and not again by every
@@ -157,7 +149,12 @@ export function client(
           ),
         ] as const)
     const { imports: environment, declaration, url } = makeBaseUrl(baseUrl)
-    const options = makeOptions(credentials)
+    // The second argument of `hc`: `credentials` is written into the file as the one `init`
+    // it stands for, and nothing is written without it.
+    const options =
+      credentials === undefined
+        ? ('' as const)
+        : (`,{init:{credentials:${JSON.stringify(credentials)}}}` as const)
     const own = ownNames(
       apps,
       typeof baseUrl === 'string'

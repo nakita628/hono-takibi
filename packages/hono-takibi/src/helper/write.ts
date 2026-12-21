@@ -23,11 +23,6 @@ type WriteOptions = {
   }
 }
 
-/** oxfmt, keeping the source as-is when it will not parse what we just built. */
-function fmtOrKeep(source: string, write: WriteOptions) {
-  return fmt(source, write.format).pipe(Effect.orElseSucceed(() => source))
-}
-
 /**
  * Writes one generated file: format it, merge it into whatever is already on disk,
  * format the merge, write. `merge` is what decides how hand-written code survives, and
@@ -43,7 +38,9 @@ export function writeMerged(
     const generated = yield* fmt(source, write.format)
     const existing = yield* readFile(filePath)
     const merged = existing !== null ? merge(existing, generated) : generated
-    yield* writeModule(filePath, yield* fmtOrKeep(merged, write), write.importStyle)
+    // oxfmt, keeping the merge as it is when it will not parse what was just built.
+    const formatted = yield* fmt(merged, write.format).pipe(Effect.orElseSucceed(() => merged))
+    yield* writeModule(filePath, formatted, write.importStyle)
   })
 }
 

@@ -141,20 +141,17 @@ function toSingleLine(value: string) {
   return value.replaceAll(/\s+/gu, ' ').trim()
 }
 
-/**
- * Decodes one JSON Pointer segment of a URI fragment: percent-encoding first,
- * then `~1` and `~0` (RFC 6901 §6).
- */
-function decodePointerSegment(segment: string) {
-  return decodePercent(segment).replaceAll('~1', '/').replaceAll('~0', '~')
-}
-
 function pointerSegments(ref: string): readonly string[] | undefined {
   const hash = ref.indexOf('#')
   if (hash === -1) return undefined
   const fragment = ref.slice(hash + 1)
   if (!fragment.startsWith('/')) return undefined
-  return fragment.slice(1).split('/').map(decodePointerSegment)
+  // A JSON Pointer segment of a URI fragment is decoded percent-encoding first, then `~1`
+  // and `~0` (RFC 6901 §6).
+  return fragment
+    .slice(1)
+    .split('/')
+    .map((segment) => decodePercent(segment).replaceAll('~1', '/').replaceAll('~0', '~'))
 }
 
 /**
@@ -326,14 +323,6 @@ function makeFence(content: string, language: string): readonly string[] {
 }
 
 /**
- * `visited` holds the `$ref`s on the current path only, so a schema referenced
- * by two sibling properties is expanded for both while a cycle still stops.
- */
-function withRef(visited: ReadonlySet<string>, ref: string) {
-  return new Set([...visited, ref])
-}
-
-/**
  * Follows `$ref` to the schema it names. Returns `undefined` when the
  * reference is unknown or already on the current path.
  */
@@ -342,7 +331,9 @@ function derefSchema(schema: Schema, doc: OpenAPI, visited: ReadonlySet<string>)
   if (visited.has(schema.$ref)) return undefined
   const resolved = resolveRef(schema.$ref, doc)
   if (!isSchemaLike(resolved)) return undefined
-  return derefSchema(resolved, doc, withRef(visited, schema.$ref))
+  // `visited` holds the `$ref`s on the current path only, so a schema referenced by two
+  // sibling properties is expanded for both while a cycle still stops.
+  return derefSchema(resolved, doc, new Set([...visited, schema.$ref]))
 }
 
 function collectRefs(node: unknown, found: Set<string> = new Set<string>()): ReadonlySet<string> {
@@ -1064,14 +1055,6 @@ function makePathParameterText(parameter: Parameter, value: unknown) {
   return items.join(',')
 }
 
-/**
- * Header parameters named like these are ignored by OpenAPI (§4.8.12.1): the
- * request body, the responses and the security scheme define them instead.
- */
-function isReservedHeader(name: string) {
-  return ['accept', 'content-type', 'authorization'].includes(name.toLowerCase())
-}
-
 type SampleCredentials = {
   readonly headers: readonly string[]
   readonly query: readonly string[]
@@ -1233,8 +1216,14 @@ function makeCodeSample(
     ...(contentType !== undefined && contentType !== '' ? [`Content-Type: ${contentType}`] : []),
     ...(accept !== undefined && accept !== '' ? [`Accept: ${baseMediaType(accept)}`] : []),
     ...credentials.headers,
+    // Header parameters named like these are ignored by OpenAPI (§4.8.12.1): the request
+    // body, the responses and the security scheme define them instead.
     ...params
-      .filter((p) => p.in === 'header' && !isReservedHeader(p.name))
+      .filter(
+        (p) =>
+          p.in === 'header' &&
+          !['accept', 'content-type', 'authorization'].includes(p.name.toLowerCase()),
+      )
       .map(
         (p) =>
           `${p.name}: ${serializeHeaderValue(makeParameterExample(p, doc), p.explode ?? false)}`,

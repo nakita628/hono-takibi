@@ -27,11 +27,6 @@ export function canonicalSpecifier(specifier: string) {
   return bare.replace(/\/index$/u, '')
 }
 
-/** A specifier that already names a file by its extension. */
-function hasExtension(specifier: string) {
-  return /\.[cm]?[jt]sx?$|\.json$/u.test(specifier)
-}
-
 /** The path a specifier in `file` stands for, when it is relative or under the alias. */
 function targetOf(specifier: string, file: string, alias: Alias | undefined) {
   if (specifier === '.' || specifier === '..') return path.resolve(path.dirname(file), specifier)
@@ -75,7 +70,8 @@ export function fullySpecify(code: string, file: string, alias: Alias | undefine
     const edits: { readonly start: number; readonly end: number; readonly text: string }[] = []
     for (const source of sources) {
       const specifier = source.value
-      if (hasExtension(specifier)) continue
+      // A specifier that already names a file by its extension is left as it is.
+      if (/\.[cm]?[jt]sx?$|\.json$/u.test(specifier)) continue
       const target = targetOf(specifier, file, alias)
       if (target === undefined) continue
       const completed = (yield* isFile(`${target}.ts`))

@@ -43,7 +43,10 @@ function undeclaredTemplateParameters(document: OpenAPI): readonly {
 }[] {
   if (!isRecord(document.paths)) return []
   return Object.entries(document.paths).flatMap(([path, entry]) => {
-    const template = templateNames(path)
+    // The names in the template expressions of the path, `id` for `/users/{id}`, each once.
+    const template = [
+      ...new Set([...path.matchAll(/\{([^}]+)\}/gu)].flatMap((match) => match[1] ?? [])),
+    ]
     if (template.length === 0) return []
     const item = resolvedPathItem(entry, document)
     if (item === undefined) return []
@@ -116,11 +119,6 @@ function withAdded(parameters: unknown, names: readonly string[]): readonly unkn
     ...declared,
     ...names.map((name) => ({ name, in: 'path', required: true, schema: { type: 'string' } })),
   ]
-}
-
-/** The names in the template expressions of a path, `id` for `/users/{id}`, each once. */
-function templateNames(path: string): readonly string[] {
-  return [...new Set([...path.matchAll(/\{([^}]+)\}/gu)].flatMap((match) => match[1] ?? []))]
 }
 
 /** The path item of a `paths` entry, a `$ref` into `components.pathItems` resolved as the routes resolve it. */
