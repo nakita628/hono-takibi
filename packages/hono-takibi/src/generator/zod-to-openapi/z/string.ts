@@ -7,142 +7,6 @@ import { escapeRegexLiteral } from '../../../utils/index.js'
 // oxlint-disable-next-line import/no-cycle -- the schema emitter and its per-type emitters recurse into each other
 import { zodToOpenAPI } from '../index.js'
 
-const FORMAT_STRING: { readonly [k: string]: string } = {
-  email: 'email()',
-  uuid: 'uuid()',
-  uuidv4: 'uuidv4()',
-  uuidv6: 'uuidv6()',
-  uuidv7: 'uuidv7()',
-  url: 'url()',
-  uri: 'url()',
-  emoji: 'emoji()',
-  base64: 'base64()',
-  base64url: 'base64url()',
-  hex: 'hex()',
-  jwt: 'jwt()',
-  nanoid: 'nanoid()',
-  cuid: 'cuid()',
-  cuid2: 'cuid2()',
-  ulid: 'ulid()',
-  ipv4: 'ipv4()',
-  ipv6: 'ipv6()',
-  mac: 'mac()',
-  cidrv4: 'cidrv4()',
-  cidrv6: 'cidrv6()',
-  date: 'iso.date()',
-  time: 'iso.time()',
-  'date-time': 'iso.datetime()',
-  duration: 'iso.duration()',
-  binary: 'file()',
-  e164: 'e164()',
-  guid: 'guid()',
-  httpUrl: 'httpUrl()',
-  hostname: 'hostname()',
-  creditCard: 'creditCard()',
-  iban: 'iban()',
-  currencyCode: 'currencyCode()',
-  ksuid: 'ksuid()',
-  xid: 'xid()',
-  toLowerCase: 'toLowerCase()',
-  toUpperCase: 'toUpperCase()',
-  trim: 'trim()',
-  slugify: 'slugify()',
-}
-
-const TRANSFORM_FORMATS = new Set(['toLowerCase', 'toUpperCase', 'trim', 'slugify'])
-const DATE_FORMATS = new Set(['date', 'date-time'])
-
-const EMAIL_PATTERN_PRESET: { readonly [k: string]: string } = {
-  html5: 'html5Email',
-  rfc5322: 'rfc5322Email',
-  unicode: 'unicodeEmail',
-}
-
-/**
- * The text of a `time` that may end in an offset, as the source of a pattern. The time
- * itself is what `z.iso.time()` reads, seconds optional unless a precision is asked for. No
- * part of it can be matched two ways, so the pattern does not backtrack.
- */
-function offsetTimePattern(precision: number | undefined | null) {
-  const seconds =
-    precision === undefined || precision === null
-      ? String.raw`(?::[0-5]\d(?:\.\d+)?)?`
-      : precision < 0
-        ? ''
-        : precision === 0
-          ? String.raw`:[0-5]\d`
-          : String.raw`:[0-5]\d\.\d{${precision}}`
-  return String.raw`^(?:[01]\d|2[0-3]):[0-5]\d${seconds}(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$`
-}
-
-/**
- * Builds format-specific option entries (excluding `error`) for Zod v4 format
- * constructors like `z.email({ pattern })`, `z.iso.datetime({ precision })`.
- * Returns an empty array when no options apply.
- */
-function makeFormatOptions(schema: Schema): readonly string[] {
-  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the default branch covers every other format
-  switch (schema.format) {
-    case 'email': {
-      // x-emailRegex wins over x-emailPattern when both are set.
-      const regex = schema['x-emailRegex']
-      const preset = schema['x-emailPattern']
-      return [
-        regex !== undefined && regex !== null && regex !== ''
-          ? `pattern:/${escapeRegexLiteral(regex)}/`
-          : preset && Object.hasOwn(EMAIL_PATTERN_PRESET, preset)
-            ? `pattern:z.regexes.${EMAIL_PATTERN_PRESET[preset]}`
-            : undefined,
-      ].filter((v) => v !== undefined)
-    }
-    case 'uuid':
-      return schema['x-uuidVersion'] ? [`version:${JSON.stringify(schema['x-uuidVersion'])}`] : []
-    case 'url':
-    case 'uri':
-      return [
-        schema['x-urlProtocol'] !== undefined &&
-        schema['x-urlProtocol'] !== null &&
-        schema['x-urlProtocol'] !== ''
-          ? `protocol:/${escapeRegexLiteral(schema['x-urlProtocol'])}/`
-          : undefined,
-        schema['x-urlHostname'] !== undefined &&
-        schema['x-urlHostname'] !== null &&
-        schema['x-urlHostname'] !== ''
-          ? `hostname:/${escapeRegexLiteral(schema['x-urlHostname'])}/`
-          : undefined,
-        schema['x-urlNormalize'] === true ? 'normalize:true' : undefined,
-      ].filter((v) => v !== undefined)
-    case 'date-time':
-      return [
-        schema['x-isoPrecision'] !== undefined && schema['x-isoPrecision'] !== null
-          ? `precision:${schema['x-isoPrecision']}`
-          : undefined,
-        // `date-time` is an RFC 3339 date-time, whose offset is `Z` or `+09:00` alike, and
-        // `z.iso.datetime()` takes `Z` only. `x-isoOffset: false` asks for that.
-        schema['x-isoOffset'] === false ? undefined : 'offset:true',
-        schema['x-isoLocal'] === true ? 'local:true' : undefined,
-      ].filter((v) => v !== undefined)
-    case 'time':
-      return schema['x-isoPrecision'] !== undefined && schema['x-isoPrecision'] !== null
-        ? [`precision:${schema['x-isoPrecision']}`]
-        : []
-    case 'mac':
-      return schema['x-macDelimiter'] !== undefined &&
-        schema['x-macDelimiter'] !== null &&
-        schema['x-macDelimiter'] !== ''
-        ? [`delimiter:${JSON.stringify(schema['x-macDelimiter'])}`]
-        : []
-    case 'jwt':
-      return schema['x-jwtAlg'] !== undefined &&
-        schema['x-jwtAlg'] !== null &&
-        schema['x-jwtAlg'] !== ''
-        ? [`alg:${JSON.stringify(schema['x-jwtAlg'])}`]
-        : []
-    default:
-      return []
-  }
-}
-
 export function string(
   schema: Schema,
   options?: {
@@ -268,14 +132,58 @@ export function string(
     return `${baseStr}${decodeStep}${validateStep}`
   }
 
+  const formatString: { readonly [k: string]: string } = {
+    email: 'email()',
+    uuid: 'uuid()',
+    uuidv4: 'uuidv4()',
+    uuidv6: 'uuidv6()',
+    uuidv7: 'uuidv7()',
+    url: 'url()',
+    uri: 'url()',
+    emoji: 'emoji()',
+    base64: 'base64()',
+    base64url: 'base64url()',
+    hex: 'hex()',
+    jwt: 'jwt()',
+    nanoid: 'nanoid()',
+    cuid: 'cuid()',
+    cuid2: 'cuid2()',
+    ulid: 'ulid()',
+    ipv4: 'ipv4()',
+    ipv6: 'ipv6()',
+    mac: 'mac()',
+    cidrv4: 'cidrv4()',
+    cidrv6: 'cidrv6()',
+    date: 'iso.date()',
+    time: 'iso.time()',
+    'date-time': 'iso.datetime()',
+    duration: 'iso.duration()',
+    binary: 'file()',
+    e164: 'e164()',
+    guid: 'guid()',
+    httpUrl: 'httpUrl()',
+    hostname: 'hostname()',
+    creditCard: 'creditCard()',
+    iban: 'iban()',
+    currencyCode: 'currencyCode()',
+    ksuid: 'ksuid()',
+    xid: 'xid()',
+    toLowerCase: 'toLowerCase()',
+    toUpperCase: 'toUpperCase()',
+    trim: 'trim()',
+    slugify: 'slugify()',
+  }
   // `Object.hasOwn`: a document `format: constructor` must not resolve to
   // `Object.prototype.constructor` and be spliced into the output as source.
   const format =
-    schema.format && Object.hasOwn(FORMAT_STRING, schema.format)
-      ? FORMAT_STRING[schema.format]
+    schema.format && Object.hasOwn(formatString, schema.format)
+      ? formatString[schema.format]
       : undefined
   const isTransformFormat =
-    schema.format !== undefined && schema.format !== null && TRANSFORM_FORMATS.has(schema.format)
+    schema.format === 'toLowerCase' ||
+    schema.format === 'toUpperCase' ||
+    schema.format === 'trim' ||
+    schema.format === 'slugify'
   const isValidationFormat = format !== undefined && format !== '' && !isTransformFormat
   // Transform extensions applied as pre-validation when paired with a
   // validation format (e.g. email, uuid). Otherwise they chain after the base.
@@ -291,9 +199,93 @@ export function string(
   // chain order — see the return array below.
   const usePipe = isValidationFormat && hasPreTransform && !coerce
 
+  // The text of a `time` that may end in an offset, as the source of a pattern. The time
+  // itself is what `z.iso.time()` reads, seconds optional unless a precision is asked for. No
+  // part of it can be matched two ways, so the pattern does not backtrack.
+  const offsetTimePattern = (precision: number | undefined | null) => {
+    const seconds =
+      precision === undefined || precision === null
+        ? String.raw`(?::[0-5]\d(?:\.\d+)?)?`
+        : precision < 0
+          ? ''
+          : precision === 0
+            ? String.raw`:[0-5]\d`
+            : String.raw`:[0-5]\d\.\d{${precision}}`
+    return String.raw`^(?:[01]\d|2[0-3]):[0-5]\d${seconds}(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$`
+  }
+  // Builds format-specific option entries (excluding `error`) for Zod v4 format
+  // constructors like `z.email({ pattern })`, `z.iso.datetime({ precision })`.
+  // Returns an empty array when no options apply.
+  const makeFormatOptions = (): readonly string[] => {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- the default branch covers every other format
+    switch (schema.format) {
+      case 'email': {
+        // x-emailRegex wins over x-emailPattern when both are set.
+        const regex = schema['x-emailRegex']
+        const preset = schema['x-emailPattern']
+        const emailPatternPreset: { readonly [k: string]: string } = {
+          html5: 'html5Email',
+          rfc5322: 'rfc5322Email',
+          unicode: 'unicodeEmail',
+        }
+        return [
+          regex !== undefined && regex !== null && regex !== ''
+            ? `pattern:/${escapeRegexLiteral(regex)}/`
+            : preset && Object.hasOwn(emailPatternPreset, preset)
+              ? `pattern:z.regexes.${emailPatternPreset[preset]}`
+              : undefined,
+        ].filter((v) => v !== undefined)
+      }
+      case 'uuid':
+        return schema['x-uuidVersion'] ? [`version:${JSON.stringify(schema['x-uuidVersion'])}`] : []
+      case 'url':
+      case 'uri':
+        return [
+          schema['x-urlProtocol'] !== undefined &&
+          schema['x-urlProtocol'] !== null &&
+          schema['x-urlProtocol'] !== ''
+            ? `protocol:/${escapeRegexLiteral(schema['x-urlProtocol'])}/`
+            : undefined,
+          schema['x-urlHostname'] !== undefined &&
+          schema['x-urlHostname'] !== null &&
+          schema['x-urlHostname'] !== ''
+            ? `hostname:/${escapeRegexLiteral(schema['x-urlHostname'])}/`
+            : undefined,
+          schema['x-urlNormalize'] === true ? 'normalize:true' : undefined,
+        ].filter((v) => v !== undefined)
+      case 'date-time':
+        return [
+          schema['x-isoPrecision'] !== undefined && schema['x-isoPrecision'] !== null
+            ? `precision:${schema['x-isoPrecision']}`
+            : undefined,
+          // `date-time` is an RFC 3339 date-time, whose offset is `Z` or `+09:00` alike, and
+          // `z.iso.datetime()` takes `Z` only. `x-isoOffset: false` asks for that.
+          schema['x-isoOffset'] === false ? undefined : 'offset:true',
+          schema['x-isoLocal'] === true ? 'local:true' : undefined,
+        ].filter((v) => v !== undefined)
+      case 'time':
+        return schema['x-isoPrecision'] !== undefined && schema['x-isoPrecision'] !== null
+          ? [`precision:${schema['x-isoPrecision']}`]
+          : []
+      case 'mac':
+        return schema['x-macDelimiter'] !== undefined &&
+          schema['x-macDelimiter'] !== null &&
+          schema['x-macDelimiter'] !== ''
+          ? [`delimiter:${JSON.stringify(schema['x-macDelimiter'])}`]
+          : []
+      case 'jwt':
+        return schema['x-jwtAlg'] !== undefined &&
+          schema['x-jwtAlg'] !== null &&
+          schema['x-jwtAlg'] !== ''
+          ? [`alg:${JSON.stringify(schema['x-jwtAlg'])}`]
+          : []
+      default:
+        return []
+    }
+  }
   const makeValidationBase = (): string => {
     if (hashBase !== undefined && hashBase !== '') return hashBase
-    if (coerce && schema.format && DATE_FORMATS.has(schema.format)) {
+    if (coerce && (schema.format === 'date' || schema.format === 'date-time')) {
       return baseErrorArg ? `z.coerce.date(${baseErrorArg})` : 'z.coerce.date()'
     }
     if (format === undefined || format === '') {
@@ -316,7 +308,7 @@ export function string(
     if (isTransformFormat) {
       return baseErrorArg ? `z.string(${baseErrorArg}).${format}` : `z.string().${format}`
     }
-    const fmtOpts = isValidationFormat ? makeFormatOptions(schema) : []
+    const fmtOpts = isValidationFormat ? makeFormatOptions() : []
     const includeBaseError = baseErrorArg !== '' && isValidationFormat
     // baseErrorArg already wraps in `{...}`. Strip the outer braces to merge
     // with format options.

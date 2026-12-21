@@ -1,6 +1,24 @@
 import { IDENTIFIER_PATTERN } from '../constants/index.js'
 import { makeStringLiteral } from '../utils/index.js'
 
+/** The word a character of a path segment of punctuation alone is named by. */
+const SYMBOL_WORDS: { readonly [k: string]: string } = {
+  '-': 'Dash',
+  _: 'Underscore',
+  '.': 'Dot',
+  '~': 'Tilde',
+  '@': 'At',
+  $: 'Dollar',
+  '!': 'Bang',
+  '*': 'Star',
+  '+': 'Plus',
+  ',': 'Comma',
+  ';': 'Semicolon',
+  '=': 'Equals',
+  ':': 'Colon',
+  '%': 'Percent',
+}
+
 /**
  * Generates a PascalCase route name from HTTP method and path.
  *
@@ -15,10 +33,15 @@ export function methodPath(method: string, path: string) {
     .filter((segment) => segment !== '')
     .map((segment) =>
       // A segment with no letter or digit (GitLab's `/-/`) would otherwise contribute
-      // nothing, and `/groups/{id}/epics` and `/groups/{id}/-/epics` would share a name.
+      // nothing, and `/groups/{id}/epics` and `/groups/{id}/-/epics` would share a name. It
+      // is named by one word per character: the word of the table, or the code point.
       /[A-Za-z0-9]/u.test(segment)
         ? segment.replaceAll(/[^A-Za-z0-9]/gu, ' ')
-        : Array.from(segment, symbolWord).join(' '),
+        : Array.from(
+            segment,
+            (char) =>
+              SYMBOL_WORDS[char] ?? `U${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
+          ).join(' '),
     )
     .join(' ')
     .trim()
@@ -64,28 +87,6 @@ function pathOrdinals(paths: { readonly [k: string]: unknown }) {
   }
   PATH_ORDINALS.set(paths, ordinals)
   return ordinals
-}
-
-const SYMBOL_WORDS: { readonly [k: string]: string } = {
-  '-': 'Dash',
-  _: 'Underscore',
-  '.': 'Dot',
-  '~': 'Tilde',
-  '@': 'At',
-  $: 'Dollar',
-  '!': 'Bang',
-  '*': 'Star',
-  '+': 'Plus',
-  ',': 'Comma',
-  ';': 'Semicolon',
-  '=': 'Equals',
-  ':': 'Colon',
-  '%': 'Percent',
-}
-
-/** The word a path segment of punctuation alone is named by, one per character. */
-function symbolWord(char: string) {
-  return SYMBOL_WORDS[char] ?? `U${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}`
 }
 
 /**

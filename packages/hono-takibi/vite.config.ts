@@ -153,14 +153,18 @@ export default defineConfig({
       'custom/function-declaration': 'error',
       // Purpose: keep a step that is one short expression where it is used. A private function
       //          that returns three lines or fewer and is named in one place gives the reader a
-      //          jump and nothing else.
-      //          A comment above it says why it has a name, a type guard narrows only as a
-      //          function, and an Effect program is a named function by `effect-gen-return`.
+      //          jump and nothing else. A comment above it does not make it a function: what the
+      //          comment says is written above the line that holds the expression.
+      //          A type guard narrows only as a function, and an Effect program is a named
+      //          function by `effect-gen-return`: each stays.
       // NG:      function makeFullPath(base: string, path: string) { return `${base}${path}` }
       //          const fullPath = makeFullPath(options.basePath, samplePath)
+      // NG:      /** A specifier that already names a file by its extension. */
+      //          function hasExtension(specifier: string) { return EXTENSION.test(specifier) }
+      //          if (hasExtension(specifier)) continue
       // OK:      const fullPath = `${options.basePath}${samplePath}`
-      // OK:      /** Headers curl sets by itself. */
-      //          function isReservedHeader(name: string) { return RESERVED.includes(name) }
+      // OK:      // A specifier that already names a file by its extension is left as it is.
+      //          if (EXTENSION.test(specifier)) continue
       // OK:      function isParameter(value: unknown): value is Parameter { return isRecord(value) }
       // OK:      function load(path: string) { return Effect.gen(function* () { ... }) }
       'custom/no-single-use-wrapper': 'error',
@@ -801,10 +805,12 @@ export default defineConfig({
         },
       },
       {
-        // Purpose: `file` rewrites specifiers as it writes; `helper` imports `file`, so only
-        //          the one helper module that imports nothing back may be read.
-        // NG:      import { makeImports } from '../helper/code.js'
-        // OK:      import { fullySpecify } from '../helper/specifier.js'
+        // Purpose: `file` reads and writes files, and that is all it does: it imports nothing
+        //          of this package, so no step that changes what is written can be brought in.
+        //          A step that does (`writeModule` completes specifiers) calls `file`, not the
+        //          other way around.
+        // NG:      import { fullySpecify } from '../helper/specifier.js'
+        // OK:      import { Effect, FileSystem } from 'effect'
         files: ['src/file/**'],
         rules: {
           'no-restricted-imports': [
@@ -812,14 +818,9 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  group: [
-                    '../**',
-                    '!../constants/**',
-                    '!../helper',
-                    '../helper/**',
-                    '!../helper/specifier.js',
-                  ],
-                  message: 'file may only import constants, helper/specifier',
+                  group: ['../**'],
+                  message:
+                    'file imports nothing of this package: it reads and writes what it is given',
                 },
               ],
             },
@@ -947,6 +948,11 @@ export default defineConfig({
         },
       },
       {
+        // Purpose: `emit` writes generated source as the run asks: formatted, and in the import
+        //          style of its `pathAlias`. `helper` imports `emit`, so only the one helper
+        //          module that imports nothing back may be read.
+        // NG:      import { makeImports } from '../helper/code.js'
+        // OK:      import { writeModule } from '../helper/specifier.js'
         files: ['src/emit/**'],
         rules: {
           'no-restricted-imports': [
@@ -954,9 +960,16 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  regex:
-                    '^(\\.\\./)+(cli|config|core|generator|guard|helper|merge|openapi|shared|utils|vite-plugin)(/.*)?$',
-                  message: 'emit may only import context, format, file',
+                  group: [
+                    '../**',
+                    '!../context/**',
+                    '!../file/**',
+                    '!../format/**',
+                    '!../helper',
+                    '../helper/**',
+                    '!../helper/specifier.js',
+                  ],
+                  message: 'emit may only import context, file, format, helper/specifier',
                 },
               ],
             },
@@ -978,6 +991,44 @@ export default defineConfig({
               ],
             },
           ],
+        },
+      },
+      {
+        files: ['src/generator/zod-to-openapi/index.ts', 'src/generator/zod-to-openapi/z/**'],
+        // The tests beside the emitters keep every rule: an override that names them here
+        // would turn `unicorn/consistent-function-scoping` off for them as well.
+        excludeFiles: ['**/*.test.ts'],
+        rules: {
+          // Purpose: a module of the schema emitter is one function, the one it exports. What
+          //          the function needs, a table or a step, is written inside it: the module
+          //          is read from its signature down, and nothing beside the function grows
+          //          into a second one. A barrel only re-exports, so it stays as it is.
+          // NG:      const FORMAT_STRING = { email: 'email()' }
+          //          export function string(schema: Schema) { ... }
+          // NG:      function offsetTimePattern(precision: number) { ... }
+          //          export function string(schema: Schema) { ... }
+          // NG:      export function string(schema: Schema) { ... }
+          //          export function text(schema: Schema) { ... }
+          // OK:      export function string(schema: Schema) {
+          //            const formatString = { email: 'email()' }
+          //            const offsetTimePattern = (precision: number) => `...`
+          //            ...
+          //          }
+          // OK:      export * from './string.js'
+          'custom/single-function-module': 'error',
+          // Purpose: the other half of the same decision. This rule moves a function that
+          //          captures nothing out of the function it is written in, to the module
+          //          level, which `custom/single-function-module` keeps empty.
+          //          What it guards against, a helper built again on every call, was measured:
+          //          tens of nanoseconds a call, about 1% of generating the code of the test
+          //          documents.
+          // NG:      function isStructured(value: unknown) { ... }
+          //          export function zodToOpenAPI(schema: Schema | boolean) { ... }
+          // OK:      export function zodToOpenAPI(schema: Schema | boolean) {
+          //            const isStructured = (value: unknown) => ...
+          //            ...
+          //          }
+          'unicorn/consistent-function-scoping': 'off',
         },
       },
       {
@@ -1005,10 +1056,12 @@ export default defineConfig({
         },
       },
       {
-        // Purpose: `file` and `merge` sit below `helper` and read these two modules, so the
-        //          two read nothing of the project but each other.
+        // Purpose: `emit` and `merge` sit below `helper` and read these two modules, so the
+        //          two read nothing of the project but each other and `file`, which imports
+        //          nothing of this package and so closes no cycle.
         // NG:      import { isRecord } from '../guard/index.js'
         // OK:      import { parseSource } from './syntax.js'
+        // OK:      import { writeFile } from '../file/index.js'
         files: ['src/helper/specifier.ts', 'src/helper/syntax.ts'],
         rules: {
           'no-restricted-imports': [
@@ -1016,8 +1069,8 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  group: ['../**', './**', '!./specifier.js', '!./syntax.js'],
-                  message: 'helper/specifier and helper/syntax may only import each other',
+                  group: ['../**', '!../file/**', './**', '!./specifier.js', '!./syntax.js'],
+                  message: 'helper/specifier and helper/syntax may only import each other, file',
                 },
               ],
             },
@@ -1025,6 +1078,12 @@ export default defineConfig({
         },
       },
       {
+        // Purpose: a generator writes through `emit`, which formats what it is given and
+        //          writes it as the run asks. `writeFile` writes a text as it is, which is how
+        //          the docs were once written unformatted.
+        // NG:      import { mkdir, writeFile } from '../../file/index.js'
+        // OK:      import { emit } from '../../emit/index.js'
+        // OK:      import { readFile } from '../../file/index.js'
         files: ['src/core/**'],
         rules: {
           'no-restricted-imports': [
@@ -1035,6 +1094,12 @@ export default defineConfig({
                   regex: '^(\\.\\./)+(cli|config|shared|vite-plugin)(/.*)?$',
                   message:
                     'core may only import context, utils, guard, helper, generator, openapi, emit, format, file, merge',
+                },
+                {
+                  group: ['**/file/index.js'],
+                  importNames: ['writeFile'],
+                  message:
+                    'core writes through emit, which formats: writeFile writes a text as it is',
                 },
               ],
             },

@@ -89,25 +89,6 @@ function makeTypeAccess(clientName: string, method: string, pathStr: string, has
     : (`typeof ${clientName}${pathResult.runtimePath}.$${method}` as const)
 }
 
-// Chains Awaited/ReturnType/typeof parseResponse to derive parsed JSON shape.
-function makeResponseTypeFromClient(
-  clientName: string,
-  method: string,
-  pathStr: string,
-  hasBasePath = false,
-) {
-  return `Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<${makeTypeAccess(clientName, method, pathStr, hasBasePath)}>>>>>` as const
-}
-
-// GET is the resource's default read, so its query-side names carry only the path (`useUsers`,
-// `getUsersQueryKey`). The other safe method that yields query hooks — QUERY (OpenAPI 3.2,
-// `createRoute({ method: 'query' })`, `client.x.$query`) — keeps its method in the names
-// (`useQueryUsers`, `getQueryUsersQueryKey`) so it can sit next to the GET on the same path, the
-// way mutation names already do. Its keys carry the method too: `['users', '/users', 'QUERY', args]`.
-function queryNameMethod(method: string) {
-  return method === 'get' ? '' : method
-}
-
 // The names a hooks file imports as values from the library. A hook of the same name would
 // shadow the import (TS2440) and catch the calls the other hooks make to it.
 function libraryValueImports(config: {
@@ -787,20 +768,6 @@ function makeInfiniteQueryHookCode(
 }
 
 /**
- * Generates prefix key getter function code.
- *
- * Pattern: ['prefix'] for broad cache invalidation across all methods and paths.
- *
- * This enables:
- * - Invalidate all queries/mutations for a resource: invalidateQueries({ queryKey: getTodosKey() })
- *
- * @see https://tkdodo.eu/blog/effective-react-query-keys
- */
-function makePrefixKeyCode(funcName: string, prefix: string) {
-  return `export function ${funcName}(){return[${makeStringLiteral(prefix)}]as const}` as const
-}
-
-/**
  * Extracts unique prefixes from OpenAPI paths and generates prefix key functions.
  *
  * A prefix getter shares the `get…Key` names with the operations' key getters, and two
@@ -826,7 +793,10 @@ function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): re
       funcName = `${base}${ordinal}`
     }
     used.add(funcName)
-    return makePrefixKeyCode(funcName, prefix)
+    // The getter of a prefix key, `['prefix']`: one key for broad cache invalidation across all
+    // methods and paths of a resource, `invalidateQueries({ queryKey: getTodosKey() })`.
+    // https://tkdodo.eu/blog/effective-react-query-keys
+    return `export function ${funcName}(){return[${makeStringLiteral(prefix)}]as const}` as const
   })
 }
 
@@ -1026,7 +996,9 @@ function makeHookCode(
   const argsType =
     `InferRequestType<${makeTypeAccess(clientName, method, pathStr, hasBasePath)}>` as const
   const runtimeAccess = makeRuntimeAccess(clientName, method, pathStr, hasBasePath)
-  const responseType = makeResponseTypeFromClient(clientName, method, pathStr, hasBasePath)
+  // Chains Awaited/ReturnType/typeof parseResponse to derive parsed JSON shape.
+  const responseType =
+    `Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<${makeTypeAccess(clientName, method, pathStr, hasBasePath)}>>>>>` as const
   // parseResponse returns undefined for 204/205 No Content responses
   const hasNoContent = hasNoContentResponse(op)
   // Convert {param} to :param for key path display
@@ -1134,8 +1106,13 @@ function makeHookCode(
   }
   // TanStack Query / Vue Query / Svelte Query
   if (isQuery) {
-    // For queries, use path-only naming (no HTTP method prefix)
-    const pathFuncName = numbered(routeName(queryNameMethod(method), pathStr, paths))
+    // GET is the resource's default read, so its query-side names carry only the path
+    // (`useUsers`, `getUsersQueryKey`). The other safe method that yields query hooks — QUERY
+    // (OpenAPI 3.2, `createRoute({ method: 'query' })`, `client.x.$query`) — keeps its method in
+    // the names (`useQueryUsers`, `getQueryUsersQueryKey`) so it can sit next to the GET on the
+    // same path, the way mutation names already do. Its keys carry the method too:
+    // `['users', '/users', 'QUERY', args]`.
+    const pathFuncName = numbered(routeName(method === 'get' ? '' : method, pathStr, paths))
     // The hook names, unless one of them would be a name the file imports from the library
     // (`GET /query` → `useQuery`, `useSuspenseQuery`): then all of them keep the method, the way
     // mutation hooks do (`useGetQuery`, `useSuspenseGetQuery`). So do the hooks of `GET /`, whose

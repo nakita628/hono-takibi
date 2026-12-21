@@ -2,6 +2,7 @@ import path from 'node:path'
 
 import { Effect, FileSystem } from 'effect'
 
+import { writeFile } from '../file/index.js'
 import { parseSource } from './syntax.js'
 
 /** The alias a `#` `pathAlias` stands for: its prefix and the directory it maps. */
@@ -24,11 +25,6 @@ export function canonicalSpecifier(specifier: string) {
   if (bare === './index') return '.'
   if (bare === '../index') return '..'
   return bare.replace(/\/index$/u, '')
-}
-
-/** A specifier that already names a file by its extension. */
-function hasExtension(specifier: string) {
-  return /\.[cm]?[jt]sx?$|\.json$/u.test(specifier)
 }
 
 /** The path a specifier in `file` stands for, when it is relative or under the alias. */
@@ -74,7 +70,8 @@ export function fullySpecify(code: string, file: string, alias: Alias | undefine
     const edits: { readonly start: number; readonly end: number; readonly text: string }[] = []
     for (const source of sources) {
       const specifier = source.value
-      if (hasExtension(specifier)) continue
+      // A specifier that already names a file by its extension is left as it is.
+      if (/\.[cm]?[jt]sx?$|\.json$/u.test(specifier)) continue
       const target = targetOf(specifier, file, alias)
       if (target === undefined) continue
       const completed = (yield* isFile(`${target}.ts`))
@@ -92,6 +89,29 @@ export function fullySpecify(code: string, file: string, alias: Alias | undefine
         (text, edit) => `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`,
         code,
       )
+  })
+}
+
+/**
+ * Writes `code` to `file` as the import `style` of the run asks. Under a fully specified
+ * style (a `#` `pathAlias`) a module's specifiers are completed to their files first, and
+ * the file is recorded for the pass that completes the ones whose target came later. Under
+ * any other style, and for a file that is not a module, `code` is written as it is.
+ */
+export function writeModule(
+  file: string,
+  code: string,
+  style?: {
+    readonly fullySpecified: boolean
+    readonly alias?: Alias
+    readonly written?: Set<string>
+  },
+) {
+  return Effect.gen(function* () {
+    const isModule = style?.fullySpecified === true && file.endsWith('.ts')
+    const final = isModule ? yield* fullySpecify(code, file, style.alias) : code
+    if (isModule) style.written?.add(file)
+    yield* writeFile(file, final)
   })
 }
 

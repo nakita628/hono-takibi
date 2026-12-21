@@ -34,3 +34,13 @@ export default defineConfig({
   },
 })
 ```
+
+The file is formatted with oxfmt, as the generated code is: tables are aligned, and the JSON of an example is formatted. The [`format`](./config.md#full-reference) option reaches it, so the code of fenced blocks can be left as generated:
+
+```ts
+export default defineConfig({
+  input: 'openapi.yaml',
+  format: { embeddedLanguageFormatting: 'off' },
+  docs: { output: './docs/api.md' },
+})
+```

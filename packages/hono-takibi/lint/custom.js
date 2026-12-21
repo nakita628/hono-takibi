@@ -13,8 +13,9 @@
 //                              anonymous function bound to a const (an annotated const keeps its
 //                              contextual type and is allowed)
 //   custom/no-single-use-wrapper a private module-level function that returns one short
-//                              expression and is named in one place is written where it is used. A comment
-//                              above it, a type guard and an Effect program each keep it
+//                              expression and is named in one place is written where it is
+//                              used, with or without a comment above it. A type guard and an
+//                              Effect program each stay a function
 //   custom/predicate-is-name   a pure boolean predicate reads as a question: `is*`,
 //                              `has*` or `can*`
 //   custom/no-effect-run       `Effect.runPromise` and friends appear only where the program
@@ -46,6 +47,11 @@
 //                              `SwaggerParser.bundle()` read it: the call is returned as it is,
 //                              and `parseOpenAPI` is the only function the module declares, so
 //                              no step that rewrites the document can be added there
+//   custom/single-function-module a module of the schema emitter (`zodToOpenAPI` and each
+//                              emitter of `z/`) declares one function, the one it exports. A
+//                              table or a step the function needs is written inside it, so the
+//                              module is read from its signature down and nothing beside the
+//                              function is left to grow into a second one
 //
 // Tests are exempt from the structural rules: a test arranges and asserts imperatively when that
 // is the clearest way to spell the fixture out. `no-partial-assertion` is the one rule that
@@ -450,14 +456,18 @@ export default {
     },
     // Purpose: keep a step that is one short expression where it is used. A private function
     //          that returns three lines or fewer and is named in one place gives the reader a
-    //          jump and nothing else.
-    //          A comment above it says why it has a name, a type guard narrows only as a
-    //          function, and an Effect program is a named function by `effect-gen-return`.
+    //          jump and nothing else. A comment above it does not make it a function: what the
+    //          comment says is written above the line that holds the expression.
+    //          A type guard narrows only as a function, and an Effect program is a named
+    //          function by `effect-gen-return`: each stays.
     // NG:      function makeFullPath(base: string, path: string) { return `${base}${path}` }
     //          const fullPath = makeFullPath(options.basePath, samplePath)
+    // NG:      /** A specifier that already names a file by its extension. */
+    //          function hasExtension(specifier: string) { return EXTENSION.test(specifier) }
+    //          if (hasExtension(specifier)) continue
     // OK:      const fullPath = `${options.basePath}${samplePath}`
-    // OK:      /** Headers curl sets by itself. */
-    //          function isReservedHeader(name: string) { return RESERVED.includes(name) }
+    // OK:      // A specifier that already names a file by its extension is left as it is.
+    //          if (EXTENSION.test(specifier)) continue
     // OK:      function isParameter(value: unknown): value is Parameter { return isRecord(value) }
     // OK:      function load(path: string) { return Effect.gen(function* () { ... }) }
     'no-single-use-wrapper': {
@@ -484,7 +494,6 @@ export default {
               if (source.type === 'CallExpression' && effectMember(source.callee) === 'gen') {
                 continue
               }
-              if (context.sourceCode.getCommentsBefore(statement).length > 0) continue
               wrappers.set(statement.id.name, statement.id)
             }
           },
@@ -497,7 +506,7 @@ export default {
               if (uses.get(name) !== 1) continue
               context.report({
                 node: id,
-                message: `\`${name}\` is one short expression and is used in one place: write the expression there. If the name says something the expression does not, say it in a comment above the function and it stays.`,
+                message: `\`${name}\` is one short expression and is used in one place: write the expression there. What its name or a comment above it says goes in a comment above that line.`,
               })
             }
           },
@@ -806,6 +815,49 @@ export default {
               message:
                 'Return what `SwaggerParser.bundle()` read as it is: `return (await SwaggerParser.bundle(input)) as OpenAPI`. Nothing is called on it and it is bound to no name.',
             })
+          },
+        }
+      },
+    },
+    // Purpose: a module of the schema emitter is one function, the one it exports. What the
+    //          function needs, a table or a step, is written inside it: the module is read
+    //          from its signature down, and nothing beside the function grows into a second one.
+    //          An import and a re-export name another module, so a barrel stays as it is.
+    // NG:      const FORMAT_STRING = { email: 'email()' }
+    //          export function string(schema: Schema) { ... }
+    // NG:      function offsetTimePattern(precision: number) { ... }
+    //          export function string(schema: Schema) { ... }
+    // NG:      export function string(schema: Schema) { ... }
+    //          export function text(schema: Schema) { ... }
+    // OK:      export function string(schema: Schema) {
+    //            const formatString = { email: 'email()' }
+    //            const offsetTimePattern = (precision: number) => `...`
+    //            ...
+    //          }
+    // OK:      export * from './string.js'
+    'single-function-module': {
+      meta: { docs: { description: 'a module declares one function, the one it exports' } },
+      create(context) {
+        return {
+          Program(node) {
+            let hasFunction = false
+            for (const statement of node.body) {
+              // An import and a re-export declare nothing here.
+              if (statement.source) continue
+              if (
+                !hasFunction &&
+                statement.type === 'ExportNamedDeclaration' &&
+                statement.declaration?.type === 'FunctionDeclaration'
+              ) {
+                hasFunction = true
+                continue
+              }
+              context.report({
+                node: statement,
+                message:
+                  'This module declares one function, the one it exports. Write a constant or a helper inside that function and a type in its signature; a second exported function is a module of its own.',
+              })
+            }
           },
         }
       },
