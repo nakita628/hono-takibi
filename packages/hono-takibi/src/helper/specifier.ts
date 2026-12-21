@@ -2,6 +2,7 @@ import path from 'node:path'
 
 import { Effect, FileSystem } from 'effect'
 
+import { writeFile } from '../file/index.js'
 import { parseSource } from './syntax.js'
 
 /** The alias a `#` `pathAlias` stands for: its prefix and the directory it maps. */
@@ -92,6 +93,29 @@ export function fullySpecify(code: string, file: string, alias: Alias | undefine
         (text, edit) => `${text.slice(0, edit.start)}${edit.text}${text.slice(edit.end)}`,
         code,
       )
+  })
+}
+
+/**
+ * Writes `code` to `file` as the import `style` of the run asks. Under a fully specified
+ * style (a `#` `pathAlias`) a module's specifiers are completed to their files first, and
+ * the file is recorded for the pass that completes the ones whose target came later. Under
+ * any other style, and for a file that is not a module, `code` is written as it is.
+ */
+export function writeModule(
+  file: string,
+  code: string,
+  style?: {
+    readonly fullySpecified: boolean
+    readonly alias?: Alias
+    readonly written?: Set<string>
+  },
+) {
+  return Effect.gen(function* () {
+    const isModule = style?.fullySpecified === true && file.endsWith('.ts')
+    const final = isModule ? yield* fullySpecify(code, file, style.alias) : code
+    if (isModule) style.written?.add(file)
+    yield* writeFile(file, final)
   })
 }
 

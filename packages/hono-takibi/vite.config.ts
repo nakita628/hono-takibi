@@ -801,10 +801,12 @@ export default defineConfig({
         },
       },
       {
-        // Purpose: `file` rewrites specifiers as it writes; `helper` imports `file`, so only
-        //          the one helper module that imports nothing back may be read.
-        // NG:      import { makeImports } from '../helper/code.js'
-        // OK:      import { fullySpecify } from '../helper/specifier.js'
+        // Purpose: `file` reads and writes files, and that is all it does: it imports nothing
+        //          of this package, so no step that changes what is written can be brought in.
+        //          A step that does (`writeModule` completes specifiers) calls `file`, not the
+        //          other way around.
+        // NG:      import { fullySpecify } from '../helper/specifier.js'
+        // OK:      import { Effect, FileSystem } from 'effect'
         files: ['src/file/**'],
         rules: {
           'no-restricted-imports': [
@@ -812,14 +814,9 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  group: [
-                    '../**',
-                    '!../constants/**',
-                    '!../helper',
-                    '../helper/**',
-                    '!../helper/specifier.js',
-                  ],
-                  message: 'file may only import constants, helper/specifier',
+                  group: ['../**'],
+                  message:
+                    'file imports nothing of this package: it reads and writes what it is given',
                 },
               ],
             },
@@ -947,6 +944,11 @@ export default defineConfig({
         },
       },
       {
+        // Purpose: `emit` writes generated source as the run asks: formatted, and in the import
+        //          style of its `pathAlias`. `helper` imports `emit`, so only the one helper
+        //          module that imports nothing back may be read.
+        // NG:      import { makeImports } from '../helper/code.js'
+        // OK:      import { writeModule } from '../helper/specifier.js'
         files: ['src/emit/**'],
         rules: {
           'no-restricted-imports': [
@@ -954,9 +956,16 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  regex:
-                    '^(\\.\\./)+(cli|config|core|generator|guard|helper|merge|openapi|shared|utils|vite-plugin)(/.*)?$',
-                  message: 'emit may only import context, format, file',
+                  group: [
+                    '../**',
+                    '!../context/**',
+                    '!../file/**',
+                    '!../format/**',
+                    '!../helper',
+                    '../helper/**',
+                    '!../helper/specifier.js',
+                  ],
+                  message: 'emit may only import context, file, format, helper/specifier',
                 },
               ],
             },
@@ -1043,10 +1052,12 @@ export default defineConfig({
         },
       },
       {
-        // Purpose: `file` and `merge` sit below `helper` and read these two modules, so the
-        //          two read nothing of the project but each other.
+        // Purpose: `emit` and `merge` sit below `helper` and read these two modules, so the
+        //          two read nothing of the project but each other and `file`, which imports
+        //          nothing of this package and so closes no cycle.
         // NG:      import { isRecord } from '../guard/index.js'
         // OK:      import { parseSource } from './syntax.js'
+        // OK:      import { writeFile } from '../file/index.js'
         files: ['src/helper/specifier.ts', 'src/helper/syntax.ts'],
         rules: {
           'no-restricted-imports': [
@@ -1054,8 +1065,8 @@ export default defineConfig({
             {
               patterns: [
                 {
-                  group: ['../**', './**', '!./specifier.js', '!./syntax.js'],
-                  message: 'helper/specifier and helper/syntax may only import each other',
+                  group: ['../**', '!../file/**', './**', '!./specifier.js', '!./syntax.js'],
+                  message: 'helper/specifier and helper/syntax may only import each other, file',
                 },
               ],
             },

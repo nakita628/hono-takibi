@@ -6,8 +6,13 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { Effect } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { writeFile } from '../file/index.js'
-import { canonicalSpecifier, fullySpecify, isImportsAlias, respecifyWritten } from './specifier.js'
+import {
+  canonicalSpecifier,
+  fullySpecify,
+  isImportsAlias,
+  respecifyWritten,
+  writeModule,
+} from './specifier.js'
 
 let tmpDir = ''
 
@@ -157,32 +162,77 @@ describe('fullySpecify', () => {
   })
 })
 
-describe('writeFile under an import style', () => {
+/** `writeModule` run to its end. */
+function write(...args: Parameters<typeof writeModule>) {
+  return Effect.runPromise(Effect.provide(writeModule(...args), NodeFileSystem.layer))
+}
+
+describe('writeModule', () => {
   // Without a fully specified style a file is written as given.
   // 完全指定のスタイルでなければ、ファイルは渡されたとおりに書かれる。
   it('writes as given by default', async () => {
     const dir = setup(['src/users.ts'])
     const file = path.join(dir, 'src/index.ts')
-    await Effect.runPromise(
-      Effect.provide(writeFile(file, "export * from './users'\n"), NodeFileSystem.layer),
-    )
+    await write(file, "export * from './users'\n")
     expect(fs.readFileSync(file, 'utf8')).toBe("export * from './users'\n")
+  })
+
+  it('writes as given under a style that is not fully specified', async () => {
+    const dir = setup(['src/users.ts'])
+    const file = path.join(dir, 'src/index.ts')
+    const written = new Set<string>()
+    await write(file, "export * from './users'\n", { fullySpecified: false, written })
+    expect(fs.readFileSync(file, 'utf8')).toBe("export * from './users'\n")
+    expect([...written]).toStrictEqual([])
   })
 
   it('completes specifiers and records the file under a fully specified style', async () => {
     const dir = setup(['src/users.ts'])
     const file = path.join(dir, 'src/index.ts')
     const written = new Set<string>()
-    await Effect.runPromise(
-      Effect.provide(
-        writeFile(file, "export * from './users'\n", { fullySpecified: true, written }),
-        NodeFileSystem.layer,
-      ),
-    )
+    await write(file, "export * from './users'\n", { fullySpecified: true, written })
     expect(fs.readFileSync(file, 'utf8')).toBe("export * from './users.ts'\n")
     expect([...written]).toStrictEqual([file])
   })
 
+  it('completes specifiers under the alias of the style', async () => {
+    const dir = setup(['src/routes/index.ts', 'src/lib/index.ts'])
+    const file = path.join(dir, 'src/lib/client.ts')
+    await write(file, "import { r } from '#/routes'\n", {
+      fullySpecified: true,
+      alias: aliasOf(dir),
+    })
+    expect(fs.readFileSync(file, 'utf8')).toBe("import { r } from '#/routes/index.ts'\n")
+  })
+
+  // Only a module has specifiers: any other file is written as it is and is not recorded.
+  // specifier を持つのはモジュールだけで、それ以外のファイルはそのまま書かれ、記録もされない。
+  it('writes a file that is not a module as it is and does not record it', async () => {
+    const dir = setup(['src/users.ts'])
+    const file = path.join(dir, 'src/README.md')
+    const written = new Set<string>()
+    await write(file, "export * from './users'\n", { fullySpecified: true, written })
+    expect(fs.readFileSync(file, 'utf8')).toBe("export * from './users'\n")
+    expect([...written]).toStrictEqual([])
+  })
+
+  // The file is compared as it will be written, specifiers completed: a module that is on
+  // disk fully specified is not written again, so an unchanged mtime means nothing changed.
+  // ファイルは書かれる形(specifier 補完後)で比較される。完全指定で書かれているモジュールは
+  // 書き直されないので、mtime が変わらなければ何も変わっていない。
+  it('leaves a module that is on disk fully specified untouched', async () => {
+    const dir = setup(['src/users.ts'])
+    const file = path.join(dir, 'src/index.ts')
+    fs.writeFileSync(file, "export * from './users.ts'\n")
+    const before = fs.statSync(file).mtimeMs
+    // Small delay to ensure mtime would differ if written
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await write(file, "export * from './users'\n", { fullySpecified: true })
+    expect(fs.statSync(file).mtimeMs).toBe(before)
+  })
+})
+
+describe('respecifyWritten', () => {
   // A file written before the module it imports exists is completed once the run is over.
   // import 先より先に書かれたファイルは、実行の終わりに補完される。
   it('completes a file written before its target in the pass after the run', async () => {
@@ -193,10 +243,10 @@ describe('writeFile under an import style', () => {
       Effect.provide(
         Effect.gen(function* () {
           fs.mkdirSync(path.join(dir, 'src'), { recursive: true })
-          yield* writeFile(entry, "export * from './routes'\n", style)
+          yield* writeModule(entry, "export * from './routes'\n", style)
           expect(fs.readFileSync(entry, 'utf8')).toBe("export * from './routes'\n")
           fs.mkdirSync(path.join(dir, 'src/routes'))
-          yield* writeFile(path.join(dir, 'src/routes/index.ts'), 'export {}\n', style)
+          yield* writeModule(path.join(dir, 'src/routes/index.ts'), 'export {}\n', style)
           yield* respecifyWritten(style)
         }),
         NodeFileSystem.layer,
