@@ -1074,6 +1074,12 @@ export default defineConfig({
         },
       },
       {
+        // Purpose: a generator writes through `emit`, which formats what it is given and
+        //          writes it as the run asks. `writeFile` writes a text as it is, which is how
+        //          the docs were once written unformatted.
+        // NG:      import { mkdir, writeFile } from '../../file/index.js'
+        // OK:      import { emit } from '../../emit/index.js'
+        // OK:      import { readFile } from '../../file/index.js'
         files: ['src/core/**'],
         rules: {
           'no-restricted-imports': [
@@ -1084,6 +1090,12 @@ export default defineConfig({
                   regex: '^(\\.\\./)+(cli|config|shared|vite-plugin)(/.*)?$',
                   message:
                     'core may only import context, utils, guard, helper, generator, openapi, emit, format, file, merge',
+                },
+                {
+                  group: ['**/file/index.js'],
+                  importNames: ['writeFile'],
+                  message:
+                    'core writes through emit, which formats: writeFile writes a text as it is',
                 },
               ],
             },

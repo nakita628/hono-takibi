@@ -10,11 +10,14 @@ const defaultConfig = {
   semi: false,
 } as const
 
-/** Formats `input` with oxfmt: the defaults of hono-takibi, then `config` over them. */
-export function fmt(input: string, config: FormatConfig = {}) {
+/**
+ * Formats `input` with oxfmt: the defaults of hono-takibi, then `config` over them. `input`
+ * is TypeScript unless `language` says it is Markdown.
+ */
+export function fmt(input: string, config: FormatConfig = {}, language: 'ts' | 'md' = 'ts') {
   return Effect.gen(function* () {
     const { code, errors } = yield* Effect.tryPromise({
-      try: () => format('<stdin>.ts', input, { ...defaultConfig, ...config }),
+      try: () => format(`<stdin>.${language}`, input, { ...defaultConfig, ...config }),
       catch: (cause) =>
         new FormatError({ message: cause instanceof Error ? cause.message : String(cause) }),
     })

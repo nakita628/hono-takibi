@@ -92,7 +92,7 @@ export default defineConfig({
   // package never use it. A prefix starting with `#` is package.json "imports": the imports
   // are then fully specified (`#/routes/index.ts`, `./users.ts`) so the output runs on Node.
   pathAlias: '@/',
-  // format: {}, // oxfmt FormatConfig
+  // format: {}, // oxfmt FormatConfig, for every generated file: the code and the docs
 
   template: {
     routeHandler: false, // true: RouteHandler exports

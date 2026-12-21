@@ -50,6 +50,21 @@ describe('emit', () => {
     expect(fs.readFileSync(`${testDir}/index.ts`, 'utf8')).toBe("export * from './users.ts'\n")
     expect([...written]).toStrictEqual([`${testDir}/index.ts`])
   })
+  // The docs are generated text too. The language is named by the caller and not read from
+  // the output, so a file under any name is formatted as what it holds.
+  // docs も生成されたテキストである。言語は呼び出し側が指定し、出力先の名前からは読み取らない
+  // ので、どんな名前のファイルでも中身に合わせて整形される。
+  it('formats Markdown when the language names it', async () => {
+    await Effect.runPromise(
+      Effect.provide(
+        emit('|a|b|\n|---|---|\n|1|2|\n', testDir, `${testDir}/REFERENCE`, 'md'),
+        NodeFileSystem.layer,
+      ),
+    )
+    expect(fs.readFileSync(`${testDir}/REFERENCE`, 'utf8')).toBe(
+      '| a   | b   |\n| --- | --- |\n| 1   | 2   |\n',
+    )
+  })
   it('should return error when write fails on read-only path', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emit-readonly-'))
     const readonlyDir = path.join(tmpDir, 'readonly')
