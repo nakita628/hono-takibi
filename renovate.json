@@ -22,7 +22,7 @@
   },
   "packageRules": [
     {
-      "matchDatasources": ["npm", "github-actions"],
+      "matchDatasources": ["npm", "github-tags"],
       "minimumReleaseAge": "7 days"
     },
     {
