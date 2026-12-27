@@ -7772,11 +7772,11 @@ describe('zodToOpenAPI', () => {
               'x-propertyNames-message': 'lowercase keys',
             }),
           ).toBe(
-            'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"lowercase keys"})}}})',
+            'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"lowercase keys"})}}})',
           )
           const runtime = z.looseObject({}).superRefine((o, ctx) => {
-            // oxlint-disable-next-line require-unicode-regexp, prefer-regex-literals -- mirrors the regex the generator emits
-            const regex = new RegExp('^[a-z]+$')
+            // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
+            const regex = /^[a-z]+$/
             for (const k of Object.keys(o)) {
               if (!regex.test(k)) {
                 ctx.addIssue({ code: 'custom', path: [k], message: 'lowercase keys' })
@@ -7800,11 +7800,11 @@ describe('zodToOpenAPI', () => {
               'x-patternProperties-message': 'S_ keys must be strings',
             }),
           ).toBe(
-            'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^S_");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"S_ keys must be strings"})}}}}).openapi({...{patternProperties:{"^S_":{"type":"string"}}}})',
+            'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^S_/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"S_ keys must be strings"})}}}}).openapi({...{patternProperties:{"^S_":{"type":"string"}}}})',
           )
           const runtime = z.looseObject({}).superRefine((o, ctx) => {
-            // oxlint-disable-next-line require-unicode-regexp, prefer-regex-literals -- mirrors the regex the generator emits
-            const regex = new RegExp('^S_')
+            // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
+            const regex = /^S_/
             const Schema = z.string()
             for (const [k, val] of Object.entries(o)) {
               // oxlint-disable-next-line typescript/prefer-string-starts-ends-with -- mirrors the emitted code verbatim
@@ -8686,7 +8686,7 @@ describe('zodToOpenAPI', () => {
           },
         }),
       ).toBe(
-        'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^S:");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).superRefine((o,ctx)=>{const regex=new RegExp("^I:");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^S:":{"type":"string"},"^I:":{"type":"integer"}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^S:/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).superRefine((o,ctx)=>{const regex=/^I:/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^S:":{"type":"string"},"^I:":{"type":"integer"}}}})',
       )
     })
 
@@ -8969,7 +8969,7 @@ describe('zodToOpenAPI', () => {
 
     it.concurrent('codegen: superRefine with key-level path injection', () => {
       expect(zodToOpenAPI({ type: 'object', propertyNames: { pattern: '^[a-z]+$' } })).toBe(
-        'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
       )
     })
     it.concurrent('runtime: all-lowercase keys PASS', () => {
@@ -9075,7 +9075,7 @@ describe('zodToOpenAPI', () => {
           additionalProperties: { type: 'string' },
         }),
       ).toBe(
-        'z.looseObject({name:z.string().exactOptional()}).superRefine((o,ctx)=>{const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!["name"].includes(k)&&!["^x-"].some((p)=>new RegExp(p).test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x-":{"type":"integer"}}},additionalProperties:{"type":"string"},"required":[]})',
+        'z.looseObject({name:z.string().exactOptional()}).superRefine((o,ctx)=>{const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!["name"].includes(k)&&![/^x-/].some((p)=>p.test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x-":{"type":"integer"}}},additionalProperties:{"type":"string"},"required":[]})',
       )
     })
 
@@ -9125,7 +9125,7 @@ describe('zodToOpenAPI', () => {
           patternProperties: { '^x_': { type: 'string' } },
         }),
       ).toBe(
-        'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^x_");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x_":{"type":"string"}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^x_/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x_":{"type":"string"}}}})',
       )
     })
   })
@@ -16300,7 +16300,7 @@ describe('additionalProperties: false in an intersection member (#470)', () => {
     )
     // A key a pattern matches is declared (#447).
     expect(zodToOpenAPI({ allOf: [{ ...strict, patternProperties: { '^x-': str } }, link] })).toBe(
-      `(()=>{const Schema=z.looseObject({id:z.string().exactOptional()}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["id"].includes(k)&&!["^x-"].some((p)=>new RegExp(p).test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x-":{"type":"string"}}},additionalProperties:false,"required":[]}).and(z.object({link:z.string().exactOptional()}).openapi({"required":[]}));return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const o=ctx.value;if(typeof o!=='object'||o===null||Array.isArray(o))return;for(const k of Object.keys(o)){if(!["id"].includes(k)&&!["^x-"].some((p)=>new RegExp(p).test(k))){ctx.issues.push({code:"custom",path:[k],input:o})}}})(ctx);return val},Schema)})()`,
+      `(()=>{const Schema=z.looseObject({id:z.string().exactOptional()}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["id"].includes(k)&&![/^x-/].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x-":{"type":"string"}}},additionalProperties:false,"required":[]}).and(z.object({link:z.string().exactOptional()}).openapi({"required":[]}));return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const o=ctx.value;if(typeof o!=='object'||o===null||Array.isArray(o))return;for(const k of Object.keys(o)){if(!["id"].includes(k)&&![/^x-/].some((p)=>p.test(k))){ctx.issues.push({code:"custom",path:[k],input:o})}}})(ctx);return val},Schema)})()`,
     )
   })
 
@@ -16948,11 +16948,11 @@ describe('a statement that copies too much out of the components (#510)', () => 
   it.concurrent('states patternProperties of shallow components, and not of 40 levels', () => {
     const schema = { type: 'object', patternProperties: { '^x-': M0 } } as const
     expect(zodToOpenAPI(schema, undefined, { schemas: chain(1) })).toBe(
-      'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=M0Schema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x-":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}}}}}})',
+      'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=M0Schema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).openapi({...{patternProperties:{"^x-":{"type":"object","properties":{"a":{"type":"string"},"b":{"type":"string"}}}}}})',
     )
     const code = zodToOpenAPI(schema, undefined, { schemas: chain(40) })
     expect(code).toBe(
-      'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=M0Schema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+      'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=M0Schema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
     )
     expect(code.length).toBeLessThan(2000)
   })
@@ -17103,10 +17103,10 @@ describe('validation keywords beside a combinator (#598)', () => {
       withAsyncCheck(
         'z.string()',
         check(
-          `{const ifOk=z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if([...val].length>3){ctx.addIssue({code:'custom'})}}}).safeParse(val).success;if(ifOk){const Schema=z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!new RegExp("^a").test(val)){ctx.addIssue({code:'custom'})}}});if(!Schema.safeParse(val).success){ctx.issues.push({...{code:'custom'},input:val})}};}`,
+          `{const ifOk=z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if([...val].length>3){ctx.addIssue({code:'custom'})}}}).safeParse(val).success;if(ifOk){const Schema=z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^a/.test(val)){ctx.addIssue({code:'custom'})}}});if(!Schema.safeParse(val).success){ctx.issues.push({...{code:'custom'},input:val})}};}`,
         ),
         `async${check(
-          `{const ifOk=(await z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if([...val].length>3){ctx.addIssue({code:'custom'})}}}).safeParseAsync(val)).success;if(ifOk){const Schema=z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!new RegExp("^a").test(val)){ctx.addIssue({code:'custom'})}}});if(!(await Schema.safeParseAsync(val)).success){ctx.issues.push({...{code:'custom'},input:val})}};}`,
+          `{const ifOk=(await z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if([...val].length>3){ctx.addIssue({code:'custom'})}}}).safeParseAsync(val)).success;if(ifOk){const Schema=z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^a/.test(val)){ctx.addIssue({code:'custom'})}}});if(!(await Schema.safeParseAsync(val)).success){ctx.issues.push({...{code:'custom'},input:val})}};}`,
         )}`,
       ),
     )
@@ -17149,7 +17149,7 @@ describe('an x-*-message written as an arrow function (#601)', () => {
       'x-patternProperties-message': '(issue) => `bad ${issue.code}`',
     })
     expect(code).toBe(
-      'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["^a"].some((p)=>new RegExp(p).test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=new RegExp("^a");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:((issue) => `bad ${issue.code}`)(issue)})}}}}).openapi({...{patternProperties:{"^a":{"type":"string"}}},additionalProperties:false})',
+      'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>![/^a/].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=/^a/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:((issue) => `bad ${issue.code}`)(issue)})}}}}).openapi({...{patternProperties:{"^a":{"type":"string"}}},additionalProperties:false})',
     )
     expect(messagesOf(code, { a1: 1 })).toStrictEqual(['bad invalid_type'])
   })
@@ -17949,8 +17949,8 @@ describe('refinements that parse an asynchronous schema', () => {
     expect(pattern).toBe(
       `z.looseObject({}).superRefine(${refinedTwice(
         'o,ctx',
-        'const regex=new RegExp("^x");const Schema=CheckedSchema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}',
-        'const regex=new RegExp("^x");const Schema=CheckedSchema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=(await Schema.safeParseAsync(val));if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}',
+        'const regex=/^x/;const Schema=CheckedSchema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}',
+        'const regex=/^x/;const Schema=CheckedSchema;for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=(await Schema.safeParseAsync(val));if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}',
       )}).openapi({...{patternProperties:{"^x":{"type":"string","x-refine":".refine(async (v) => v.length > 0)"}}}})`,
     )
     await expect(answers(pattern, { x1: 'a' })).resolves.toStrictEqual([true, true])
@@ -18405,5 +18405,50 @@ describe('an int64 literal is the exact value, and a default follows a reference
       schemas: { N: { type: 'number', format: 'int64' } },
     })
     expect(code).toBe('NSchema.default(5)')
+  })
+})
+
+// Wherever a schema puts a pattern, the pattern is written as the regex literal a typed
+// string has (#748). Beside a combinator and on a schema with no type the pattern text used
+// to be handed to `new RegExp()`: `(?i)` threw while the value was parsed, so a route
+// answered 500 for every body, and `\p{L}` was compiled without the `u` flag.
+describe('a pattern outside type: string is a regex literal (#748)', () => {
+  it.concurrent('beside anyOf, an inline flag becomes the flag', () => {
+    expect(
+      zodToOpenAPI({ anyOf: [{ type: 'string' }, { type: 'null' }], pattern: '(?i)^abc$' }),
+    ).toBe(
+      `${withCheck(
+        'z.union([z.string(),z.null().nullable()])',
+        `(ctx)=>{const val=ctx.value;if(typeof val==='string'){if(!/^abc$/i.test(val)){ctx.issues.push({...{code:'custom'},input:val})}}}`,
+      )}.openapi({"pattern":"(?i)^abc$"})`,
+    )
+  })
+
+  it.concurrent('beside anyOf, a Unicode property gets the u flag', () => {
+    expect(
+      zodToOpenAPI({ anyOf: [{ type: 'string' }, { type: 'null' }], pattern: '^\\p{L}+$' }),
+    ).toBe(
+      `${withCheck(
+        'z.union([z.string(),z.null().nullable()])',
+        String.raw`(ctx)=>{const val=ctx.value;if(typeof val==='string'){if(!/^\p{L}+$/u.test(val)){ctx.issues.push({...{code:'custom'},input:val})}}}`,
+      )}.openapi({"pattern":"^\\\\p{L}+$"})`,
+    )
+  })
+
+  // No literal says what `(?x)` says, so no check is written; the document keeps the pattern.
+  it.concurrent('beside anyOf, a pattern no literal can stand for is not checked', () => {
+    expect(
+      zodToOpenAPI({ anyOf: [{ type: 'string' }, { type: 'null' }], pattern: '(?x)^a b$' }),
+    ).toBe('z.union([z.string(),z.null().nullable()]).openapi({"pattern":"(?x)^a b$"})')
+  })
+
+  it.concurrent('on a schema with no type, an inline flag becomes the flag', () => {
+    expect(zodToOpenAPI({ pattern: '(?i)^abc$' })).toBe(
+      `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^abc$/i.test(val)){ctx.addIssue({code:'custom'})}}})`,
+    )
+  })
+
+  it.concurrent('on a schema with no type, a pattern no literal can stand for is not checked', () => {
+    expect(zodToOpenAPI({ pattern: '(?x)^a b$' })).toBe('z.any().openapi({"pattern":"(?x)^a b$"})')
   })
 })

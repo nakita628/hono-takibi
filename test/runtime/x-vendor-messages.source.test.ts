@@ -501,7 +501,7 @@ const MISC = `const MiscSchema = z
     prefixed: z
       .looseObject({})
       .superRefine((o, ctx) => {
-        const regex = new RegExp('^x_')
+        const regex = /^x_/
         const Schema = z.string()
         for (const [k, val] of Object.entries(o)) {
           if (!regex.test(k)) {

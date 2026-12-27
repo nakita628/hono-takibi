@@ -1,0 +1,334 @@
+# A `pattern` is written into the generated code as a regex literal, wherever the document
+# puts it: on a string, beside a combinator, on a schema that names no type, in
+# `propertyNames`, or as a key of `patternProperties`. The literal reads what a pattern of an
+# OpenAPI document may hold and JavaScript's `new RegExp()` does not: a leading inline flag,
+# `(?i)`, becomes the flag `i`, and `\p{L}` gets the flag `u` that gives it its meaning.
+#
+# `/typed`                      a pattern on `type: string`
+# `/beside-union`               a pattern beside `anyOf`
+# `/untyped`                    a pattern on a schema that names no type
+# `/property-names`             `propertyNames` on `type: object`
+# `/property-names-untyped`     `propertyNames` on a schema that names no type
+# `/pattern-properties`         `patternProperties` on `type: object`
+# `/pattern-properties-untyped` `patternProperties` on a schema that names no type
+# `/closed`                     `patternProperties` beside `additionalProperties: false`
+# `/rest`                       `patternProperties` beside a schema-valued `additionalProperties`
+# `/closed-untyped`             the same as `/closed`, on a schema that names no type
+# `/closed-beside-union`        the same as `/closed`, beside `anyOf`
+# `/rest-beside-union`          the same as `/rest`, beside `anyOf`
+# `/unevaluated`                `patternProperties` beside `unevaluatedProperties: false`
+# `/unevaluated-rest`           the same, with `additionalProperties: true` in an `allOf` member
+# `/unreadable`                 a pattern JavaScript cannot read, `(?x)`, in each of those places
+#
+# `pattern` は、ドキュメントのどこに書かれていても、正規表現リテラルとして生成コードに
+# 書き出される。文字列、コンビネータの横、型を指定しないスキーマ、`propertyNames`、
+# `patternProperties` のキーのいずれでも同じである。リテラルは、OpenAPI ドキュメントの
+# パターンに書けて JavaScript の `new RegExp()` が読めないものを読む。先頭のインライン
+# フラグ `(?i)` はフラグ `i` になり、`\p{L}` には、その意味を与えるフラグ `u` が付く。
+#
+# `/typed`                      `type: string` のパターン
+# `/beside-union`               `anyOf` の横のパターン
+# `/untyped`                    型を指定しないスキーマのパターン
+# `/property-names`             `type: object` の `propertyNames`
+# `/property-names-untyped`     型を指定しないスキーマの `propertyNames`
+# `/pattern-properties`         `type: object` の `patternProperties`
+# `/pattern-properties-untyped` 型を指定しないスキーマの `patternProperties`
+# `/closed`                     `additionalProperties: false` の横の `patternProperties`
+# `/rest`                       スキーマを値に持つ `additionalProperties` の横の `patternProperties`
+# `/closed-untyped`             `/closed` と同じものを、型を指定しないスキーマで
+# `/closed-beside-union`        `/closed` と同じものを、`anyOf` の横で
+# `/rest-beside-union`          `/rest` と同じものを、`anyOf` の横で
+# `/unevaluated`                `unevaluatedProperties: false` の横の `patternProperties`
+# `/unevaluated-rest`           同じものを、`allOf` のメンバーの `additionalProperties: true` と
+# `/unreadable`                 JavaScript が読めないパターン `(?x)` を、上記の各所で
+openapi: 3.1.0
+info:
+  title: Pattern Matrix
+  version: 0.0.0
+paths:
+  /typed:
+    post:
+      operationId: typed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string, pattern: '(?i)^abc$' }
+                name: { type: string, pattern: '^\p{L}+$' }
+                # An empty pattern matches every string.
+                # 空のパターンは、すべての文字列に一致する。
+                any: { type: string, pattern: '' }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /beside-union:
+    post:
+      operationId: besideUnion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  anyOf: [{ type: string }, { type: 'null' }]
+                  pattern: '(?i)^abc$'
+                name:
+                  anyOf: [{ type: string }, { type: 'null' }]
+                  pattern: '^\p{L}+$'
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /untyped:
+    post:
+      operationId: untyped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { pattern: '(?i)^abc$' }
+                name: { pattern: '^\p{L}+$' }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /property-names:
+    post:
+      operationId: propertyNames
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                headers:
+                  type: object
+                  propertyNames: { pattern: '(?i)^x-' }
+                words:
+                  type: object
+                  propertyNames: { pattern: '^\p{L}+$' }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /property-names-untyped:
+    post:
+      operationId: propertyNamesUntyped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                headers:
+                  propertyNames: { pattern: '(?i)^x-' }
+                words:
+                  propertyNames: { pattern: '^\p{L}+$' }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /pattern-properties:
+    post:
+      operationId: patternProperties
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                headers:
+                  type: object
+                  patternProperties:
+                    '(?i)^x-': { type: string }
+                words:
+                  type: object
+                  patternProperties:
+                    '^\p{L}+$': { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /pattern-properties-untyped:
+    post:
+      operationId: patternPropertiesUntyped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                headers:
+                  patternProperties:
+                    '(?i)^x-': { type: string }
+                words:
+                  patternProperties:
+                    '^\p{L}+$': { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /closed:
+    post:
+      operationId: closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: integer }
+              patternProperties:
+                '(?i)^x-': { type: string }
+                '^\p{L}{2}$': { type: integer }
+              additionalProperties: false
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /rest:
+    post:
+      operationId: rest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: integer }
+              patternProperties:
+                '(?i)^x-': { type: string }
+              additionalProperties: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /closed-untyped:
+    post:
+      operationId: closedUntyped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                # `minLength` keeps the schema one that names no type: with object keywords
+                # alone it is written as an object (#385), which `/closed` already is.
+                # `minLength` があるので、このスキーマは型を指定しないスキーマのままである。
+                # オブジェクトのキーワードだけの場合はオブジェクトとして書き出され(#385)、
+                # それは `/closed` と同じものになる。
+                extra:
+                  minLength: 1
+                  patternProperties:
+                    '(?i)^x-': { type: string }
+                  additionalProperties: false
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /closed-beside-union:
+    post:
+      operationId: closedBesideUnion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: integer }
+              patternProperties:
+                '(?i)^x-': { type: string }
+              additionalProperties: false
+              anyOf:
+                - required: [id]
+                - required: [x-trace]
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /rest-beside-union:
+    post:
+      operationId: restBesideUnion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: integer }
+              patternProperties:
+                '(?i)^x-': { type: string }
+              additionalProperties: { type: boolean }
+              anyOf:
+                - required: [id]
+                - required: [x-trace]
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /unevaluated:
+    post:
+      operationId: unevaluated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: integer }
+              patternProperties:
+                '(?i)^x-': { type: string }
+              unevaluatedProperties: false
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /unevaluated-rest:
+    post:
+      operationId: unevaluatedRest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              allOf:
+                - patternProperties:
+                    '(?i)^x-': { type: string }
+                  additionalProperties: true
+              unevaluatedProperties: false
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+  /unreadable:
+    post:
+      operationId: unreadable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                typed: { type: string, pattern: '(?x)^a b$' }
+                besideUnion:
+                  anyOf: [{ type: string }, { type: 'null' }]
+                  pattern: '(?x)^a b$'
+                untyped: { pattern: '(?x)^a b$' }
+                names:
+                  type: object
+                  propertyNames: { pattern: '(?x)^a b$' }
+                namesUntyped:
+                  propertyNames: { pattern: '(?x)^a b$' }
+                values:
+                  type: object
+                  patternProperties:
+                    '(?x)^a b$': { type: string }
+                valuesUntyped:
+                  patternProperties:
+                    '(?x)^a b$': { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Accepted' }
+components:
+  responses:
+    Accepted:
+      description: The body was accepted.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok]
+            properties:
+              ok: { type: boolean }

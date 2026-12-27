@@ -167,7 +167,7 @@ describe('object', () => {
           patternProperties: { '^S_': { type: 'string' } },
           'x-patternProperties-message': 'S_ prefixed keys must be strings',
         },
-        'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^S_");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"S_ prefixed keys must be strings"})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^S_/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"S_ prefixed keys must be strings"})}}}})',
       ],
       // record path (additionalProperties: Schema) + patternProperties + x-patternProperties-message
       // same superRefine pattern as object path
@@ -178,7 +178,7 @@ describe('object', () => {
           patternProperties: { '^x-': { type: 'string' } },
           'x-patternProperties-message': 'x- keys must be strings',
         },
-        'z.looseObject({}).superRefine((o,ctx)=>{const Schema=z.number();for(const [k,val] of Object.entries(o)){if(!["^x-"].some((p)=>new RegExp(p).test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"x- keys must be strings"})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const Schema=z.number();for(const [k,val] of Object.entries(o)){if(![/^x-/].some((p)=>p.test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"x- keys must be strings"})}}}})',
       ],
     ])('object(%o) → %s', (input, expected) => {
       expect(object(input)).toBe(expected)
@@ -194,7 +194,7 @@ describe('object', () => {
           propertyNames: { pattern: '^[a-z]+$' },
           'x-propertyNames-message': 'キー名は小文字のみ',
         },
-        'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字のみ"})}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字のみ"})}}})',
       ],
       // x-propertyNames-message with enum
       [
@@ -213,7 +213,7 @@ describe('object', () => {
           propertyNames: { pattern: '^[a-z]+$' },
           'x-propertyNames-message': 'キー名は小文字のみ',
         },
-        'z.record(z.string(),z.string()).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字のみ"})}}})',
+        'z.record(z.string(),z.string()).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字のみ"})}}})',
       ],
       // no message at all → no errorArg
       [
@@ -221,7 +221,7 @@ describe('object', () => {
           type: 'object',
           propertyNames: { pattern: '^[a-z]+$' },
         },
-        'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
       ],
       // propertyNames + patternProperties with separate messages
       [
@@ -232,7 +232,7 @@ describe('object', () => {
           'x-patternProperties-message': 'x-の値は文字列のみ',
           'x-propertyNames-message': 'キー名は小文字のみ',
         },
-        'z.looseObject({}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字のみ"})}}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"x-の値は文字列のみ"})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字のみ"})}}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"x-の値は文字列のみ"})}}}})',
       ],
       // object path with properties + propertyNames pattern
       [
@@ -243,7 +243,7 @@ describe('object', () => {
           propertyNames: { pattern: '^[a-z]+$' },
           'x-propertyNames-message': 'キー名は小文字英字のみ',
         },
-        'z.looseObject({name:z.string()}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字英字のみ"})}}})',
+        'z.looseObject({name:z.string()}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字英字のみ"})}}})',
       ],
       // enum no message
       [
@@ -260,7 +260,7 @@ describe('object', () => {
           additionalProperties: { type: 'string' },
           propertyNames: { pattern: '^[a-z]+$' },
         },
-        'z.record(z.string(),z.string()).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+        'z.record(z.string(),z.string()).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
       ],
       // record path: propertyNames + patternProperties with separate messages
       [
@@ -272,7 +272,7 @@ describe('object', () => {
           'x-patternProperties-message': 'x_の値は整数のみ',
           'x-propertyNames-message': 'キー名は英小文字とアンダースコアのみ',
         },
-        'z.looseObject({}).superRefine((o,ctx)=>{const Schema=z.number();for(const [k,val] of Object.entries(o)){if(!["^x_"].some((p)=>new RegExp(p).test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z_]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は英小文字とアンダースコアのみ"})}}}).superRefine((o,ctx)=>{const regex=new RegExp("^x_");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"x_の値は整数のみ"})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const Schema=z.number();for(const [k,val] of Object.entries(o)){if(![/^x_/].some((p)=>p.test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=/^[a-z_]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は英小文字とアンダースコアのみ"})}}}).superRefine((o,ctx)=>{const regex=/^x_/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"x_の値は整数のみ"})}}}})',
       ],
     ])('object(%o) → %s', (input, expected) => {
       expect(object(input)).toBe(expected)
@@ -481,7 +481,7 @@ describe('object', () => {
           additionalProperties: false,
         }),
       ).toBe(
-        'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["^x-"].some((p)=>new RegExp(p).test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>![/^x-/].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
       )
     })
 
@@ -495,7 +495,7 @@ describe('object', () => {
           additionalProperties: false,
         }),
       ).toBe(
-        'z.looseObject({name:z.string()}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["name"].includes(k)&&!["^x-"].some((p)=>new RegExp(p).test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+        'z.looseObject({name:z.string()}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["name"].includes(k)&&![/^x-/].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
       )
     })
 
@@ -508,7 +508,7 @@ describe('object', () => {
           'x-additionalProperties-message': 'No extra keys',
         }),
       ).toBe(
-        'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["^x-"].some((p)=>new RegExp(p).test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o,message:"No extra keys"})}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>![/^x-/].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o,message:"No extra keys"})}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
       )
     })
 
@@ -520,15 +520,15 @@ describe('object', () => {
       .superRefine((o, ctx) => {
         const keys = Object.keys(o).filter(
           // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
-          (k) => !['^x-'].some((p) => new RegExp(p).test(k)),
+          (k) => ![/^x-/].some((p) => p.test(k)),
         )
         if (keys.length > 0) {
           ctx.addIssue({ code: 'unrecognized_keys', keys, input: o })
         }
       })
       .superRefine((o, ctx) => {
-        // oxlint-disable-next-line require-unicode-regexp, prefer-regex-literals -- mirrors the regex the generator emits
-        const regex = new RegExp('^x-')
+        // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
+        const regex = /^x-/
         const Schema = z.int()
         for (const [k, val] of Object.entries(o)) {
           // oxlint-disable-next-line typescript/prefer-string-starts-ends-with -- mirrors the emitted code verbatim
@@ -594,7 +594,7 @@ describe('object', () => {
           'x-error-message': 'E',
         }),
       ).toBe(
-        'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["^x-"].some((p)=>new RegExp(p).test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"E"})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>![/^x-/].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path],message:"E"})}}}})',
       )
     })
 
@@ -604,15 +604,15 @@ describe('object', () => {
         .superRefine((o, ctx) => {
           const keys = Object.keys(o).filter(
             // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
-            (k) => !['name'].includes(k) && !['^x-'].some((p) => new RegExp(p).test(k)),
+            (k) => !['name'].includes(k) && ![/^x-/].some((p) => p.test(k)),
           )
           if (keys.length > 0) {
             ctx.addIssue({ code: 'unrecognized_keys', keys, input: o })
           }
         })
         .superRefine((o, ctx) => {
-          // oxlint-disable-next-line require-unicode-regexp, prefer-regex-literals -- mirrors the regex the generator emits
-          const regex = new RegExp('^x-')
+          // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
+          const regex = /^x-/
           const Schema = z.int()
           for (const [k, val] of Object.entries(o)) {
             // oxlint-disable-next-line typescript/prefer-string-starts-ends-with -- mirrors the emitted code verbatim
@@ -647,7 +647,7 @@ describe('object', () => {
           additionalProperties: { type: 'string' },
         }),
       ).toBe(
-        'z.looseObject({}).superRefine((o,ctx)=>{const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!["^x-"].some((p)=>new RegExp(p).test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+        'z.looseObject({}).superRefine((o,ctx)=>{const Schema=z.string();for(const [k,val] of Object.entries(o)){if(![/^x-/].some((p)=>p.test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
       )
     })
 
@@ -661,7 +661,7 @@ describe('object', () => {
           additionalProperties: { type: 'boolean' },
         }),
       ).toBe(
-        'z.looseObject({name:z.string()}).superRefine((o,ctx)=>{const Schema=z.boolean();for(const [k,val] of Object.entries(o)){if(!["name"].includes(k)&&!["^x-"].some((p)=>new RegExp(p).test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=new RegExp("^x-");const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+        'z.looseObject({name:z.string()}).superRefine((o,ctx)=>{const Schema=z.boolean();for(const [k,val] of Object.entries(o)){if(!["name"].includes(k)&&![/^x-/].some((p)=>p.test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=/^x-/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
       )
     })
 
@@ -694,7 +694,7 @@ describe('object', () => {
         const Schema = z.boolean()
         for (const [k, val] of Object.entries(o)) {
           // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
-          if (!['name'].includes(k) && !['^x-'].some((p) => new RegExp(p).test(k))) {
+          if (!['name'].includes(k) && ![/^x-/].some((p) => p.test(k))) {
             const result = Schema.safeParse(val)
             if (!result.success) {
               for (const issue of result.error.issues) {
@@ -705,8 +705,8 @@ describe('object', () => {
         }
       })
       .superRefine((o, ctx) => {
-        // oxlint-disable-next-line require-unicode-regexp, prefer-regex-literals -- mirrors the regex the generator emits
-        const regex = new RegExp('^x-')
+        // oxlint-disable-next-line require-unicode-regexp -- mirrors the regex the generator emits
+        const regex = /^x-/
         const Schema = z.int()
         for (const [k, val] of Object.entries(o)) {
           // oxlint-disable-next-line typescript/prefer-string-starts-ends-with -- mirrors the emitted code verbatim
@@ -764,6 +764,80 @@ describe('object', () => {
     })
   })
 
+  // A pattern is written as the regex literal `regexLiteral` reads it as (#748). The pattern
+  // text used to be handed to `new RegExp()`: `(?i)` threw while the object was parsed, and
+  // `\p{L}` was compiled without the `u` flag.
+  describe('a pattern is written as a regex literal (#748)', () => {
+    it.concurrent.each<[Schema, string]>([
+      // propertyNames: an inline flag becomes the flag
+      [
+        { type: 'object', propertyNames: { pattern: '(?i)^x-' } },
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^x-/i;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+      ],
+      // propertyNames: a Unicode property asks for u
+      [
+        { type: 'object', propertyNames: { pattern: '^\\p{L}+$' } },
+        String.raw`z.looseObject({}).superRefine((o,ctx)=>{const regex=/^\p{L}+$/u;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})`,
+      ],
+      // propertyNames: a pattern no literal can stand for is not checked
+      [{ type: 'object', propertyNames: { pattern: '(?x)^a b$' } }, 'z.looseObject({})'],
+      // patternProperties: each pattern is its literal
+      [
+        {
+          type: 'object',
+          patternProperties: { '(?i)^x-': { type: 'string' }, '^\\p{L}+$': { type: 'integer' } },
+        },
+        String.raw`z.looseObject({}).superRefine((o,ctx)=>{const regex=/^x-/i;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}).superRefine((o,ctx)=>{const regex=/^\p{L}+$/u;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})`,
+      ],
+      // patternProperties: an entry whose pattern has no literal is not written
+      [
+        {
+          type: 'object',
+          patternProperties: { '(?x)^a b$': { type: 'string' }, '^y': { type: 'integer' } },
+        },
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^y/;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+      ],
+      // beside additionalProperties: false, the keys a pattern matches are asked of the literals
+      [
+        {
+          type: 'object',
+          properties: { id: { type: 'integer' } },
+          patternProperties: { '(?i)^x-': { type: 'string' } },
+          additionalProperties: false,
+        },
+        'z.looseObject({id:z.int().exactOptional()}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>!["id"].includes(k)&&![/^x-/i].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=/^x-/i;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+      ],
+      // beside a schema-valued additionalProperties
+      [
+        {
+          type: 'object',
+          patternProperties: { '(?i)^x-': { type: 'string' } },
+          additionalProperties: { type: 'boolean' },
+        },
+        'z.looseObject({}).superRefine((o,ctx)=>{const Schema=z.boolean();for(const [k,val] of Object.entries(o)){if(![/^x-/i].some((p)=>p.test(k))){const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}}).superRefine((o,ctx)=>{const regex=/^x-/i;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+      ],
+      // an object whose patterns all lack a literal is written as one that has none
+      [
+        {
+          type: 'object',
+          patternProperties: { '(?x)^a b$': { type: 'string' } },
+          additionalProperties: false,
+        },
+        'z.strictObject({})',
+      ],
+      [
+        {
+          type: 'object',
+          patternProperties: { '(?x)^a b$': { type: 'string' } },
+          additionalProperties: { type: 'boolean' },
+        },
+        'z.record(z.string(),z.boolean())',
+      ],
+    ])('object(%o) → %s', (input, expected) => {
+      expect(object(input)).toBe(expected)
+    })
+  })
+
   describe('combined x-* messages', () => {
     it.concurrent.each<[Schema, string]>([
       // all constraints with separate messages
@@ -780,7 +854,7 @@ describe('object', () => {
           'x-propertyNames-message': 'キー名は小文字',
           'x-dependentRequired-message': 'emailにはnameが必要',
         },
-        `z.looseObject({}).refine((val)=>Object.keys(val).length>=1,{error:"最低1つ"}).refine((val)=>Object.keys(val).length<=10,{error:"最大10"}).superRefine((o,ctx)=>{const regex=new RegExp("^[a-z]+$");for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字"})}}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"email")){return}if(!Object.hasOwn(o,"name")){ctx.addIssue({code:'custom',message:"emailにはnameが必要",path:["name"]})}})`,
+        `z.looseObject({}).refine((val)=>Object.keys(val).length>=1,{error:"最低1つ"}).refine((val)=>Object.keys(val).length<=10,{error:"最大10"}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字"})}}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"email")){return}if(!Object.hasOwn(o,"name")){ctx.addIssue({code:'custom',message:"emailにはnameが必要",path:["name"]})}})`,
       ],
       // x-error-message as fallback for dependentRequired, independent minProperties
       [

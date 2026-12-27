@@ -52,6 +52,10 @@
 //                              table or a step the function needs is written inside it, so the
 //                              module is read from its signature down and nothing beside the
 //                              function is left to grow into a second one
+//   custom/pattern-as-literal  the generated code never holds `new RegExp(`: a `pattern` is
+//                              written as the literal `regexLiteral` returns, wherever the
+//                              schema puts it. The constructor reads no inline flag, adds no
+//                              `u`, and throws while a request is validated
 //
 // Tests are exempt from the structural rules: a test arranges and asserts imperatively when that
 // is the clearest way to spell the fixture out. `no-partial-assertion` is the one rule that
@@ -858,6 +862,41 @@ export default {
                   'This module declares one function, the one it exports. Write a constant or a helper inside that function and a type in its signature; a second exported function is a module of its own.',
               })
             }
+          },
+        }
+      },
+    },
+    // Purpose: a `pattern` reaches the generated code as the regex literal `regexLiteral`
+    //          returns, wherever the schema puts it. `new RegExp('<pattern>')` in the emitted
+    //          code reads no inline flag (`(?i)`), adds no `u` (`\p{L}`), and throws while a
+    //          request is validated where a literal would not have been written at all (#748).
+    // NG:      `if(!new RegExp(${JSON.stringify(schema.pattern)}).test(val)){${report}}`
+    // NG:      `${JSON.stringify(patterns)}.some((p)=>new RegExp(p).test(k))`
+    // OK:      `if(!${regexLiteral(schema.pattern)}.test(val)){${report}}`
+    // OK:      `[${literals.join(',')}].some((p)=>p.test(k))`
+    'pattern-as-literal': {
+      meta: {
+        docs: {
+          description: 'the generated code holds a regex literal, never the `RegExp` constructor',
+        },
+      },
+      create(context) {
+        if (isTestPath(filenameOf(context))) return {}
+        // The text looked for, put together here so that no string of this file holds it.
+        const constructorCall = ['new', 'RegExp('].join(' ')
+        const report = (node) => {
+          context.report({
+            node,
+            message:
+              'The generated code does not call the `RegExp` constructor: write the literal `regexLiteral(pattern)` returns, and nothing when it returns `undefined`. The constructor reads no inline flag, adds no `u`, and throws while a request is validated.',
+          })
+        }
+        return {
+          TemplateElement(node) {
+            if (node.value.raw.includes(constructorCall)) report(node)
+          },
+          Literal(node) {
+            if (typeof node.value === 'string' && node.value.includes(constructorCall)) report(node)
           },
         }
       },

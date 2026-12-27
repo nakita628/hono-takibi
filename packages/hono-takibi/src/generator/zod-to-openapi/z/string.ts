@@ -348,10 +348,7 @@ export function string(
     schema.pattern === undefined || schema.pattern === null || isBinaryFile(schema)
       ? undefined
       : regexLiteral(schema.pattern)
-  const pattern =
-    literal !== undefined
-      ? `.regex(/${escapeRegexLiteral(literal.source)}/${literal.flags}${patternMessagePart})`
-      : undefined
+  const pattern = literal === undefined ? undefined : `.regex(${literal}${patternMessagePart})`
   const lengthMessage = schema['x-length-message'] ?? errorMessage
   const lengthMessagePart =
     lengthMessage !== undefined && lengthMessage !== null && lengthMessage !== ''
