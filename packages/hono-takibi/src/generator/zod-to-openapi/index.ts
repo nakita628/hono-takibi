@@ -1,4 +1,4 @@
-import { CANONICAL_JSON_REPLACER } from '../../constants/index.js'
+import { CANONICAL_JSON_REPLACER, EXACT_JSON_REPLACER } from '../../constants/index.js'
 import {
   ANNOTATION_KEYWORDS,
   hasMimeAlternatives,
@@ -1732,7 +1732,7 @@ export function zodToOpenAPI(
         : ''
     const uniqueChain =
       schema.uniqueItems === true
-        ? `.superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]${uniqueMessagePart}});else seen.set(key,i)}})`
+        ? `.superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${EXACT_JSON_REPLACER});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]${uniqueMessagePart}});else seen.set(key,i)}})`
         : ''
     const lengthChain = (() => {
       if (typeof schema.minItems === 'number' && typeof schema.maxItems === 'number') {

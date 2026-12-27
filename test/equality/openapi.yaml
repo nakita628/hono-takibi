@@ -1,0 +1,157 @@
+# JSON Schema compares two values by content (Core 2020-12 §4.2.2): an object has no order,
+# so `{"x":0,"y":0}` and `{"y":0,"x":0}` are the same value. `const`, `enum` and `uniqueItems`
+# are checked that way wherever the schema puts them. The order of the items of an array is
+# part of its content, and stays so.
+#
+# `/const`   a value that has to equal one value
+# `/enum`    a value that has to equal one of a list
+# `/unique`  items that must not equal one another
+# `/inside`  the same comparisons inside another keyword
+#
+# JSON Schema は、2 つの値を内容で比較する(Core 2020-12 §4.2.2)。オブジェクトに順序はない
+# ので、`{"x":0,"y":0}` と `{"y":0,"x":0}` は同じ値である。`const`、`enum`、`uniqueItems` は、
+# スキーマのどこに書かれていても、この方法で検証される。配列の要素の順序は内容の一部で
+# あり、これは変わらない。
+#
+# `/const`   1 つの値に等しくなければならない値
+# `/enum`    リストのいずれかに等しくなければならない値
+# `/unique`  互いに等しくてはならない要素
+# `/inside`  別のキーワードの内側にある、同じ比較
+openapi: 3.1.0
+info:
+  title: Equality Matrix
+  version: 0.0.0
+paths:
+  /const:
+    post:
+      operationId: const
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                untyped:
+                  const: { x: 0, y: 0 }
+                typed:
+                  type: object
+                  const: { x: 0, y: 0 }
+                nested:
+                  const: { a: { y: 1, x: 2 }, list: [{ b: 1, a: 2 }] }
+                list:
+                  type: array
+                  const: [{ x: 0, y: 0 }, 1]
+      responses:
+        '200':
+          description: OK
+  /enum:
+    post:
+      operationId: enum
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                untyped:
+                  enum: [{ x: 0, y: 0 }, none]
+                typed:
+                  type: object
+                  enum: [{ x: 0, y: 0 }]
+                mixed:
+                  enum: [1, a, null, [1, 2], { k: [{ b: 1, a: 2 }] }]
+                list:
+                  type: array
+                  enum: [[{ x: 0, y: 0 }]]
+                beside:
+                  anyOf:
+                    - type: object
+                    - type: 'null'
+                  enum: [{ x: 0, y: 0 }, null]
+      responses:
+        '200':
+          description: OK
+  /unique:
+    post:
+      operationId: unique
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                typed:
+                  type: array
+                  uniqueItems: true
+                  items: { type: object }
+                untyped:
+                  uniqueItems: true
+                beside:
+                  anyOf:
+                    - type: array
+                    - type: 'null'
+                  uniqueItems: true
+                branches:
+                  oneOf:
+                    - type: array
+                      items: { type: object }
+                    - type: string
+                  uniqueItems: true
+                rows:
+                  type: array
+                  uniqueItems: true
+                  items: { type: array }
+                numbers:
+                  type: array
+                  uniqueItems: true
+                  items: { type: number }
+                ids:
+                  type: array
+                  uniqueItems: true
+                  items: { type: integer, format: int64 }
+                records:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: object
+                    properties:
+                      id: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: OK
+  /inside:
+    post:
+      operationId: inside
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                excluded:
+                  not:
+                    const: { x: 0, y: 0 }
+                conditional:
+                  type: object
+                  if:
+                    properties:
+                      at:
+                        const: { x: 0, y: 0 }
+                    required: [at]
+                  then:
+                    required: [label]
+                first:
+                  type: array
+                  prefixItems:
+                    - const: { x: 0, y: 0 }
+                some:
+                  type: array
+                  contains:
+                    const: { x: 0, y: 0 }
+      responses:
+        '200':
+          description: OK

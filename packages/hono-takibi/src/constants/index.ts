@@ -116,3 +116,13 @@ export const HTTP_METHODS = [
  */
 export const CANONICAL_JSON_REPLACER =
   "(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"
+
+/**
+ * The replacer the emitted code hands `JSON.stringify` to tell whether two values of a
+ * request are equal (`uniqueItems`): keys in one order, as `CANONICAL_JSON_REPLACER` has
+ * them, and a bigint with every digit — a number where a number holds it, its digits where
+ * one does not, which is how such a value is sent. `Number(val)` rounds beyond 2^53, and two
+ * ids that differ there would count as one.
+ */
+export const EXACT_JSON_REPLACER =
+  "(_,val)=>typeof val==='bigint'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"

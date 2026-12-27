@@ -464,7 +464,17 @@ const MISC = `const MiscSchema = z
     tags: z.array(z.string()).superRefine((items, ctx) => {
       const seen = new Map()
       for (const [i, val] of items.entries()) {
-        const key = JSON.stringify(val)
+        const key = JSON.stringify(val, (_, val) =>
+          typeof val === 'bigint'
+            ? Number.isSafeInteger(Number(val))
+              ? Number(val)
+              : String(val)
+            : typeof val === 'object' && val !== null && !Array.isArray(val)
+              ? Object.fromEntries(
+                  Object.entries(val).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+                )
+              : val,
+        )
         if (seen.has(key))
           ctx.addIssue({ code: 'custom', path: [i], message: 'tags must contain unique values' })
         else seen.set(key, i)

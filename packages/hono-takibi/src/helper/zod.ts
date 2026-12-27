@@ -1,3 +1,4 @@
+import { CANONICAL_JSON_REPLACER, EXACT_JSON_REPLACER } from '../constants/index.js'
 import {
   ANNOTATION_KEYWORDS,
   hasNoUserChain,
@@ -8,7 +9,7 @@ import {
   isUntypedObject,
 } from '../guard/index.js'
 import type { Schema } from '../openapi/index.js'
-import { normalizeTypes } from '../utils/index.js'
+import { canonicalJson, normalizeTypes } from '../utils/index.js'
 import { discriminatedBranches } from './discriminator.js'
 import { error, issueMessage } from './message.js'
 import { regexLiteral } from './regex.js'
@@ -401,7 +402,7 @@ function makeArrayChecks(
       : undefined
   const uniqueCheck =
     schema.uniqueItems === true
-      ? `{const seen=new Set();for(const item of val){const key=JSON.stringify(item);if(seen.has(key)){${report.issue(issueObj(messageFor(schema, 'uniqueItems')))};break}seen.add(key)}}`
+      ? `{const seen=new Set();for(const item of val){const key=JSON.stringify(item,${EXACT_JSON_REPLACER});if(seen.has(key)){${report.issue(issueObj(messageFor(schema, 'uniqueItems')))};break}seen.add(key)}}`
       : undefined
   const prefixCount = Array.isArray(schema.prefixItems) ? schema.prefixItems.length : 0
   const prefixItemsMessage = messageFor(schema, 'prefixItems')
@@ -570,13 +571,14 @@ function makeGenericChecks(
   report: Report = REFINE_REPORT,
   parse: Parse = parseSync,
 ): readonly string[] {
-  // deepEqual via JSON.stringify
+  // Equal as JSON Schema has it (Core 2020-12 §4.2.2): by content, whatever the order an
+  // object's keys were written in. Both sides are compared as canonical JSON (#750).
   const enumCheck = Array.isArray(schema.enum)
-    ? `if(!${JSON.stringify(schema.enum)}.some((e)=>JSON.stringify(e)===JSON.stringify(val))){${report.issue(issueObj(messageFor(schema, 'enum')))}}`
+    ? `if(!${JSON.stringify(schema.enum.map(canonicalJson))}.includes(JSON.stringify(val,${CANONICAL_JSON_REPLACER}))){${report.issue(issueObj(messageFor(schema, 'enum')))}}`
     : undefined
   const constCheck =
     schema.const !== undefined
-      ? `if(JSON.stringify(${JSON.stringify(schema.const)})!==JSON.stringify(val)){${report.issue(issueObj(messageFor(schema, 'const')))}}`
+      ? `if(${JSON.stringify(canonicalJson(schema.const))}!==JSON.stringify(val,${CANONICAL_JSON_REPLACER})){${report.issue(issueObj(messageFor(schema, 'const')))}}`
       : undefined
   // JSON Schema 2020-12 §10.2.1.1: allOf applicator; message overrides via x-allOf-message.
   const allOfMessage = messageFor(schema, 'allOf')

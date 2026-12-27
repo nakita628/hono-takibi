@@ -47,6 +47,11 @@
 //                              `SwaggerParser.bundle()` read it: the call is returned as it is,
 //                              and `parseOpenAPI` is the only function the module declares, so
 //                              no step that rewrites the document can be added there
+//   custom/canonical-json      the schema emitter compares values as canonical JSON:
+//                              `JSON.stringify` in the emitted code is handed
+//                              `CANONICAL_JSON_REPLACER`, or `EXACT_JSON_REPLACER` for two
+//                              values of a request. JSON Schema equality does not see the order
+//                              of an object's keys, and `JSON.stringify(val)` alone does
 //   custom/single-function-module a module of the schema emitter (`zodToOpenAPI` and each
 //                              emitter of `z/`) declares one function, the one it exports. A
 //                              table or a step the function needs is written inside it, so the
@@ -915,6 +920,55 @@ export default {
               node: node.id,
               message: `\`${node.id.name}\` answers a yes/no question, so name it \`is\`/\`has\`/\`can\` — e.g. \`is${node.id.name[0].toUpperCase()}${node.id.name.slice(1)}\` — and the call site reads as the question it asks.`,
             })
+          },
+        }
+      },
+    },
+    // Purpose: the generated schema compares two values by content, as JSON Schema does (Core
+    //          2020-12 §4.2.2): both sides are canonical JSON, the keys of an object in one
+    //          order. `JSON.stringify(val)` alone keeps the order the keys were sent in, so
+    //          `const: { x: 0, y: 0 }` refused `{"y":0,"x":0}`, and it throws on a bigint
+    //          (#750). `CANONICAL_JSON_REPLACER` compares with a value of the document, and
+    //          `EXACT_JSON_REPLACER` two values of a request.
+    // NG:      `if(JSON.stringify(${JSON.stringify(schema.const)})!==JSON.stringify(val)){${report}}`
+    // NG:      `const key=JSON.stringify(item);if(seen.has(key)){${report}}`
+    // OK:      `if(${JSON.stringify(canonicalJson(schema.const))}!==JSON.stringify(val,${CANONICAL_JSON_REPLACER})){${report}}`
+    // OK:      `const key=JSON.stringify(item,${EXACT_JSON_REPLACER});if(seen.has(key)){${report}}`
+    'canonical-json': {
+      meta: {
+        docs: {
+          description: 'the emitted code writes a value as canonical JSON to compare it',
+        },
+      },
+      create(context) {
+        if (isTestPath(filenameOf(context))) return {}
+        const call = 'JSON.stringify('
+        const replacers = new Set(['CANONICAL_JSON_REPLACER', 'EXACT_JSON_REPLACER'])
+        const report = (node) => {
+          context.report({
+            node,
+            message:
+              'The emitted code compares values as canonical JSON: hand `JSON.stringify` the value and then `CANONICAL_JSON_REPLACER` to compare with a value of the document, written with `canonicalJson(value)`, or `EXACT_JSON_REPLACER` to compare two values of a request. `JSON.stringify(value)` alone depends on the order of the keys, and throws on a bigint.',
+          })
+        }
+        return {
+          TemplateLiteral(node) {
+            for (const [index, quasi] of node.quasis.entries()) {
+              const text = quasi.value.raw
+              const at = text.indexOf(call)
+              if (at === -1) continue
+              // One call, which ends the text with its value: the replacer is what follows.
+              const expression = node.expressions[index]
+              const isCanonical =
+                at === text.lastIndexOf(call) &&
+                /^[\w$.]+,$/u.test(text.slice(at + call.length)) &&
+                expression?.type === 'Identifier' &&
+                replacers.has(expression.name)
+              if (!isCanonical) report(quasi)
+            }
+          },
+          Literal(node) {
+            if (typeof node.value === 'string' && node.value.includes(call)) report(node)
           },
         }
       },
