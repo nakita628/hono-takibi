@@ -462,6 +462,7 @@ export const queryUsersRoute = createRoute({
     body: { content: { 'application/json': { schema: z.looseObject({}) } }, required: true },
   },
   responses: { 200: { description: 'OK' } },
+  'x-pagination': true,
 })
 `)
       } finally {

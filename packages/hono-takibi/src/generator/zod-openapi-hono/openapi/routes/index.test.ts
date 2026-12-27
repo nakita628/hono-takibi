@@ -104,7 +104,10 @@ export const putUsersIdRoute=createRoute({method:"put",path:"/users/{id}",operat
     expect(result).toBe(expected)
   })
 
-  it.concurrent('drops x-* vendor extensions from the emitted route object', () => {
+  // #758: an extension of an operation was dropped, so the document the app serves showed
+  // an operation that `x-internal: true` asks a documentation tool to hide. It is written
+  // into the route as the document has it, after the keys the generator reads.
+  it.concurrent('keeps the specification extensions of an operation in the route (#758)', () => {
     const result = routeCode({
       openapi: '3.1.0',
       info: { title: 'T', version: '1.0.0' },
@@ -121,7 +124,7 @@ export const putUsersIdRoute=createRoute({method:"put",path:"/users/{id}",operat
       },
     } as OpenAPI)
     expect(result).toBe(
-      `export const getXRoute=createRoute({method:"get",path:"/x",operationId:"gx",responses:{200:{description:"OK"}}})`,
+      `export const getXRoute=createRoute({method:"get",path:"/x",operationId:"gx",responses:{200:{description:"OK"}},"x-codeSamples":[{"lang":"curl","source":"curl example.com"}],"x-internal":true,"x-rate-limit":"100/min"})`,
     )
   })
 

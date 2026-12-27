@@ -2343,6 +2343,7 @@ export const getPostsRoute = createRoute({
       },
     },
   },
+  'x-pagination': true,
 })
 
 /* resolvePrefer, preferResponse, preferProblem */
@@ -2461,6 +2462,7 @@ export const getPostsRoute = createRoute({
   responses: {
     200: { description: 'OK', content: { 'application/json': { schema: z.array(PostSchema) } } },
   },
+  'x-pagination': true,
 })
 
 function mockPost(): z.infer<typeof PostSchema> {

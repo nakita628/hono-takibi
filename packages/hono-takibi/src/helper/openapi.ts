@@ -110,6 +110,18 @@ export function makeExamples(examples: {
   return `{${result}}`
 }
 
+/**
+ * The Specification Extensions of an object of the document, `"x-key":value` pairs as they
+ * are written there. An Operation and a Response carry them into the route (#758): the
+ * document the app serves then says what the source says, `x-internal: true` on an
+ * operation a documentation tool is to hide included.
+ */
+function makeExtensions(object: object) {
+  return Object.entries(object)
+    .filter(([key, value]) => key.startsWith('x-') && value !== undefined)
+    .map(([key, value]) => `${JSON.stringify(key)}:${JSON.stringify(value)}`)
+}
+
 export function makeOperationResponses(
   responses: Operation['responses'] | { readonly [k: string]: unknown },
   readonly?: boolean,
@@ -206,6 +218,7 @@ export function makeResponses(
           )
           .join(',')}}`
       : undefined,
+    ...makeExtensions(responses),
   ]
     .filter((v) => v !== undefined)
     .join(',')
@@ -703,6 +716,7 @@ export function makeOperation(operation: Operation, readonly?: boolean) {
     operation.servers !== undefined && operation.servers !== null
       ? `servers:${JSON.stringify(operation.servers)}`
       : undefined,
+    ...makeExtensions(operation),
   ]
     .filter((v) => v !== undefined)
     .join(',')
@@ -822,6 +836,7 @@ export function makeRouteProperties(
     operation.servers !== undefined && operation.servers !== null
       ? `servers:${JSON.stringify(operation.servers)}`
       : undefined,
+    ...makeExtensions(operation),
   ]
     .filter((v) => v !== undefined)
     .join(',')

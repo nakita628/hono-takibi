@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { Media, Schema } from '../openapi/index.js'
+import type { Media, Operation, Responses, Schema } from '../openapi/index.js'
 import {
   makeCallback,
   makeCallbacks,
@@ -23,6 +23,7 @@ import {
   makeRequestParams,
   makeResponses,
   makeHeaderSchema,
+  makeRouteProperties,
 } from './openapi.js'
 
 describe('openapi helper', () => {
@@ -2941,5 +2942,133 @@ describe('makeParameterSchema: a name every object inherits', () => {
     ).toBe(
       `z.string().openapi({param:{"name":"constructor","in":"path","required":true,"schema":{"type":"string"}}})`,
     )
+  })
+})
+
+// #758: an Operation and a Response keep their Specification Extensions, the keys that start
+// with `x-`. They were dropped, so the document the app serves did not say `x-internal: true`
+// of an operation a documentation tool is to hide, nor `x-codeSamples`. The types of the
+// document name the keys the generator reads, so an extension is given through a cast.
+describe('the extensions of an operation and of a response are written (#758)', () => {
+  // The operation of the issue, and what it is written as.
+  const operation = {
+    operationId: 'getUsers',
+    'x-internal': true,
+    'x-codeSamples': [{ lang: 'curl', source: 'curl https://example.com/users' }],
+    responses: { 200: { description: 'OK', 'x-note': 'kept' } },
+  } as unknown as Operation
+  const written =
+    'operationId:"getUsers",responses:{200:{description:"OK","x-note":"kept"}},"x-internal":true,"x-codeSamples":[{"lang":"curl","source":"curl https://example.com/users"}]'
+
+  it.concurrent('a route has the extensions of its operation, after its other keys', () => {
+    expect(makeRouteProperties('/users', 'get', operation, undefined, undefined)).toBe(
+      `method:"get",path:"/users",${written}`,
+    )
+  })
+
+  it.concurrent('an operation of a path item and of a callback has them too', () => {
+    expect(makeOperation(operation)).toBe(`{${written}}`)
+    expect(makePathItem({ get: operation })).toBe(`{get:{${written}}}`)
+    expect(makeCallbacks({ '{$request.body#/url}': { post: operation } })).toBe(
+      `"{$request.body#/url}":{post:{${written}}}`,
+    )
+  })
+
+  it.concurrent('a response has its extensions after its other keys', () => {
+    expect(
+      makeResponses({
+        summary: 'S',
+        description: 'OK',
+        content: { 'application/json': { schema: { type: 'string' } } },
+        headers: { 'X-Rate': { schema: { type: 'integer' } } },
+        links: { next: { operationId: 'getNext' } },
+        'x-note': 'kept',
+        'x-rate': { limit: 10 },
+      } as unknown as Responses),
+    ).toBe(
+      '{summary:"S",description:"OK",content:{\'application/json\':{schema:z.string()}},headers:z.object({"X-Rate":z.int().exactOptional().openapi({param:{required:false}})}),links:{"next":{operationId:"getNext"}},"x-note":"kept","x-rate":{"limit":10}}',
+    )
+  })
+
+  // A reference is the component it names, and the component has its own extensions.
+  it.concurrent('a response that is a reference is the component alone', () => {
+    expect(
+      makeResponses({
+        $ref: '#/components/responses/NotFound',
+        'x-note': 'beside a reference',
+      } as unknown as Responses),
+    ).toBe('NotFoundResponse')
+  })
+
+  // #416: an extension among the status codes is no response. It is still not written.
+  it.concurrent('an extension among the status codes is not a response', () => {
+    expect(
+      makeOperationResponses({
+        200: { description: 'OK', 'x-note': 'kept' },
+        'x-responses-note': 'not a response',
+      }),
+    ).toBe('{200:{description:"OK","x-note":"kept"}}')
+  })
+
+  it.concurrent.each<[unknown, string]>([
+    [null, 'null'],
+    [false, 'false'],
+    [0, '0'],
+    ['', '""'],
+    [[], '[]'],
+    [{}, '{}'],
+    [{ a: [1, { b: null }] }, '{"a":[1,{"b":null}]}'],
+    ['it\'s "quoted" </script>', '"it\'s \\"quoted\\" </script>"'],
+  ])('an extension that is %j is written as it is', (value, expected) => {
+    expect(makeOperation({ 'x-value': value } as unknown as Operation)).toBe(
+      `{"x-value":${expected}}`,
+    )
+  })
+
+  it.concurrent('a key is written as a string of JavaScript', () => {
+    expect(makeOperation({ 'x-a"b': 1, "x-it's": 2 } as unknown as Operation)).toBe(
+      '{"x-a\\"b":1,"x-it\'s":2}',
+    )
+  })
+
+  it.concurrent('a key that does not start with x- is not written', () => {
+    expect(
+      makeOperation({
+        foo: 1,
+        'X-Upper': 2,
+        xfoo: 3,
+        'y-x-': 4,
+        'x-kept': 5,
+      } as unknown as Operation),
+    ).toBe('{"x-kept":5}')
+  })
+
+  it.concurrent('the extensions stand in the order of the document, after every other key', () => {
+    expect(
+      makeOperation({
+        'x-first': 1,
+        tags: ['a'],
+        'x-second': 2,
+        deprecated: true,
+        servers: [{ url: 'https://example.com' }],
+        'x-third': 3,
+      } as unknown as Operation),
+    ).toBe(
+      '{tags:["a"],deprecated:true,servers:[{"url":"https://example.com"}],"x-first":1,"x-second":2,"x-third":3}',
+    )
+  })
+
+  // `x-pagination` is the one extension the generator reads off an operation, for the hooks
+  // of a list. It is written as every other one, so the served document has it as well.
+  it.concurrent('x-pagination is written as every other extension', () => {
+    expect(
+      makeRouteProperties(
+        '/posts',
+        'get',
+        { 'x-pagination': true, responses: { 200: { description: 'OK' } } },
+        undefined,
+        undefined,
+      ),
+    ).toBe('method:"get",path:"/posts",responses:{200:{description:"OK"}},"x-pagination":true')
   })
 })
