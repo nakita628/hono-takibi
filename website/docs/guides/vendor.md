@@ -124,6 +124,8 @@ z.string({ error: 'Name must be a string' })
 | `x-toUpperCase` | `z.string().toUpperCase()`    | `true`                                  |
 | `x-normalize`   | `z.string().normalize('NFC')` | `'NFC'` / `'NFD'` / `'NFKC'` / `'NFKD'` |
 
+A value that is none of the listed ones is left out. `x-normalize: nfkc`, in lower case, writes no `.normalize()`.
+
 ```yaml
 homepage:
   type: string

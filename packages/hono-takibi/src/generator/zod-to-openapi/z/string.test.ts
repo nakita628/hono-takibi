@@ -1197,3 +1197,61 @@ describe('format with a normalizing extension and string constraints', () => {
     expect(string(input)).toBe(expected)
   })
 })
+
+// #754: `x-normalize` was written with whatever it held. `String.prototype.normalize` throws a
+// `RangeError` for a form it does not know, so `x-normalize: nfkc` made a schema that threw
+// for every string. A document is not checked against the type of the extension, which is
+// why the values below are cast. `zod-to-openapi/index.test.ts` runs values through the code
+// these tests spell.
+describe('x-normalize is written for the four forms alone (#754)', () => {
+  it.concurrent.each<[Schema, string]>([
+    [{ type: 'string', 'x-normalize': 'NFC' }, 'z.string().normalize("NFC")'],
+    [{ type: 'string', 'x-normalize': 'NFD' }, 'z.string().normalize("NFD")'],
+    [{ type: 'string', 'x-normalize': 'NFKC' }, 'z.string().normalize("NFKC")'],
+    [{ type: 'string', 'x-normalize': 'NFKD' }, 'z.string().normalize("NFKD")'],
+  ])('codegen: string(%o) → %s', (input, expected) => {
+    expect(string(input)).toBe(expected)
+  })
+
+  it.concurrent.each<[unknown]>([
+    ['nfkc'],
+    ['Nfkc'],
+    ['NFKX'],
+    ['NFC '],
+    [''],
+    [true],
+    [false],
+    [1],
+    [null],
+    [['NFC']],
+    [{ form: 'NFC' }],
+  ])('codegen: x-normalize: %o is not written', (form) => {
+    expect(string({ type: 'string', 'x-normalize': form } as unknown as Schema)).toBe('z.string()')
+  })
+
+  it.concurrent('codegen: the transforms and the keywords beside it are written', () => {
+    expect(
+      string({
+        type: 'string',
+        minLength: 2,
+        'x-trim': true,
+        'x-toLowerCase': true,
+        'x-normalize': 'nfkc',
+      } as unknown as Schema),
+    ).toBe('z.string().trim().toLowerCase().min(2)')
+  })
+
+  // A format is piped behind the transforms that are read before it. Where the form is
+  // none of the four there is nothing to read before the format.
+  it.concurrent('codegen: a format is piped behind a form, and stands alone without one', () => {
+    expect(string({ type: 'string', format: 'email', 'x-normalize': 'NFKC' })).toBe(
+      'z.string().normalize("NFKC").pipe(z.email())',
+    )
+    expect(
+      string({ type: 'string', format: 'email', 'x-normalize': 'nfkc' } as unknown as Schema),
+    ).toBe('z.email()')
+    expect(
+      string({ type: 'string', format: 'email', 'x-normalize': '' } as unknown as Schema),
+    ).toBe('z.email()')
+  })
+})

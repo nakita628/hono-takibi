@@ -19662,3 +19662,50 @@ describe('the messages of a list of types are the messages of the union (#753)',
     )
   })
 })
+
+// #754: `x-normalize` is written for `NFC`, `NFD`, `NFKC` and `NFKD` alone. Any other value
+// was written as it was, and `String.prototype.normalize` threw a `RangeError` for it at
+// every parse. `z/string.test.ts` spells the code these tests run.
+describe('x-normalize is written for the four forms alone (#754)', () => {
+  // `é` is one code point (U+00E9) or two (`e` and U+0301). `ｱ` (U+FF71) is the half-width
+  // form of `ア` (U+30A2), and `ﬁ` (U+FB01) is a ligature of `f` and `i`.
+  it.concurrent.each<[Schema, string, string]>([
+    [{ type: 'string', 'x-normalize': 'NFC' }, 'e\u0301', '\u00E9'],
+    [{ type: 'string', 'x-normalize': 'NFD' }, '\u00E9', 'e\u0301'],
+    [{ type: 'string', 'x-normalize': 'NFKC' }, '\uFF71', '\u30A2'],
+    [{ type: 'string', 'x-normalize': 'NFKD' }, '\uFB01', 'fi'],
+  ])('runtime: %o reads %j as %j', (schema, value, expected) => {
+    expect(evaluated(zodToOpenAPI(schema)).safeParse(value)).toStrictEqual({
+      success: true,
+      data: expected,
+    })
+  })
+
+  it.concurrent.each<[unknown]>([['nfkc'], ['NFKX'], [''], [true], [1], [['NFC']]])(
+    'runtime: x-normalize: %o leaves a string as it is, and does not throw',
+    (form) => {
+      const schema = evaluated(
+        zodToOpenAPI({ type: 'string', 'x-normalize': form } as unknown as Schema),
+      )
+      expect(schema.safeParse('e\u0301')).toStrictEqual({ success: true, data: 'e\u0301' })
+      expect(schema.safeParse('\uFF71')).toStrictEqual({ success: true, data: '\uFF71' })
+    },
+  )
+
+  it.concurrent('runtime: the keywords beside a value that is no form are checked', () => {
+    const schema = evaluated(
+      zodToOpenAPI({ type: 'string', minLength: 2, 'x-normalize': 'nfkc' } as unknown as Schema),
+    )
+    expect(schema.safeParse('ab')).toStrictEqual({ success: true, data: 'ab' })
+    expect(schema.safeParse('a').error?.issues).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 2,
+        inclusive: true,
+        path: [],
+        message: 'Too small: expected string to have >=2 characters',
+      },
+    ])
+  })
+})
