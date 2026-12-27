@@ -25,6 +25,9 @@ name: release
 #   by hand on main with no tag. Merging the pull request by hand releases as well: that push
 #   runs this workflow.
 #
+# If `merge` fails after it merged the pull request, no run follows the merge: run this
+# workflow by hand on main with no tag, and it releases.
+#
 # The release pull request is written with GITHUB_TOKEN, and a `pull_request` run of such a
 # pull request waits for someone to approve it. Test, Lint and PR title leave out the files
 # it changes (`paths-ignore`), so no run waits there, and `test` and `lint` would never
