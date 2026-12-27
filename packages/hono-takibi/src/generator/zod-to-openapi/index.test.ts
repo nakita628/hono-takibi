@@ -17358,6 +17358,12 @@ describe('const, enum and uniqueItems compare a value by its content (#750)', ()
     expect(evaluated(listed).safeParse({ x: 0, y: 0 }).success).toBe(true)
     expect(evaluated(listed).safeParse(null).success).toBe(true)
     expect(evaluated(listed).safeParse({ x: 0, y: 1 }).success).toBe(false)
+    const merged = zodToOpenAPI({ allOf: [{ type: 'object' }], const: { y: 0, x: 0 } })
+    expect(merged).toBe(
+      String.raw`(()=>{const Schema=z.looseObject({});return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const val=ctx.value;if("{\"x\":0,\"y\":0}"!==JSON.stringify(val,${canonical})){ctx.issues.push({...{code:'custom'},input:val})}})(ctx);return val},Schema)})().openapi({"const":{"y":0,"x":0}})`,
+    )
+    expect(evaluated(merged).safeParse({ x: 0, y: 0 }).success).toBe(true)
+    expect(evaluated(merged).safeParse({ x: 1, y: 0 }).success).toBe(false)
   })
 
   it.concurrent('uniqueItems: two objects with the same content are one item', () => {
