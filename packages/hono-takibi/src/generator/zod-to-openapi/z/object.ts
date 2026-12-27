@@ -1,6 +1,12 @@
 import { makeSafeKey } from '../../../helper/identifier.js'
 import { error, issueMessage } from '../../../helper/message.js'
-import { makeRefinement, makeUnevaluatedProperties, mayBeAsync } from '../../../helper/zod.js'
+import { regexLiteral } from '../../../helper/regex.js'
+import {
+  makePatternKeyTest,
+  makeRefinement,
+  makeUnevaluatedProperties,
+  mayBeAsync,
+} from '../../../helper/zod.js'
 import type { Parse } from '../../../helper/zod.js'
 import type { Schema } from '../../../openapi/index.js'
 // oxlint-disable-next-line import/no-cycle -- the schema emitter and its per-type emitters recurse into each other
@@ -106,10 +112,11 @@ export function object(
       (schema.dependentSchemas !== undefined && schema.dependentSchemas !== null) ||
       (schema.if !== undefined && schema.if !== null) ||
       Object.keys(schema.properties ?? {}).length === 0)
-  const hasPatternProperties =
-    schema.patternProperties !== undefined &&
-    schema.patternProperties !== null &&
-    Object.keys(schema.patternProperties).length > 0
+  // Whether `k` matches a pattern of `patternProperties`, as the generated code asks it. A
+  // pattern no regex literal can stand for is not written (#748), so an object whose
+  // patterns are all of that kind is written as one that has none; the document keeps them.
+  const patternKeyTest = makePatternKeyTest(schema)
+  const hasPatternProperties = patternKeyTest !== undefined
   const objectType =
     schema.additionalProperties === true
       ? 'looseObject'
@@ -228,29 +235,35 @@ export function object(
     propertyNamesMessage !== ''
       ? `,message:${issueMessage(propertyNamesMessage, "{code:'custom',path:[k],input:o}")}`
       : ''
+  // The pattern is the literal a `pattern` on a string is written as (#748). One no
+  // literal can stand for is not checked, as there.
+  const propertyNamesLiteral =
+    schema.propertyNames?.pattern === undefined ||
+    schema.propertyNames.pattern === null ||
+    schema.propertyNames.pattern === ''
+      ? undefined
+      : regexLiteral(schema.propertyNames.pattern)
   const propertyNames =
-    schema.propertyNames?.pattern !== undefined &&
-    schema.propertyNames.pattern !== null &&
-    schema.propertyNames.pattern !== ''
-      ? (() => {
-          const pat = schema.propertyNames.pattern
-          return `.superRefine((o,ctx)=>{const regex=new RegExp(${JSON.stringify(pat)});for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
-        })()
+    propertyNamesLiteral !== undefined
+      ? `.superRefine((o,ctx)=>{const regex=${propertyNamesLiteral};for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
       : schema.propertyNames?.enum !== undefined && schema.propertyNames.enum !== null
         ? (() => {
             const allowed = JSON.stringify(schema.propertyNames.enum)
             return `.superRefine((o,ctx)=>{const allowed=${allowed};for(const k of Object.keys(o)){if(!allowed.includes(k)){ctx.addIssue({code:"custom",path:[k]${propertyNamesMessageField}})}}})`
           })()
         : ''
-  // patternProperties builds the RegExp once per parse and propagates each
-  // sub-issue's path/code/message; the pattern message slot overrides the inner
-  // message when set, otherwise Zod's native message stays.
+  // patternProperties propagates each sub-issue's path/code/message; the pattern message
+  // slot overrides the inner message when set, otherwise Zod's native message stays.
+  // The pattern is the literal a `pattern` on a string is written as (#748). An entry whose
+  // pattern no literal can stand for is not written, here and in `makePatternKeyTest`.
   const patternProperties =
     schema.patternProperties !== undefined && schema.patternProperties !== null
       ? Object.entries(schema.patternProperties)
           .map(([pattern, propSchema]) => {
+            const literal = regexLiteral(pattern)
+            if (literal === undefined) return ''
             const zodSchema = zodToOpenAPI(propSchema, undefined, options)
-            return `.superRefine(${objectRefinement((parse) => `const regex=new RegExp(${JSON.stringify(pattern)});const Schema=${zodSchema};for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]${patternPropertiesMessageOverride}})}}}`)})`
+            return `.superRefine(${objectRefinement((parse) => `const regex=${literal};const Schema=${zodSchema};for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]${patternPropertiesMessageOverride}})}}}`)})`
           })
           .join('')
       : ''
@@ -264,17 +277,17 @@ export function object(
   // The document would read `additionalProperties: {}` for this base; `wrap` states
   // `patternProperties` and `additionalProperties: false` in `.openapi()` (#452).
   // Whether `k` is a key additionalProperties applies to: one the schema neither declares
-  // nor matches with a pattern.
+  // nor matches with a pattern. Asked only where there is a pattern to match with.
   const isAdditionalKey = (() => {
+    if (patternKeyTest === undefined) return undefined
     const declaredKeys = Object.keys(schema.properties ?? {})
-    const patterns = Object.keys(schema.patternProperties ?? {})
     return [
       ...(declaredKeys.length > 0 ? [`!${JSON.stringify(declaredKeys)}.includes(k)`] : []),
-      `!${JSON.stringify(patterns)}.some((p)=>new RegExp(p).test(k))`,
+      `!${patternKeyTest}`,
     ].join('&&')
   })()
   const undeclaredKeys =
-    schema.additionalProperties === false && hasPatternProperties
+    schema.additionalProperties === false && isAdditionalKey !== undefined
       ? (() => {
           const messageField =
             additionalPropertiesMessage !== undefined && additionalPropertiesMessage !== null
@@ -288,7 +301,7 @@ export function object(
   // to the schema here. Each issue is passed on as the schema raised it, with the key
   // ahead of its path: what a catchall reports for the same key.
   const additionalKeys =
-    additionalSchema !== undefined && hasPatternProperties
+    additionalSchema !== undefined && isAdditionalKey !== undefined
       ? `.superRefine(${objectRefinement((parse) => `const Schema=${additionalSchema};for(const [k,val] of Object.entries(o)){if(${isAdditionalKey}){const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}`)})`
       : ''
   // Emits an issue per missing dependent key with path:[d] so the JSON pointer

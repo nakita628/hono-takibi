@@ -1,17 +1,24 @@
+import { escapeRegexLiteral } from '../utils/index.js'
+
 /**
- * A `pattern` as a JavaScript regex literal: its source and flags, or `undefined` when no
- * literal can stand for it. A leading inline flag group, `(?i)` / `(?s)` / `(?m)` (PCRE,
- * which JavaScript has not), becomes the flag; a PCRE hex escape in braces, `\x{FFFF}`,
- * becomes `\uFFFF`, or `\u{10FFFF}` with `u` above the BMP (#386); `\p{..}` asks for `u`; a
- * legacy octal escape, `\000`, becomes `\x00` (#408).
+ * A `pattern` as the JavaScript regex literal that stands for it, `/source/flags`, or
+ * `undefined` when no literal can. A leading inline flag group, `(?i)` / `(?s)` / `(?m)`
+ * (PCRE, which JavaScript has not), becomes the flag; a PCRE hex escape in braces,
+ * `\x{FFFF}`, becomes `\uFFFF`, or `\u{10FFFF}` with `u` above the BMP (#386); `\p{..}` asks
+ * for `u`; a legacy octal escape, `\000`, becomes `\x00` (#408).
  * What is left is compiled once here: a pattern JavaScript rejects (`(?x)`, a possessive
  * quantifier) would otherwise be written into a literal that keeps the whole file from
  * parsing (#370).
+ * Every place that writes a pattern into the generated code writes this literal, whatever
+ * schema the pattern is on (#748): `new RegExp('<pattern>')` reads none of the above, and
+ * throws while a request is validated where a literal would not have been written at all.
+ * An empty pattern is `/(?:)/`, as `RegExp.prototype.source` spells it: `//` is a comment.
  *
  * @example
- * regexLiteral('(?i)^(pay|details)$') // { source: '^(pay|details)$', flags: 'i' }
- * regexLiteral('^[\\x00-\\x{FFFF}]*$') // { source: '^[\\x00-\\uFFFF]*$', flags: '' }
- * regexLiteral('[^/:|\\000-\\037]+') // { source: '[^/:|\\x00-\\x1f]+', flags: '' }
+ * regexLiteral('(?i)^(pay|details)$') // '/^(pay|details)$/i'
+ * regexLiteral('^[\\x00-\\x{FFFF}]*$') // '/^[\\x00-\\uFFFF]*$/'
+ * regexLiteral('[^/:|\\000-\\037]+') // '/[^\\/:|\\x00-\\x1f]+/'
+ * regexLiteral('') // '/(?:)/'
  * regexLiteral('a++') // undefined
  */
 export function regexLiteral(pattern: string) {
@@ -26,7 +33,7 @@ export function regexLiteral(pattern: string) {
     ...new Set([...letters.split(''), ...(hex.astral || /\\[pP]\{/u.test(source) ? ['u'] : [])]),
   ].join('')
   try {
-    return { source, flags: new RegExp(source, flags).flags } as const
+    return `/${source === '' ? '(?:)' : escapeRegexLiteral(source)}/${new RegExp(source, flags).flags}`
   } catch {
     return undefined
   }

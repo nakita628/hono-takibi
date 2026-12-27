@@ -959,6 +959,8 @@ describe('string', () => {
       [{ type: 'string', pattern: '(?x)^a b$' }, 'z.string()'],
       [{ type: 'string', pattern: 'a++' }, 'z.string()'],
       [{ type: 'string', pattern: '(?i)^(pay|details$' }, 'z.string()'],
+      // an empty pattern matches every string; `//` would start a comment (#748)
+      [{ type: 'string', pattern: '' }, 'z.string().regex(/(?:)/)'],
     ])('string(%o) → %s', (input, expected) => {
       expect(string(input)).toBe(expected)
     })

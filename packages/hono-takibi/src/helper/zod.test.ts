@@ -12,6 +12,7 @@ import {
   mayBeAsync,
   parsesAsync,
   makeParentStrictCheck,
+  makePatternKeyTest,
   makeSiblingKeywordCheck,
   makeUnevaluatedItemsCheck,
   makeSiblingCombinatorCheck,
@@ -76,7 +77,7 @@ describe('helper/zod', () => {
           recurse,
         ),
       ).toBe(
-        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){{const Schema=z.string();for(const k of Object.keys(val)){if(new RegExp("^x_").test(k)){if(!Schema.safeParse(Reflect.get(val,k)).success){ctx.addIssue({code:'custom'})}}}}}})`,
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){{const Schema=z.string();for(const k of Object.keys(val)){if(/^x_/.test(k)){if(!Schema.safeParse(Reflect.get(val,k)).success){ctx.addIssue({code:'custom'})}}}}}})`,
       )
     })
 
@@ -312,7 +313,7 @@ describe('helper/zod', () => {
 
     it('emits typeless string constraints (minLength/maxLength/pattern)', () => {
       expect(emitTypelessRefine({ minLength: 3, maxLength: 10, pattern: '^x' }, recurse)).toBe(
-        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if([...val].length<3){ctx.addIssue({code:'custom'})};if([...val].length>10){ctx.addIssue({code:'custom'})};if(!new RegExp("^x").test(val)){ctx.addIssue({code:'custom'})}}})`,
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if([...val].length<3){ctx.addIssue({code:'custom'})};if([...val].length>10){ctx.addIssue({code:'custom'})};if(!/^x/.test(val)){ctx.addIssue({code:'custom'})}}})`,
       )
     })
 
@@ -351,7 +352,7 @@ describe('helper/zod', () => {
           recurse,
         ),
       ).toBe(
-        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(Object.keys(val).length<1){ctx.addIssue({code:'custom'})};if(Object.keys(val).length>5){ctx.addIssue({code:'custom'})};{const Schema=z.string();for(const k of Object.keys(val)){if(new RegExp("^x_").test(k)){if(!Schema.safeParse(Reflect.get(val,k)).success){ctx.addIssue({code:'custom'})}}}};for(const k of Object.keys(val)){if(!new RegExp("^x").test(k)){ctx.addIssue({code:'custom'})}}}})`,
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(Object.keys(val).length<1){ctx.addIssue({code:'custom'})};if(Object.keys(val).length>5){ctx.addIssue({code:'custom'})};{const Schema=z.string();for(const k of Object.keys(val)){if(/^x_/.test(k)){if(!Schema.safeParse(Reflect.get(val,k)).success){ctx.addIssue({code:'custom'})}}}};for(const k of Object.keys(val)){if(!/^x/.test(k)){ctx.addIssue({code:'custom'})}}}})`,
       )
     })
 
@@ -449,7 +450,7 @@ describe('helper/zod', () => {
           recurse,
         ),
       ).toBe(
-        `.superRefine((o,ctx)=>{const e=new Set();for(const k of ["a"]){e.add(k)};for(const k of Object.keys(o)){for(const p of ["^x_"]){if(new RegExp(p).test(k)){e.add(k)}}};for(const k of ["b"]){e.add(k)};for(const k of Object.keys(o)){if(!e.has(k)){ctx.addIssue({code:"custom",path:[k]})}}})`,
+        `.superRefine((o,ctx)=>{const e=new Set();for(const k of ["a"]){e.add(k)};for(const k of Object.keys(o)){if([/^x_/].some((p)=>p.test(k))){e.add(k)}};for(const k of ["b"]){e.add(k)};for(const k of Object.keys(o)){if(!e.has(k)){ctx.addIssue({code:"custom",path:[k]})}}})`,
       )
     })
 
@@ -521,7 +522,7 @@ describe('helper/zod', () => {
           recurse,
         ),
       ).toBe(
-        `.superRefine((o,ctx)=>{const e=new Set();for(const k of Object.keys(o)){for(const p of ["^x_"]){if(new RegExp(p).test(k)){e.add(k)}}};for(const k of Object.keys(o)){if(!["^x_"].some((p)=>new RegExp(p).test(k))){e.add(k)}};for(const k of Object.keys(o)){if(!e.has(k)){ctx.addIssue({code:"custom",path:[k]})}}})`,
+        `.superRefine((o,ctx)=>{const e=new Set();for(const k of Object.keys(o)){if([/^x_/].some((p)=>p.test(k))){e.add(k)}};for(const k of Object.keys(o)){if(![/^x_/].some((p)=>p.test(k))){e.add(k)}};for(const k of Object.keys(o)){if(!e.has(k)){ctx.addIssue({code:"custom",path:[k]})}}})`,
       )
     })
 
@@ -743,7 +744,7 @@ describe('helper/zod', () => {
           recurse,
         )?.sync,
       ).toBe(
-        `(ctx)=>{const o=ctx.value;if(typeof o!=='object'||o===null||Array.isArray(o))return;let mA=0;let mO=0;const e=new Set();for(const k of ["a"]){e.add(k)};for(const k of Object.keys(o)){for(const p of ["^x_"]){if(new RegExp(p).test(k)){e.add(k)}}};for(const k of ["b"]){e.add(k)};if(z.object({c:z.string().exactOptional()}).openapi({"required":[]}).safeParse(o).success){mA++;for(const k of ["c"]){e.add(k)}};if(z.object({d:z.string().exactOptional()}).openapi({"required":[]}).safeParse(o).success){mO++;for(const k of ["d"]){e.add(k)}};const ifOk=z.object({x:z.string().exactOptional()}).openapi({"required":[]}).safeParse(o).success;if(ifOk){for(const k of ["x"]){e.add(k)}};if(ifOk){for(const k of ["y"]){e.add(k)}};if(!ifOk){for(const k of ["z"]){e.add(k)}};if("e" in o){for(const k of ["f"]){e.add(k)}};if(mA>0&&mO===1){for(const k of Object.keys(o)){if(!e.has(k)){ctx.issues.push({code:"custom",path:[k],input:o,message:"unevaluated"})}}}}`,
+        `(ctx)=>{const o=ctx.value;if(typeof o!=='object'||o===null||Array.isArray(o))return;let mA=0;let mO=0;const e=new Set();for(const k of ["a"]){e.add(k)};for(const k of Object.keys(o)){if([/^x_/].some((p)=>p.test(k))){e.add(k)}};for(const k of ["b"]){e.add(k)};if(z.object({c:z.string().exactOptional()}).openapi({"required":[]}).safeParse(o).success){mA++;for(const k of ["c"]){e.add(k)}};if(z.object({d:z.string().exactOptional()}).openapi({"required":[]}).safeParse(o).success){mO++;for(const k of ["d"]){e.add(k)}};const ifOk=z.object({x:z.string().exactOptional()}).openapi({"required":[]}).safeParse(o).success;if(ifOk){for(const k of ["x"]){e.add(k)}};if(ifOk){for(const k of ["y"]){e.add(k)}};if(!ifOk){for(const k of ["z"]){e.add(k)}};if("e" in o){for(const k of ["f"]){e.add(k)}};if(mA>0&&mO===1){for(const k of Object.keys(o)){if(!e.has(k)){ctx.issues.push({code:"custom",path:[k],input:o,message:"unevaluated"})}}}}`,
       )
     })
 
@@ -1216,7 +1217,7 @@ describe('helper/zod: makeParentStrictCheck', () => {
       sync: additionalBody('', 'Schema.safeParse(Reflect.get(o,k))'),
       async: `async${additionalBody('', '(await Schema.safeParseAsync(Reflect.get(o,k)))')}`,
     })
-    const skip = `if(["a"].includes(k)||["^x-"].some((p)=>new RegExp(p).test(k))){continue}`
+    const skip = `if(["a"].includes(k)||[/^x-/].some((p)=>p.test(k))){continue}`
     expect(
       makeParentStrictCheck(
         {
@@ -1249,7 +1250,7 @@ describe('helper/zod: makeParentStrictCheck', () => {
       ),
     ).toStrictEqual(
       told(
-        `for(const k of Object.keys(o)){if(!["a"].includes(k)&&!["^x-"].some((p)=>new RegExp(p).test(k))){ctx.issues.push({code:"custom",path:[k],input:o,message:"no extras"})}}`,
+        `for(const k of Object.keys(o)){if(!["a"].includes(k)&&![/^x-/].some((p)=>p.test(k))){ctx.issues.push({code:"custom",path:[k],input:o,message:"no extras"})}}`,
       ),
     )
     // No property of its own: every key is undeclared.
@@ -1739,6 +1740,117 @@ describe('helper/zod: makeNotPredicate', () => {
     expect(makeNotPredicate('S', false)).toBe('(val) => !S.safeParse(val).success')
     expect(makeNotPredicate('S', true)).toBe(
       '(val) => {try{return !S.safeParse(val).success}catch(error){if(!(error instanceof z.core.$ZodAsyncError))throw error;return S.safeParseAsync(val).then((result)=>!result.success)}}',
+    )
+  })
+})
+
+// A pattern is written as the regex literal `regexLiteral` reads it as, wherever a helper
+// writes one (#748). The pattern text used to be handed to `new RegExp()`: `(?i)` threw
+// while a value was parsed, and `\p{L}` was compiled without the `u` flag.
+describe('helper/zod: a pattern is written as a regex literal (#748)', () => {
+  describe('makePatternKeyTest', () => {
+    it('lists the literal of every pattern of patternProperties', () => {
+      expect(
+        makePatternKeyTest({ patternProperties: { '(?i)^x-': {}, '^\\p{L}+$': {}, 'a/b': {} } }),
+      ).toBe(String.raw`[/^x-/i,/^\p{L}+$/u,/a\/b/].some((p)=>p.test(k))`)
+    })
+
+    it('leaves out a pattern no literal can stand for', () => {
+      expect(makePatternKeyTest({ patternProperties: { '(?x)^a b$': {}, '^y': {} } })).toBe(
+        '[/^y/].some((p)=>p.test(k))',
+      )
+    })
+
+    // `[]` is a `never[]` to TypeScript, so `p.test(k)` would not type-check.
+    it('answers undefined where there is no pattern to ask', () => {
+      expect(makePatternKeyTest({ patternProperties: { '(?x)^a b$': {} } })).toBeUndefined()
+      expect(makePatternKeyTest({ patternProperties: {} })).toBeUndefined()
+      expect(makePatternKeyTest({ type: 'object' })).toBeUndefined()
+    })
+  })
+
+  describe('emitTypelessRefine', () => {
+    it('reads an inline flag of pattern', () => {
+      expect(emitTypelessRefine({ pattern: '(?i)^abc$' }, recurse)).toBe(
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^abc$/i.test(val)){ctx.addIssue({code:'custom'})}}})`,
+      )
+    })
+
+    it('adds the u flag a Unicode property of pattern asks for', () => {
+      expect(emitTypelessRefine({ pattern: '^\\p{L}+$' }, recurse)).toBe(
+        String.raw`z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^\p{L}+$/u.test(val)){ctx.addIssue({code:'custom'})}}})`,
+      )
+    })
+
+    it('writes no check for a pattern no literal can stand for', () => {
+      expect(emitTypelessRefine({ minLength: 1, pattern: '(?x)^a b$' }, recurse)).toBe(
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if([...val].length<1){ctx.addIssue({code:'custom'})}}})`,
+      )
+    })
+
+    it('reads an inline flag of propertyNames', () => {
+      expect(emitTypelessRefine({ propertyNames: { pattern: '(?i)^x-' } }, recurse)).toBe(
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){for(const k of Object.keys(val)){if(!/^x-/i.test(k)){ctx.addIssue({code:'custom'})}}}})`,
+      )
+    })
+
+    it('writes no check for a propertyNames pattern no literal can stand for', () => {
+      expect(
+        emitTypelessRefine({ minProperties: 1, propertyNames: { pattern: '(?x)^a b$' } }, recurse),
+      ).toBe(
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){if(Object.keys(val).length<1){ctx.addIssue({code:'custom'})}}})`,
+      )
+    })
+
+    // The entry whose pattern has no literal is written nowhere: not in the list of the
+    // keys `additionalProperties` skips, and not as a check of its subschema.
+    it('reads the patterns of patternProperties, and leaves out the one it cannot', () => {
+      expect(
+        emitTypelessRefine(
+          {
+            minLength: 1,
+            patternProperties: { '(?i)^x-': { type: 'string' }, '(?x)^a b$': { type: 'integer' } },
+            additionalProperties: false,
+          },
+          recurse,
+        ),
+      ).toBe(
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){for(const k of Object.keys(val)){if(![/^x-/i].some((p)=>p.test(k))){ctx.addIssue({code:'custom'})}};{const Schema=z.string();for(const k of Object.keys(val)){if(/^x-/i.test(k)){if(!Schema.safeParse(Reflect.get(val,k)).success){ctx.addIssue({code:'custom'})}}}}};if(typeof val==='string'){if([...val].length<1){ctx.addIssue({code:'custom'})}}})`,
+      )
+    })
+  })
+
+  it('makeParentStrictCheck reads an inline flag of a pattern', () => {
+    expect(
+      makeParentStrictCheck(
+        {
+          type: 'object',
+          properties: { a: { type: 'string' } },
+          patternProperties: { '(?i)^x-': {} },
+          additionalProperties: false,
+        },
+        recurse,
+      ),
+    ).toStrictEqual({
+      sync: `(ctx)=>{const o=ctx.value;if(typeof o!=='object'||o===null||Array.isArray(o))return;for(const k of Object.keys(o)){if(!["a"].includes(k)&&![/^x-/i].some((p)=>p.test(k))){ctx.issues.push({code:"custom",path:[k],input:o})}}}`,
+    })
+  })
+
+  // A key is evaluated by the pattern that matches it, and the rest by
+  // `additionalProperties: true`: both ask the same list, which holds what could be read.
+  it('makeUnevaluatedProperties reads an inline flag, and leaves out what it cannot read', () => {
+    expect(
+      makeUnevaluatedProperties(
+        {
+          type: 'object',
+          patternProperties: { '(?i)^x-': {}, '(?x)^a b$': {} },
+          additionalProperties: true,
+          unevaluatedProperties: false,
+        },
+        recurse,
+      ),
+    ).toBe(
+      `.superRefine((o,ctx)=>{const e=new Set();for(const k of Object.keys(o)){if([/^x-/i].some((p)=>p.test(k))){e.add(k)}};for(const k of Object.keys(o)){if(![/^x-/i].some((p)=>p.test(k))){e.add(k)}};for(const k of Object.keys(o)){if(!e.has(k)){ctx.addIssue({code:"custom",path:[k]})}}})`,
     )
   })
 })

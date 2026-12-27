@@ -172,6 +172,12 @@ export default defineConfig({
       // NG:      function nullable(schema: Schema) { return schema.nullable === true }
       // OK:      function isNullable(schema: Schema) { return schema.nullable === true }
       'custom/predicate-is-name': 'error',
+      // Purpose: a `pattern` reaches the generated code as the regex literal `regexLiteral`
+      //          returns, wherever the schema puts it. `new RegExp('<pattern>')` in the emitted
+      //          code reads no inline flag, adds no `u`, and throws while a request is validated.
+      // NG:      `if(!new RegExp(${JSON.stringify(schema.pattern)}).test(val)){${report}}`
+      // OK:      `if(!${regexLiteral(schema.pattern)}.test(val)){${report}}`
+      'custom/pattern-as-literal': 'error',
       // Purpose: make a test compare the whole value, so a regression in the rest cannot pass.
       // NG:      expect(code.includes('z.string()')).toBe(true)
       // NG:      expect(result).toStrictEqual(expect.objectContaining({ ok: true }))

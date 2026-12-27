@@ -11,6 +11,7 @@ import type { Schema } from '../openapi/index.js'
 import { normalizeTypes } from '../utils/index.js'
 import { discriminatedBranches } from './discriminator.js'
 import { error, issueMessage } from './message.js'
+import { regexLiteral } from './regex.js'
 import { resolveSchemaRef } from './wire.js'
 
 type Schemas = { readonly [k: string]: Schema }
@@ -233,6 +234,19 @@ function bothParses(build: (parse: Parse) => string): RawCheck {
   return sync === awaited ? { sync } : { sync, async: `async${awaited}` }
 }
 
+// Whether the key `k` matches a pattern of `patternProperties`, as an expression of the
+// generated code, or `undefined` when the schema has no pattern to ask. Each pattern is the
+// literal `regexLiteral` writes, as a `pattern` on a string is (#748). One no literal can
+// stand for is left out, here and where its subschema would be applied: the schema is
+// written as if that entry were not there, and the document keeps it. A list that is empty
+// is not written: `[]` is a `never[]` to TypeScript, so `p.test(k)` would not type-check.
+export function makePatternKeyTest(schema: Schema) {
+  const literals = Object.keys(schema.patternProperties ?? {})
+    .map((pattern) => regexLiteral(pattern))
+    .filter((literal) => literal !== undefined)
+  return literals.length === 0 ? undefined : `[${literals.join(',')}].some((p)=>p.test(k))`
+}
+
 function makeObjectChecks(
   schema: Schema,
   recurse: (s: Schema) => string,
@@ -240,16 +254,14 @@ function makeObjectChecks(
   parse: Parse = parseSync,
 ): readonly string[] {
   const ownKeys = Object.keys(schema.properties ?? {})
-  const patterns = Object.keys(schema.patternProperties ?? {})
+  const patternKeyTest = makePatternKeyTest(schema)
   // The keys the schema declares, which `additionalProperties` and `unevaluatedProperties`
   // do not apply to. A list that is empty is not written: `[]` is a `never[]` to
   // TypeScript, so `[].includes(k)` does not type-check (#375), and the guard it was in is
   // always true.
   const declared = [
     ...(ownKeys.length > 0 ? [`!${JSON.stringify(ownKeys)}.includes(k)`] : []),
-    ...(patterns.length > 0
-      ? [`!${JSON.stringify(patterns)}.some((p)=>new RegExp(p).test(k))`]
-      : []),
+    ...(patternKeyTest === undefined ? [] : [`!${patternKeyTest}`]),
   ]
   const forUndeclaredKeys = (body: string) =>
     `for(const k of Object.keys(val)){${declared.length === 0 ? body : `if(${declared.join('&&')}){${body}}`}}`
@@ -292,17 +304,25 @@ function makeObjectChecks(
   const patternPropertiesMessage = messageFor(schema, 'patternProperties')
   const patternPropertiesChecks =
     schema.patternProperties !== undefined && schema.patternProperties !== null
-      ? Object.entries(schema.patternProperties).map(
-          ([pattern, sub]) =>
-            `{const Schema=${recurse(sub)};for(const k of Object.keys(val)){if(new RegExp(${JSON.stringify(pattern)}).test(k)){if(!${parse('Schema', 'Reflect.get(val,k)')}.success){${report.issue(issueObj(patternPropertiesMessage))}}}}}`,
-        )
+      ? Object.entries(schema.patternProperties).flatMap(([pattern, sub]) => {
+          const literal = regexLiteral(pattern)
+          return literal === undefined
+            ? []
+            : [
+                `{const Schema=${recurse(sub)};for(const k of Object.keys(val)){if(${literal}.test(k)){if(!${parse('Schema', 'Reflect.get(val,k)')}.success){${report.issue(issueObj(patternPropertiesMessage))}}}}}`,
+              ]
+        })
       : []
+  const propertyNamesLiteral =
+    schema.propertyNames?.pattern === undefined ||
+    schema.propertyNames.pattern === null ||
+    schema.propertyNames.pattern === ''
+      ? undefined
+      : regexLiteral(schema.propertyNames.pattern)
   const propertyNamesCheck =
-    schema.propertyNames?.pattern !== undefined &&
-    schema.propertyNames.pattern !== null &&
-    schema.propertyNames.pattern !== ''
-      ? `for(const k of Object.keys(val)){if(!new RegExp(${JSON.stringify(schema.propertyNames.pattern)}).test(k)){${report.issue(issueObj(messageFor(schema, 'propertyNames')))}}}`
-      : undefined
+    propertyNamesLiteral === undefined
+      ? undefined
+      : `for(const k of Object.keys(val)){if(!${propertyNamesLiteral}.test(k)){${report.issue(issueObj(messageFor(schema, 'propertyNames')))}}}`
   const dependentRequiredMessage = messageFor(schema, 'dependentRequired')
   const dependentRequiredChecks =
     schema.dependentRequired !== undefined && schema.dependentRequired !== null
@@ -462,10 +482,14 @@ function makeStringChecks(schema: Schema, report: Report = REFINE_REPORT): reado
     typeof schema.maxLength === 'number'
       ? `if([...val].length>${schema.maxLength}){${report.issue(issueObj(messageFor(schema, 'maxLength')))}}`
       : undefined
+  const patternLiteral =
+    schema.pattern === undefined || schema.pattern === null || schema.pattern === ''
+      ? undefined
+      : regexLiteral(schema.pattern)
   const patternCheck =
-    schema.pattern !== undefined && schema.pattern !== null && schema.pattern !== ''
-      ? `if(!new RegExp(${JSON.stringify(schema.pattern)}).test(val)){${report.issue(issueObj(messageFor(schema, 'pattern')))}}`
-      : undefined
+    patternLiteral === undefined
+      ? undefined
+      : `if(!${patternLiteral}.test(val)){${report.issue(issueObj(messageFor(schema, 'pattern')))}}`
   return [minCheck, maxCheck, patternCheck].filter((s): s is string => s !== undefined)
 }
 
@@ -1258,12 +1282,10 @@ function leaksUnrecognizedKeys(
 // a `custom` issue under the key, like the `unevaluatedProperties` check.
 function undeclaredKeysStmt(schema: Schema) {
   const ownKeys = Object.keys(schema.properties ?? {})
-  const patterns = Object.keys(schema.patternProperties ?? {})
+  const patternKeyTest = makePatternKeyTest(schema)
   const undeclared = [
     ...(ownKeys.length > 0 ? [`!${JSON.stringify(ownKeys)}.includes(k)`] : []),
-    ...(patterns.length > 0
-      ? [`!${JSON.stringify(patterns)}.some((p)=>new RegExp(p).test(k))`]
-      : []),
+    ...(patternKeyTest === undefined ? [] : [`!${patternKeyTest}`]),
   ]
   const message = pickMessage(schema, 'x-additionalProperties-message')
   const report = `ctx.issues.push({code:"custom",path:[k],input:o${message === undefined ? '' : `,message:${issueMessage(message, "{code:'custom',path:[k],input:o}")}`}})`
@@ -1401,12 +1423,10 @@ export function makeParentStrictCheck(
   if (additional === false) return { sync: `(ctx)=>{${guard}${undeclaredKeysStmt(schema)}}` }
   if (!isSchemaObject(additional)) return undefined
   const ownKeys = Object.keys(schema.properties ?? {})
-  const patterns = Object.keys(schema.patternProperties ?? {})
+  const patternKeyTest = makePatternKeyTest(schema)
   const declared = [
     ...(ownKeys.length > 0 ? [`${JSON.stringify(ownKeys)}.includes(k)`] : []),
-    ...(patterns.length > 0
-      ? [`${JSON.stringify(patterns)}.some((p)=>new RegExp(p).test(k))`]
-      : []),
+    ...(patternKeyTest === undefined ? [] : [patternKeyTest]),
   ]
   const skip = declared.length === 0 ? '' : `if(${declared.join('||')}){continue}`
   const message = pickMessage(schema, 'x-additionalProperties-message')
@@ -1656,11 +1676,10 @@ function makeOwnPropsStmt(sub: Schema) {
 }
 
 function makePatternPropsStmt(sub: Schema) {
-  if (sub.patternProperties === undefined || sub.patternProperties === null) {
-    return undefined
-  }
-  const patterns = Object.keys(sub.patternProperties)
-  return `for(const k of Object.keys(o)){for(const p of ${JSON.stringify(patterns)}){if(new RegExp(p).test(k)){e.add(k)}}}`
+  const patternKeyTest = makePatternKeyTest(sub)
+  return patternKeyTest === undefined
+    ? undefined
+    : `for(const k of Object.keys(o)){if(${patternKeyTest}){e.add(k)}}`
 }
 
 // The keys `additionalProperties` applies to, as evaluated (#462): every key that
@@ -1673,15 +1692,10 @@ function makeAdditionalPropsStmt(sub: Schema) {
   }
   const ownKeys =
     sub.properties !== undefined && sub.properties !== null ? Object.keys(sub.properties) : []
-  const patterns =
-    sub.patternProperties !== undefined && sub.patternProperties !== null
-      ? Object.keys(sub.patternProperties)
-      : []
+  const patternKeyTest = makePatternKeyTest(sub)
   const guards = [
     ...(ownKeys.length > 0 ? [`!${JSON.stringify(ownKeys)}.includes(k)`] : []),
-    ...(patterns.length > 0
-      ? [`!${JSON.stringify(patterns)}.some((p)=>new RegExp(p).test(k))`]
-      : []),
+    ...(patternKeyTest === undefined ? [] : [`!${patternKeyTest}`]),
   ]
   return guards.length === 0
     ? `for(const k of Object.keys(o)){e.add(k)}`
