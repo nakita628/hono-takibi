@@ -18452,3 +18452,77 @@ describe('a pattern outside type: string is a regex literal (#748)', () => {
     expect(zodToOpenAPI({ pattern: '(?x)^a b$' })).toBe('z.any().openapi({"pattern":"(?x)^a b$"})')
   })
 })
+
+// The document derives a `pattern` from the literal `.regex()` carries: its source, and
+// after it a `/` and the flags when it has any. A literal with a flag, `/^.{1,3}$/u` (#749)
+// or `/^[a-z]+$/i`, is therefore stated in `.openapi()` as the source document spells it,
+// on the chain that carries it.
+describe('a pattern whose literal has a flag is stated in the document (#749)', () => {
+  it.concurrent.each<[Schema, string]>([
+    [
+      { type: 'string', pattern: '^.{1,3}$' },
+      'z.string().regex(/^.{1,3}$/u).openapi({"pattern":"^.{1,3}$"})',
+    ],
+    [
+      { type: 'string', pattern: '(?i)^[a-z]+$' },
+      'z.string().regex(/^[a-z]+$/i).openapi({"pattern":"(?i)^[a-z]+$"})',
+    ],
+    [
+      { type: ['string', 'null'], pattern: '^.{1,3}$' },
+      'z.string().regex(/^.{1,3}$/u).nullable().openapi({"pattern":"^.{1,3}$"})',
+    ],
+    [
+      { type: 'string', pattern: '^.{1,3}$', default: 'a', description: 'Up to three' },
+      'z.string().regex(/^.{1,3}$/u).default("a").openapi({"description":"Up to three","pattern":"^.{1,3}$"})',
+    ],
+    // each branch of a list of types states its own, and the union states nothing
+    [
+      { type: ['string', 'number'], pattern: '^.{1,3}$' },
+      'z.union([z.string().regex(/^.{1,3}$/u).openapi({"pattern":"^.{1,3}$"}),z.number()])',
+    ],
+    [
+      { type: 'array', items: { type: 'string', pattern: '^.{1,3}$' } },
+      'z.array(z.string().regex(/^.{1,3}$/u).openapi({"pattern":"^.{1,3}$"}))',
+    ],
+    [
+      {
+        type: 'object',
+        properties: { a: { type: 'string', pattern: '^.{1,3}$' } },
+        required: ['a'],
+      },
+      'z.object({a:z.string().regex(/^.{1,3}$/u).openapi({"pattern":"^.{1,3}$"})}).openapi({"required":["a"]})',
+    ],
+    // the document derives the right pattern from a literal that has no flag
+    [{ type: 'string', pattern: '^[a-z]+$' }, 'z.string().regex(/^[a-z]+$/)'],
+    [{ type: 'string', pattern: '^[ｦ-ﾟ]+$' }, 'z.string().regex(/^[ｦ-ﾟ]+$/)'],
+  ])('zodToOpenAPI(%o) → %s', (input, expected) => {
+    expect(zodToOpenAPI(input)).toBe(expected)
+  })
+
+  // Beside a combinator the pattern is checked on the raw input and stated with that check,
+  // once, whether or not a member carries the same literal.
+  it.concurrent('beside anyOf, states the pattern once', () => {
+    expect(
+      zodToOpenAPI({
+        type: 'string',
+        pattern: '^.$',
+        anyOf: [
+          { type: 'string', pattern: '^.$' },
+          { type: 'string', maxLength: 3 },
+        ],
+      }),
+    ).toBe(
+      `${withCheck(
+        'z.union([z.string().regex(/^.$/u).openapi({"pattern":"^.$"}),z.string().max(3)])',
+        `(ctx)=>{const val=ctx.value;if(typeof val==='string'){if(!/^.$/u.test(val)){ctx.issues.push({...{code:'custom'},input:val})}}}`,
+      )}.openapi({"pattern":"^.$"})`,
+    )
+  })
+
+  // On a schema that names no type no `.regex()` carries the pattern, and nothing is stated.
+  it.concurrent('on a schema with no type, states nothing', () => {
+    expect(zodToOpenAPI({ pattern: '^.$' })).toBe(
+      `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^.$/u.test(val)){ctx.addIssue({code:'custom'})}}})`,
+    )
+  })
+})

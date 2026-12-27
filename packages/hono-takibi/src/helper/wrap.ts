@@ -1172,6 +1172,18 @@ export function wrap(
   // dropped as `zodExpressedProps` above, so re-surface them in `.openapi()`
   // for the binary-file case only (other formats are derived from the chain).
   const isFile = isBinaryFile(schema)
+  const patternLiteral =
+    typeof schema.pattern === 'string' ? regexLiteral(schema.pattern) : undefined
+  // The chain of a string carries the literal in `.regex()`: `string` is the one type
+  // beside `null`, and no combinator stands beside it, where the pattern is checked on the
+  // raw input and stated there. A literal without a flag ends in its closing `/`.
+  const hasFlaggedRegex =
+    patternLiteral !== undefined &&
+    !patternLiteral.endsWith('/') &&
+    zod.includes(`.regex(${patternLiteral}`) &&
+    typeList.includes('string') &&
+    typeList.every((type) => type === 'string' || type === 'null') &&
+    (schema.allOf ?? schema.anyOf ?? schema.oneOf ?? undefined) === undefined
   // What the chain does not express and the Schema Object has: an unknown keyword stays
   // out of `.openapi()`, as does `$defs` (#377, #393).
   const baseArgs = Object.fromEntries([
@@ -1187,11 +1199,15 @@ export function wrap(
     // A default that `.default()` could not take still belongs to the document, as does a
     // pattern that no JavaScript regex literal can stand for (#370) or that describes the
     // text of a file (#413). An int64 states its default below, once (#403).
+    // A pattern `.regex()` carries with a flag is stated too (#749): from `.regex(/^.$/u)`
+    // the document derives `^.$/u`, the source followed by `/` and the flags. Each branch
+    // of a list of types states its own.
     ...(droppedDefault && !isBigintInteger ? [['default', schema.default] as const] : []),
     ...(statedDefault !== undefined && !isBigintInteger && !droppedDefault
       ? [['default', statedDefault] as const]
       : []),
-    ...(typeof schema.pattern === 'string' && (isFile || regexLiteral(schema.pattern) === undefined)
+    ...(typeof schema.pattern === 'string' &&
+    (isFile || patternLiteral === undefined || hasFlaggedRegex)
       ? [['pattern', schema.pattern] as const]
       : []),
     // `not` is checked in a refinement, or on the raw input beside a combinator (#469), and

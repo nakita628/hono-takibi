@@ -249,8 +249,94 @@ describe('wrap', () => {
       expect(wrap('z.string()', { type: 'string', pattern: 'a++' })).toBe(
         'z.string().openapi({"pattern":"a++"})',
       )
+    })
+  })
+
+  // #749: from `.regex(/^.$/u)` the document derives `^.$/u`, the source followed by `/`
+  // and the flags. A pattern whose literal has a flag is stated as the source has it.
+  describe('pattern whose literal has a flag', () => {
+    it.concurrent('states the pattern .regex() carries with a flag', () => {
+      expect(wrap('z.string().regex(/^.{1,3}$/u)', { type: 'string', pattern: '^.{1,3}$' })).toBe(
+        'z.string().regex(/^.{1,3}$/u).openapi({"pattern":"^.{1,3}$"})',
+      )
+      expect(
+        wrap('z.string().regex(/^[一-龠𠀀-𪛟]+$/u)', {
+          type: 'string',
+          pattern: '^[一-龠𠀀-𪛟]+$',
+        }),
+      ).toBe('z.string().regex(/^[一-龠𠀀-𪛟]+$/u).openapi({"pattern":"^[一-龠𠀀-𪛟]+$"})')
+      // an inline flag is a flag of the literal too: the document used to say `^a$/i`
       expect(wrap('z.string().regex(/^a$/i)', { type: 'string', pattern: '(?i)^a$' })).toBe(
-        'z.string().regex(/^a$/i)',
+        'z.string().regex(/^a$/i).openapi({"pattern":"(?i)^a$"})',
+      )
+      expect(wrap('z.string().regex(/^\\p{L}+$/u)', { type: 'string', pattern: '^\\p{L}+$' })).toBe(
+        'z.string().regex(/^\\p{L}+$/u).openapi({"pattern":"^\\\\p{L}+$"})',
+      )
+    })
+
+    it.concurrent('states it once, beside what else the document is told', () => {
+      expect(
+        wrap('z.string().regex(/^.$/u,{error:"one"})', {
+          type: 'string',
+          pattern: '^.$',
+          description: 'One character',
+        }),
+      ).toBe(
+        'z.string().regex(/^.$/u,{error:"one"}).openapi({"description":"One character","pattern":"^.$"})',
+      )
+      expect(wrap('z.string().regex(/^.$/u)', { type: ['string', 'null'], pattern: '^.$' })).toBe(
+        'z.string().regex(/^.$/u).nullable().openapi({"pattern":"^.$"})',
+      )
+    })
+
+    // The document derives the right pattern from a literal that has no flag.
+    it.concurrent('leaves a pattern whose literal has no flag to .regex()', () => {
+      expect(wrap('z.string().regex(/^[a-z]+$/)', { type: 'string', pattern: '^[a-z]+$' })).toBe(
+        'z.string().regex(/^[a-z]+$/)',
+      )
+    })
+
+    // Only the chain that carries the literal derives a pattern from it. Beside a
+    // combinator and on a schema that names no type the pattern is checked on the raw
+    // value, an enum has no `.regex()`, and each branch of a list of types states its own.
+    it.concurrent('states nothing where .regex() does not carry the literal', () => {
+      expect(wrap('z.enum(["a","b"])', { type: 'string', enum: ['a', 'b'], pattern: '^.$' })).toBe(
+        'z.enum(["a","b"])',
+      )
+      expect(wrap('z.int()', { type: 'integer', pattern: '^.$' })).toBe('z.int()')
+      expect(
+        wrap(
+          `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^.$/u.test(val)){ctx.addIssue({code:'custom'})}}})`,
+          { pattern: '^.$' },
+        ),
+      ).toBe(
+        `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^.$/u.test(val)){ctx.addIssue({code:'custom'})}}})`,
+      )
+      expect(
+        wrap('z.union([z.string().regex(/^.$/u).openapi({"pattern":"^.$"}),z.number()])', {
+          type: ['string', 'number'],
+          pattern: '^.$',
+        }),
+      ).toBe('z.union([z.string().regex(/^.$/u).openapi({"pattern":"^.$"}),z.number()])')
+    })
+
+    // Beside a combinator the pattern is checked on the raw input, and stated with that
+    // check: a member that carries the same literal does not make it stated twice.
+    it.concurrent('leaves a pattern beside a combinator to the statement made there', () => {
+      expect(
+        wrap(
+          'z.union([z.string().regex(/^.$/u).openapi({"pattern":"^.$"}),z.string().max(3)]).openapi({"pattern":"^.$"})',
+          {
+            type: 'string',
+            pattern: '^.$',
+            anyOf: [
+              { type: 'string', pattern: '^.$' },
+              { type: 'string', maxLength: 3 },
+            ],
+          },
+        ),
+      ).toBe(
+        'z.union([z.string().regex(/^.$/u).openapi({"pattern":"^.$"}),z.string().max(3)]).openapi({"pattern":"^.$"})',
       )
     })
   })

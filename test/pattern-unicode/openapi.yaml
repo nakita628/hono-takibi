@@ -1,0 +1,130 @@
+# A `pattern` is read with the flag `u`, as JSON Schema asks (Core 2020-12 §6.4), where the
+# flag changes what the pattern matches. The flag makes a character above U+FFFF, `𠮷` or
+# an emoji, the one character it is: without it `.`, a negated class and a quantifier on
+# them see the two UTF-16 halves of the character, and a class range above U+FFFF does not
+# compile at all.
+#
+# `/astral`     a character above U+FFFF, in the pattern or in the value
+# `/escapes`    an escape the flag refuses on a character that needs none, `\-` or `\_`
+# `/kept`       a pattern the flag refuses, which keeps the reading it had without it
+# `/flagged`    a pattern that had a flag already: `\p{..}`, and a leading `(?i)`
+# `/elsewhere`  the same flag where the pattern is not on `type: string`
+#
+# The document the app serves states each pattern as it is written here.
+#
+# `pattern` は、JSON Schema が求めるとおり(Core 2020-12 §6.4)、フラグ `u` を付けて読まれる。
+# フラグが付くのは、それによってパターンの一致する範囲が変わる場合である。このフラグに
+# より、U+FFFF を超える文字(`𠮷` や絵文字)が 1 文字として扱われる。フラグがなければ、
+# `.`、否定の文字クラス、それらへの量指定子は、その文字を UTF-16 の 2 つの半分として見る。
+# また、U+FFFF を超える文字クラスの範囲は、コンパイルできない。
+#
+# `/astral`     パターンまたは値に含まれる、U+FFFF を超える文字
+# `/escapes`    エスケープの要らない文字に付けられ、フラグが拒否するエスケープ(`\-` や `\_`)
+# `/kept`       フラグが拒否するパターン。フラグなしの読み方を保つ
+# `/flagged`    もとからフラグを持つパターン(`\p{..}` と、先頭の `(?i)`)
+# `/elsewhere`  パターンが `type: string` にない場合の、同じフラグ
+#
+# アプリが配信するドキュメントは、各パターンをここに書かれたとおりに示す。
+openapi: 3.1.0
+info:
+  title: Pattern Unicode Matrix
+  version: 0.0.0
+paths:
+  /astral:
+    post:
+      operationId: astral
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                family: { type: string, pattern: '^[𠮷吉]田$' }
+                kanji: { type: string, pattern: '^[一-龠𠀀-𪛟]+$' }
+                any: { type: string, pattern: '^.田$' }
+                short: { type: string, pattern: '^.{1,3}$' }
+                face: { type: string, pattern: '^\u{1F600}+$' }
+                bmp: { type: string, pattern: '^[\x00-\uFFFF]*$' }
+      responses:
+        '200':
+          description: OK
+  /escapes:
+    post:
+      operationId: escapes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                one: { type: string, pattern: '^[^\-\_]$' }
+                pair: { type: string, pattern: '^.\-.$' }
+                mail: { type: string, pattern: '^\S+\@\S+$' }
+                tag: { type: string, pattern: '^[^\s\-.]+$' }
+                zip: { type: string, pattern: '^\d{3}\-\d{4}$' }
+      responses:
+        '200':
+          description: OK
+  /kept:
+    post:
+      operationId: kept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                placeholder: { type: string, pattern: '^{[^}]+}$' }
+                slug: { type: string, pattern: '^.[\w-.]*$' }
+                literal: { type: string, pattern: '^.{1\,2}$' }
+                pairs: { type: string, pattern: '^(?:[\uD800-\uDBFF][\uDC00-\uDFFF])+$' }
+      responses:
+        '200':
+          description: OK
+  /flagged:
+    post:
+      operationId: flagged
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                letters: { type: string, pattern: '^\p{L}+$' }
+                word: { type: string, pattern: '(?i)^[a-z]+$' }
+                initial: { type: string, pattern: '(?i)^.$' }
+      responses:
+        '200':
+          description: OK
+  /elsewhere:
+    post:
+      operationId: elsewhere
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                beside:
+                  anyOf:
+                    - type: string
+                    - type: 'null'
+                  pattern: '^.$'
+                untyped:
+                  pattern: '^.$'
+                names:
+                  type: object
+                  propertyNames: { pattern: '^.$' }
+                keys:
+                  type: object
+                  patternProperties:
+                    '^.$': { type: integer }
+                  additionalProperties: false
+      responses:
+        '200':
+          description: OK

@@ -838,6 +838,45 @@ describe('object', () => {
     })
   })
 
+  // A pattern has the flag `u` where the flag changes what it matches (#749): a key with a
+  // character above U+FFFF is read as the one character it is, and a range above U+FFFF,
+  // which only `u` compiles, is checked.
+  describe('a pattern has the flag u where it changes the reading (#749)', () => {
+    it.concurrent.each<[Schema, string]>([
+      // propertyNames: `.` is one character of the key, whatever its code
+      [
+        { type: 'object', propertyNames: { pattern: '^.$' } },
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^.$/u;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+      ],
+      // patternProperties: a range above U+FFFF had no literal, so the entry was left out
+      [
+        {
+          type: 'object',
+          patternProperties: { '^[😀-🙏]$': { type: 'integer' } },
+          additionalProperties: false,
+        },
+        'z.looseObject({}).superRefine((o,ctx)=>{const keys=Object.keys(o).filter((k)=>![/^[😀-🙏]$/u].some((p)=>p.test(k)));if(keys.length>0){ctx.addIssue({code:"unrecognized_keys",keys,input:o})}}).superRefine((o,ctx)=>{const regex=/^[😀-🙏]$/u;const Schema=z.int();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})',
+      ],
+      // beside the flag, an escape `u` refuses is written as the character it stands for
+      [
+        { type: 'object', propertyNames: { pattern: '^[^\\-\\_]+$' } },
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^[^\\-_]+$/u;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+      ],
+      // what `u` refuses and no rewrite mends keeps the literal without it
+      [
+        { type: 'object', propertyNames: { pattern: '^.{[a-z]+}$' } },
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^.{[a-z]+}$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+      ],
+      // a pattern the flag changes nothing in is written as it was
+      [
+        { type: 'object', propertyNames: { pattern: '^x\\-[a-z]+$' } },
+        'z.looseObject({}).superRefine((o,ctx)=>{const regex=/^x\\-[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k]})}}})',
+      ],
+    ])('object(%o) → %s', (input, expected) => {
+      expect(object(input)).toBe(expected)
+    })
+  })
+
   describe('combined x-* messages', () => {
     it.concurrent.each<[Schema, string]>([
       // all constraints with separate messages
