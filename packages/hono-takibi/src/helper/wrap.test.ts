@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { Header, Parameter, Schema } from '../openapi/index.js'
+import { JSON_NUMBER } from './wire.js'
 import { conformDefault, valueLiteral, wrap } from './wrap.js'
 
 // #369: a default that is not a value of its schema
@@ -123,9 +124,11 @@ describe('conformDefault', () => {
     expect(wrap('z.number()', { type: 'number', format: 'int64', default: 0 })).toBe(
       'z.number().default(0).openapi({format:"int64"})',
     )
+    // An int64 read from text holds a bigint.
     expect(
       wrap('z.int64()', { type: 'integer', format: 'int64', default: 0 }, undefined, {
         isOptional: true,
+        text: true,
       }),
     ).toBe(
       'z.int64().default(0n).exactOptional().openapi({type:"integer",format:"int64",default:0})',
@@ -582,15 +585,21 @@ describe('wrap', () => {
     })
   })
 
+  // `text` says the value is read from text, where an int64 holds a bigint.
   describe('int64', () => {
     it.concurrent('converts default number to BigInt and adds .nullable for z.int64()', () => {
       expect(
-        wrap('z.int64()', {
-          type: 'integer',
-          format: 'int64',
-          default: 0,
-          nullable: true,
-        }),
+        wrap(
+          'z.int64()',
+          {
+            type: 'integer',
+            format: 'int64',
+            default: 0,
+            nullable: true,
+          },
+          undefined,
+          { text: true },
+        ),
       ).toBe(
         'z.int64().nullable().default(0n).openapi({type:["integer","null"],format:"int64",default:0})',
       )
@@ -598,11 +607,16 @@ describe('wrap', () => {
 
     it.concurrent('handles default number and marks schema nullable when type includes null', () => {
       expect(
-        wrap('z.int64()', {
-          type: ['integer', 'null'],
-          format: 'int64',
-          default: 0,
-        }),
+        wrap(
+          'z.int64()',
+          {
+            type: ['integer', 'null'],
+            format: 'int64',
+            default: 0,
+          },
+          undefined,
+          { text: true },
+        ),
       ).toBe(
         'z.int64().nullable().default(0n).openapi({type:["integer","null"],format:"int64",default:0})',
       )
@@ -612,12 +626,17 @@ describe('wrap', () => {
   describe('bigint', () => {
     it.concurrent('adds .default with BigInt and .nullable for z.bigint()', () => {
       expect(
-        wrap('z.bigint()', {
-          type: 'integer',
-          format: 'bigint',
-          default: 0,
-          nullable: true,
-        }),
+        wrap(
+          'z.bigint()',
+          {
+            type: 'integer',
+            format: 'bigint',
+            default: 0,
+            nullable: true,
+          },
+          undefined,
+          { text: true },
+        ),
       ).toBe(
         'z.bigint().nullable().default(BigInt(0)).openapi({type:["integer","null"],format:"bigint",default:0})',
       )
@@ -625,14 +644,96 @@ describe('wrap', () => {
 
     it.concurrent('handles BigInt default and marks schema nullable when type includes null', () => {
       expect(
-        wrap('z.bigint()', {
-          type: ['integer', 'null'],
-          format: 'bigint',
-          default: 0,
-        }),
+        wrap(
+          'z.bigint()',
+          {
+            type: ['integer', 'null'],
+            format: 'bigint',
+            default: 0,
+          },
+          undefined,
+          { text: true },
+        ),
       ).toBe(
         'z.bigint().nullable().default(BigInt(0)).openapi({type:["integer","null"],format:"bigint",default:0})',
       )
+    })
+  })
+
+  // #511: an int64 out of a JSON document is validated as a bigint and handed out as a
+  // number. `handOut` is the schema of that number, and the chain ends in a pipe into it.
+  describe('an int64 handed out as a number', () => {
+    const handOut = `.transform(${JSON_NUMBER})`
+
+    it.concurrent('ends the chain in a pipe into the number', () => {
+      expect(
+        wrap('z.int64()', { type: 'integer', format: 'int64' }, undefined, { handOut: 'z.int()' }),
+      ).toBe(`z.int64()${handOut}.pipe(z.int()).openapi({type:"integer",format:"int64"})`)
+    })
+
+    it.concurrent('hands null out as it is', () => {
+      expect(
+        wrap('z.int64()', { type: ['integer', 'null'], format: 'int64' }, undefined, {
+          handOut: 'z.int()',
+        }),
+      ).toBe(
+        `z.int64().nullable()${handOut}.pipe(z.int().nullable()).openapi({type:["integer","null"],format:"int64"})`,
+      )
+    })
+
+    // The default, the prefault and the catch stand in front of the step, where the value
+    // is still a bigint.
+    it.concurrent('writes the literals of the chain as bigints', () => {
+      expect(
+        wrap(
+          'z.int64()',
+          { type: 'integer', format: 'int64', default: 0, 'x-prefault': 1, 'x-catch': 2 },
+          undefined,
+          { handOut: 'z.int()' },
+        ),
+      ).toBe(
+        `z.int64().default(0n).prefault(1n).catch(2n)${handOut}.pipe(z.int()).openapi({"type":"integer","format":"int64","default":0})`,
+      )
+      expect(
+        wrap('z.bigint()', { type: 'integer', format: 'bigint', default: 0 }, undefined, {
+          handOut: 'z.int()',
+        }),
+      ).toBe(
+        `z.bigint().default(BigInt(0))${handOut}.pipe(z.int()).openapi({type:"integer",format:"bigint",default:0})`,
+      )
+    })
+
+    // What the user wrote for the bigint is asked first; `.exactOptional()` and a brand
+    // come last.
+    it.concurrent('hands the number out after the refinements', () => {
+      expect(
+        wrap(
+          'z.int64()',
+          {
+            type: 'integer',
+            format: 'int64',
+            'x-readonly': true,
+            'x-refine': '.refine((val) => val > 0n)',
+            'x-brand': 'Id',
+          },
+          undefined,
+          { handOut: 'z.int()', isOptional: true },
+        ),
+      ).toBe(
+        `z.int64().readonly().refine((val) => val > 0n)${handOut}.pipe(z.int()).brand<"Id">().exactOptional().openapi({type:"integer",format:"int64"})`,
+      )
+    })
+
+    // A chain the user wrote replaces the generated one, the step included.
+    it.concurrent('leaves a user chain as it is', () => {
+      expect(
+        wrap(
+          'z.int64()',
+          { type: 'integer', format: 'int64', 'x-pipe': 'z.string().pipe(z.coerce.bigint())' },
+          undefined,
+          { handOut: 'z.int()' },
+        ),
+      ).toBe('z.string().pipe(z.coerce.bigint())')
     })
   })
 
@@ -2192,6 +2293,12 @@ describe('formatLiteral via default (format-aware literals)', () => {
     ['z.boolean()', { type: 'boolean', default: true }, 'z.boolean().default(true)'],
     ['z.boolean()', { type: 'boolean', default: false }, 'z.boolean().default(false)'],
     ['z.number()', { type: 'number', default: 3.14 }, 'z.number().default(3.14)'],
+  ])('wrap(%s, %o) → %s', (zod, schema, expected) => {
+    expect(wrap(zod, schema)).toBe(expected)
+  })
+
+  // An int64 read from text holds a bigint, and its default is one.
+  it.concurrent.each<[string, Schema, string]>([
     [
       'z.int64()',
       { type: 'integer', format: 'int64', default: 5 },
@@ -2202,8 +2309,8 @@ describe('formatLiteral via default (format-aware literals)', () => {
       { type: 'integer', format: 'bigint', default: 5 },
       'z.bigint().default(BigInt(5)).openapi({type:"integer",format:"bigint",default:5})',
     ],
-  ])('wrap(%s, %o) → %s', (zod, schema, expected) => {
-    expect(wrap(zod, schema)).toBe(expected)
+  ])('wrap(%s, %o, { text: true }) → %s', (zod, schema, expected) => {
+    expect(wrap(zod, schema, undefined, { text: true })).toBe(expected)
   })
 })
 
@@ -2362,6 +2469,8 @@ describe('filterUnsupportedProps (required coercion + nested boolean schemas)', 
 
 describe('valueLiteral (#491)', () => {
   const int64 = { type: 'integer', format: 'int64' } as const
+  // Read from text an int64 holds a bigint: the schema itself, and what stands inside it.
+  const text = { own: true, nested: true }
 
   it.concurrent.each<[string, Schema, unknown, string, boolean]>([
     ['a number', { type: 'number' }, 1.5, '1.5', false],
@@ -2429,23 +2538,111 @@ describe('valueLiteral (#491)', () => {
       '{"n":1}',
       false,
     ],
-  ])('%s', (_name, schema, value, code, bigint) => {
-    expect(valueLiteral(schema, value)).toStrictEqual({ code, bigint })
+  ])('read from text: %s', (_name, schema, value, code, bigint) => {
+    expect(valueLiteral(schema, value, undefined, text)).toStrictEqual({ code, bigint })
   })
 
-  it.concurrent('reads a reference as the component it names', () => {
-    const schemas = { Big: { type: 'object', properties: { n: int64 } } } as const
-    expect(valueLiteral({ $ref: '#/components/schemas/Big' }, { n: 1 }, schemas)).toStrictEqual({
+  // #511: out of a JSON document an int64 is handed out as a number, so no literal holds a
+  // bigint: the value is its JSON.
+  it.concurrent.each<[string, Schema, unknown, string]>([
+    ['an int64', int64, 1, '1'],
+    ['a uint64', { type: 'integer', format: 'uint64' }, 2, '2'],
+    ['a bigint', { type: 'integer', format: 'bigint' }, 3, '3'],
+    ['an array of int64', { type: 'array', items: int64 }, [1, 2], '[1,2]'],
+    [
+      'an object',
+      { type: 'object', properties: { n: int64, s: { type: 'string' } } },
+      { n: 1, s: 'x', other: 2 },
+      '{"n":1,"s":"x","other":2}',
+    ],
+    [
+      'a nested object',
+      {
+        type: 'object',
+        properties: {
+          o: { type: 'object', properties: { list: { type: 'array', items: int64 } } },
+        },
+      },
+      { o: { list: [1] } },
+      '{"o":{"list":[1]}}',
+    ],
+    ['additionalProperties', { type: 'object', additionalProperties: int64 }, { a: 1 }, '{"a":1}'],
+    [
+      'an allOf',
+      { allOf: [{ type: 'object', properties: { n: int64 } }, { type: 'object' }] },
+      { n: 1 },
+      '{"n":1}',
+    ],
+    [
+      'the branch of a oneOf that takes the value',
+      { oneOf: [{ type: 'string' }, { type: 'object', properties: { n: int64 } }] },
+      { n: 1 },
+      '{"n":1}',
+    ],
+  ])('out of a JSON document: %s', (_name, schema, value, code) => {
+    expect(valueLiteral(schema, value)).toStrictEqual({ code, bigint: false })
+  })
+
+  // The literals of the schema that hands the number out stand in front of that step: the
+  // schema itself holds a bigint there, and nothing inside it does.
+  it.concurrent('in front of the step that hands the number out', () => {
+    const own = { own: true, nested: false }
+    expect(valueLiteral(int64, 1, undefined, own)).toStrictEqual({ code: '1n', bigint: true })
+    expect(valueLiteral({ type: 'array', items: int64 }, [1], undefined, own)).toStrictEqual({
+      code: '[1]',
+      bigint: false,
+    })
+  })
+
+  // An int64 that reads its own input is a bigint wherever it stands.
+  it.concurrent('an int64 with x-coerce', () => {
+    const coerced = { ...int64, 'x-coerce': true } as const
+    expect(valueLiteral(coerced, 1)).toStrictEqual({ code: '1n', bigint: true })
+    expect(valueLiteral({ type: 'object', properties: { n: coerced } }, { n: 1 })).toStrictEqual({
       code: '{"n":1n}',
       bigint: true,
     })
+  })
+
+  it.concurrent('reads a reference as the component it names', () => {
+    const schemas = { Big: { type: 'object', properties: { n: int64 } }, Id: int64 } as const
+    // Read from text, an object behind a reference is written out in place, and its int64
+    // reads text like any other.
+    expect(
+      valueLiteral({ $ref: '#/components/schemas/Big' }, { n: 1 }, schemas, text),
+    ).toStrictEqual({
+      code: '{"n":1n}',
+      bigint: true,
+    })
+    // A component that is an int64 was emitted for a JSON document, and hands out a number
+    // whoever names it.
+    expect(valueLiteral({ $ref: '#/components/schemas/Id' }, 1, schemas, text)).toStrictEqual({
+      code: '1',
+      bigint: false,
+    })
+    expect(
+      valueLiteral(
+        { type: 'object', properties: { id: { $ref: '#/components/schemas/Id' } } },
+        { id: 1 },
+        schemas,
+        text,
+      ),
+    ).toStrictEqual({ code: '{"id":1}', bigint: false })
+    expect(valueLiteral({ $ref: '#/components/schemas/Big' }, { n: 1 }, schemas)).toStrictEqual({
+      code: '{"n":1}',
+      bigint: false,
+    })
     // Not resolved, or naming itself: the value is its JSON.
-    expect(valueLiteral({ $ref: '#/components/schemas/Big' }, { n: 1 })).toStrictEqual({
+    expect(
+      valueLiteral({ $ref: '#/components/schemas/Big' }, { n: 1 }, undefined, text),
+    ).toStrictEqual({
       code: '{"n":1}',
       bigint: false,
     })
     const cyclic = { Node: { $ref: '#/components/schemas/Node' } } as const
-    expect(valueLiteral({ $ref: '#/components/schemas/Node' }, { n: 1 }, cyclic)).toStrictEqual({
+    expect(
+      valueLiteral({ $ref: '#/components/schemas/Node' }, { n: 1 }, cyclic, text),
+    ).toStrictEqual({
       code: '{"n":1}',
       bigint: false,
     })
@@ -2465,9 +2662,11 @@ describe('wrap: x-catch, x-prefault and nested literals (#490, #491, #492)', () 
     expect(wrap('z.string()', { type: 'string', default: 'd', 'x-catch': 'x' })).toBe(
       'z.string().default("d").catch("x").openapi({"type":"string","default":"d"})',
     )
-    expect(wrap('z.int64()', { type: 'integer', format: 'int64', const: 1, 'x-catch': 0 })).toBe(
-      'z.int64().catch(0n).openapi({"type":"integer","format":"int64","enum":[1]})',
-    )
+    expect(
+      wrap('z.int64()', { type: 'integer', format: 'int64', const: 1, 'x-catch': 0 }, undefined, {
+        text: true,
+      }),
+    ).toBe('z.int64().catch(0n).openapi({"type":"integer","format":"int64","enum":[1]})')
     // `z.stringbool()` hands out a boolean, which is what the fallback is.
     expect(wrap('z.stringbool()', { type: 'boolean', 'x-stringbool': true, 'x-catch': true })).toBe(
       'z.stringbool().catch(true).openapi({"type":"boolean"})',
@@ -2504,17 +2703,22 @@ describe('wrap: x-catch, x-prefault and nested literals (#490, #491, #492)', () 
       type: 'object',
       properties: { n: { type: 'integer', format: 'int64' } },
     } as const
-    expect(wrap('Z', { ...schema, default: { n: 1 } })).toBe(
+    // Read from text, the int64 inside holds a bigint.
+    const text = { text: true }
+    expect(wrap('Z', { ...schema, default: { n: 1 } }, undefined, text)).toBe(
       'Z.default({"n":1n}).openapi({"default":{"n":1}})',
     )
-    expect(wrap('Z', { ...schema, 'x-prefault': { n: 1 } })).toBe(
+    expect(wrap('Z', { ...schema, 'x-prefault': { n: 1 } }, undefined, text)).toBe(
       'Z.prefault({"n":1n}).openapi({"default":{"n":1}})',
     )
     // The document reads `.default()` before `.prefault()`.
-    expect(wrap('Z', { ...schema, default: {}, 'x-prefault': { n: 1 } })).toBe(
+    expect(wrap('Z', { ...schema, default: {}, 'x-prefault': { n: 1 } }, undefined, text)).toBe(
       'Z.default({}).prefault({"n":1n})',
     )
-    // Nothing to tell when no bigint is written.
+    // Nothing to tell when no bigint is written: out of a JSON document the int64 is
+    // handed out as a number (#511), which the document reads off the default itself.
+    expect(wrap('Z', { ...schema, default: { n: 1 } })).toBe('Z.default({"n":1})')
+    expect(wrap('Z', { ...schema, 'x-prefault': { n: 1 } })).toBe('Z.prefault({"n":1})')
     expect(
       wrap('Z', { type: 'object', properties: { s: { type: 'string' } }, default: { s: 'x' } }),
     ).toBe('Z.default({"s":"x"})')

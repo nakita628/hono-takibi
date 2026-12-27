@@ -251,10 +251,14 @@ describe('enum: a value that has to equal one of a list', () => {
   })
 })
 
-// Two items are one when their content is the same. An `int64` item is compared with every
-// digit it has: two ids beyond 2^53 that a number would round to one value stay two.
-// 2 つの要素は、内容が同じであれば 1 つである。`int64` の要素は、すべての桁で比較する。
-// 2^53 を超える 2 つの ID は、数値に丸めると同じ値になる場合でも、別の値のままである。
+// Two items are one when their content is the same. An `int64` item of a JSON body is the
+// number it is handed out as (#511), and an id a number does not hold is rejected. One that
+// reads its own input (`x-coerce`) is a bigint, compared with every digit it has: two ids
+// beyond 2^53 that a number would round to one value stay two.
+// 2 つの要素は、内容が同じであれば 1 つである。JSON ボディの `int64` の要素は、渡される
+// number として比較し(#511)、number で保持できない ID は拒否する。自分で入力を読む
+// (`x-coerce`)ものは bigint であり、すべての桁で比較する。2^53 を超える 2 つの ID は、
+// 数値に丸めると同じ値になる場合でも、別の値のままである。
 describe('unique: items that must not equal one another', () => {
   it('typed rejects the same object twice', async () => {
     const res = await app.request('/unique', {
@@ -400,11 +404,11 @@ describe('unique: items that must not equal one another', () => {
     expect(await res.json()).toStrictEqual({ issues: ['numbers.1'] })
   })
 
-  // Answered 500 before the fix, as every request that sends an item of `ids` or `records`
-  // did: `JSON.stringify` throws on the bigint an `int64` is read as.
-  // 修正前は 500 を返していた。`ids` や `records` の要素を送るリクエストは、すべて同様で
-  // あった。`int64` は bigint として読まれ、`JSON.stringify` は bigint に対して例外を投げる
-  // ためである。
+  // Answered 500 before the fix (#750), as every request that sent an item of `ids` or
+  // `records` did: an `int64` was handed out as a bigint, which `JSON.stringify` throws on.
+  // 修正前(#750)は 500 を返していた。`ids` や `records` の要素を送るリクエストは、すべて
+  // 同様であった。`int64` は bigint として渡され、`JSON.stringify` は bigint に対して例外を
+  // 投げるためである。
   it('ids rejects an id that is there twice', async () => {
     const res = await app.request('/unique', {
       method: 'POST',
@@ -429,24 +433,58 @@ describe('unique: items that must not equal one another', () => {
     expect(await res.json()).toStrictEqual({ issues: ['ids.1'] })
   })
 
-  it('ids rejects an id beyond 2^53 that is there twice', async () => {
+  // A number does not hold an id beyond 2^53: each is rejected where it stands. Rounded,
+  // the two are one number, so the second is reported as a duplicate as well.
+  // number は 2^53 を超える ID を保持できない。それぞれが、その位置で拒否される。丸めると
+  // 2 つは同じ数値になるので、2 つ目は重複としても報告される。
+  it('ids rejects ids beyond 2^53', async () => {
     const res = await app.request('/unique', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{"ids":["1234567890123456789","1234567890123456789"]}',
+      body: '{"ids":["1234567890123456789","1234567890123456790"]}',
     })
     expect(res.status).toBe(422)
-    expect(await res.json()).toStrictEqual({ issues: ['ids.1'] })
+    expect(await res.json()).toStrictEqual({ issues: ['ids.0', 'ids.1', 'ids.1'] })
   })
 
-  it('records rejects two objects with the same id beyond 2^53', async () => {
+  it('records rejects an id beyond 2^53', async () => {
     const res = await app.request('/unique', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{"records":[{"id":"1234567890123456789"},{"id":"1234567890123456789"}]}',
+      body: '{"records":[{"id":"1234567890123456789"}]}',
     })
     expect(res.status).toBe(422)
-    expect(await res.json()).toStrictEqual({ issues: ['records.1'] })
+    expect(await res.json()).toStrictEqual({ issues: ['records.0.id'] })
+  })
+
+  it('exactIds rejects an id beyond 2^53 that is there twice', async () => {
+    const res = await app.request('/unique', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"exactIds":["1234567890123456789","1234567890123456789"]}',
+    })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toStrictEqual({ issues: ['exactIds.1'] })
+  })
+
+  it('exactIds rejects an id sent as a number and as its digits', async () => {
+    const res = await app.request('/unique', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"exactIds":[5,"5"]}',
+    })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toStrictEqual({ issues: ['exactIds.1'] })
+  })
+
+  it('exactRecords rejects two objects with the same id beyond 2^53', async () => {
+    const res = await app.request('/unique', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"exactRecords":[{"id":"1234567890123456789"},{"id":"1234567890123456789"}]}',
+    })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toStrictEqual({ issues: ['exactRecords.1'] })
   })
 
   it('records rejects an id sent as a number and as its digits', async () => {

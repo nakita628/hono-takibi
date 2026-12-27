@@ -3364,6 +3364,16 @@ describe('references: a schema behind $ref', () => {
     expect(await res.json()).toStrictEqual({ issues: ['ref_big'] })
   })
 
+  // 9007199254740993 is 2^53 + 1. Big hands out a number, which does not hold it: the value
+  // is rejected instead of rounded to a neighbouring one.
+  // 9007199254740993 は 2^53 + 1 である。Big は number を渡すが、number はこの値を保持
+  // できない。近い値に丸めるのではなく、拒否する。
+  it('ref_big rejects a value beyond 2^53', async () => {
+    const res = await app.request('/refs?ref_big=9007199254740993')
+    expect(res.status).toBe(422)
+    expect(await res.json()).toStrictEqual({ issues: ['ref_big'] })
+  })
+
   // A word is not a number.
   // 単語は数値ではない。
   it('ref_num rejects a word', async () => {

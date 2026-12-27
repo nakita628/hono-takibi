@@ -416,6 +416,14 @@ export function hasSeveralReadings(kinds: readonly WireKind[]) {
 export const JSON_BIGINT = String.raw`(val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val)`
 
 /**
+ * Hands an int64 out as the number a JSON document carries (#511). `c.json()` takes no
+ * bigint, and a response is typed by what its schema hands out, where a bigint has no place:
+ * the int64 is validated as the bigint it was read as, and leaves as a number. What is no
+ * bigint — `null`, a member of an enum of another type — is handed on as it is.
+ */
+export const JSON_NUMBER = "(val)=>(typeof val==='bigint'?Number(val):val)"
+
+/**
  * A form field sent once arrives as a bare string and one sent several times as an array,
  * so an array field accepts both. An absent field stays `undefined`.
  */

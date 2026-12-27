@@ -108,7 +108,8 @@ function makeNonNullTypeString(
       direct,
     )
   }
-  // An int64 is a bigint in the generated schema, and so are the literals of its enum.
+  // An int64 that reads its own input is a bigint in the generated schema, and so are the
+  // literals of its enum.
   const isBigintLiteral = (value: unknown): value is number =>
     typeof value === 'number' &&
     Number.isInteger(value) &&
@@ -235,10 +236,14 @@ function makeSingleTypeString(schema: Schema, type: string, writer: TypeWriter) 
   return 'any'
 }
 
-// `z.int64()` / `z.uint64()` / `z.bigint()` output a bigint (see `z/integer.ts`), unless the
-// value is read from text with `x-coerce`, where `z.coerce.bigint()` does the same.
+// An int64 / uint64 / bigint out of a JSON document is handed out as the number the
+// document carries (#511): a body, a response and a component are typed by it. It is a
+// bigint where the schema reads its own input, with `x-coerce` (`z.coerce.bigint()`).
 function isBigintFormat(schema: Schema) {
-  return schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint'
+  return (
+    schema['x-coerce'] === true &&
+    (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint')
+  )
 }
 
 function wrapForArrayElement(type: string) {

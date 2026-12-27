@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { z } from 'zod'
 
-import { JSON_BIGINT } from '../../helper/wire.js'
+import { JSON_BIGINT, JSON_NUMBER } from '../../helper/wire.js'
 import type { Schema } from '../../openapi/index.js'
 import { zodToOpenAPI } from './index.js'
+
+// What reads an int64 from text, as `helper/wire.ts` writes it around a parameter.
+// テキストから int64 を読む関数。`helper/wire.ts` がパラメータの周りに書くもの。
+const READ_BIGINT = String.raw`(val)=>{if(typeof val!=='string'||!/^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(val))return val;if(/^-?\d+$/.test(val))return BigInt(val);const num=Number(val);return Number.isSafeInteger(num)?BigInt(num):val}`
 
 // The `z.preprocess` wrapper `withRawCheck` emits around a schema for a check
 // on the raw input (#479). For `unevaluatedProperties` the check itself
@@ -4616,7 +4620,7 @@ describe('zodToOpenAPI', () => {
         describe('type: integer, format: int64', () => {
           it.concurrent('int64: bare → z.int64()', () => {
             expect(zodToOpenAPI({ type: 'integer', format: 'int64' })).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).openapi({type:"integer",format:"int64"})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64"})`,
             )
             const runtime = z.int64()
             expect(runtime.safeParse(1n).success).toBe(true)
@@ -4641,7 +4645,7 @@ describe('zodToOpenAPI', () => {
                 nullable: true,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().openapi({type:["integer","null"],format:"int64"})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int().nullable()).openapi({type:["integer","null"],format:"int64"})`,
             )
             const runtime = z.int64().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
@@ -4665,7 +4669,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int64',
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().openapi({type:["integer","null"],format:"int64"})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int().nullable()).openapi({type:["integer","null"],format:"int64"})`,
             )
             const runtime = z.int64().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
@@ -4691,7 +4695,7 @@ describe('zodToOpenAPI', () => {
                 exclusiveMinimum: true,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().positive()).openapi({type:"integer",format:"int64",minimum:0,exclusiveMinimum:true})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().positive()).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",minimum:0,exclusiveMinimum:true})`,
             )
             const runtime = z.int64().positive()
             expect(runtime.safeParse(1n).success).toBe(true)
@@ -4719,7 +4723,7 @@ describe('zodToOpenAPI', () => {
                 exclusiveMinimum: false,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().nonnegative()).openapi({type:"integer",format:"int64",minimum:0,exclusiveMinimum:false})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().nonnegative()).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",minimum:0,exclusiveMinimum:false})`,
             )
             const runtime = z.int64().nonnegative()
             expect(runtime.safeParse(0n).success).toBe(true)
@@ -4747,7 +4751,7 @@ describe('zodToOpenAPI', () => {
                 exclusiveMaximum: true,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().negative()).openapi({type:"integer",format:"int64",maximum:0,exclusiveMaximum:true})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().negative()).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",maximum:0,exclusiveMaximum:true})`,
             )
             const runtime = z.int64().negative()
             expect(runtime.safeParse(-1n).success).toBe(true)
@@ -4775,7 +4779,7 @@ describe('zodToOpenAPI', () => {
                 exclusiveMaximum: false,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().nonpositive()).openapi({type:"integer",format:"int64",maximum:0,exclusiveMaximum:false})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().nonpositive()).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",maximum:0,exclusiveMaximum:false})`,
             )
             const runtime = z.int64().nonpositive()
             expect(runtime.safeParse(0n).success).toBe(true)
@@ -4802,7 +4806,7 @@ describe('zodToOpenAPI', () => {
                 minimum: 100,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().min(100n)).openapi({type:"integer",format:"int64",minimum:100})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().min(100n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",minimum:100})`,
             )
             const runtime = z.int64().min(100n)
             expect(runtime.safeParse(200n).success).toBe(true)
@@ -4829,7 +4833,7 @@ describe('zodToOpenAPI', () => {
                 minimum: 0,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().min(0n)).openapi({type:"integer",format:"int64",minimum:0})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().min(0n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",minimum:0})`,
             )
             const runtime = z.int64().min(0n)
             expect(runtime.safeParse(0n).success).toBe(true)
@@ -4857,7 +4861,7 @@ describe('zodToOpenAPI', () => {
                 exclusiveMinimum: true,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().gt(100n)).openapi({type:"integer",format:"int64",minimum:100,exclusiveMinimum:true})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().gt(100n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",minimum:100,exclusiveMinimum:true})`,
             )
             const runtime = z.int64().gt(100n)
             expect(runtime.safeParse(101n).success).toBe(true)
@@ -4884,7 +4888,7 @@ describe('zodToOpenAPI', () => {
                 maximum: 100,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().max(100n)).openapi({type:"integer",format:"int64",maximum:100})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().max(100n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",maximum:100})`,
             )
             const runtime = z.int64().max(100n)
             expect(runtime.safeParse(50n).success).toBe(true)
@@ -4911,7 +4915,7 @@ describe('zodToOpenAPI', () => {
                 maximum: 0,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().max(0n)).openapi({type:"integer",format:"int64",maximum:0})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().max(0n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",maximum:0})`,
             )
             const runtime = z.int64().max(0n)
             expect(runtime.safeParse(0n).success).toBe(true)
@@ -4939,7 +4943,7 @@ describe('zodToOpenAPI', () => {
                 exclusiveMaximum: true,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().lt(100n)).openapi({type:"integer",format:"int64",maximum:100,exclusiveMaximum:true})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().lt(100n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",maximum:100,exclusiveMaximum:true})`,
             )
             const runtime = z.int64().lt(100n)
             expect(runtime.safeParse(99n).success).toBe(true)
@@ -4966,7 +4970,7 @@ describe('zodToOpenAPI', () => {
                 exclusiveMaximum: 100,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().lt(100n)).openapi({type:"integer",format:"int64",exclusiveMaximum:100})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().lt(100n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",exclusiveMaximum:100})`,
             )
             const runtime = z.int64().lt(100n)
             expect(runtime.safeParse(99n).success).toBe(true)
@@ -4993,7 +4997,7 @@ describe('zodToOpenAPI', () => {
                 multipleOf: 2,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().multipleOf(2n)).openapi({type:"integer",format:"int64",multipleOf:2})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().multipleOf(2n)).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",multipleOf:2})`,
             )
             const runtime = z.int64().multipleOf(2n)
             expect(runtime.safeParse(4n).success).toBe(true)
@@ -5019,7 +5023,7 @@ describe('zodToOpenAPI', () => {
                 default: 100,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).default(100n).openapi({type:"integer",format:"int64",default:100})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).default(100n).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",default:100})`,
             )
             const runtime = z.int64().default(100n)
             expect(runtime.safeParse(1n).success).toBe(true)
@@ -5045,7 +5049,7 @@ describe('zodToOpenAPI', () => {
                 nullable: true,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().default(100n).openapi({type:["integer","null"],format:"int64",default:100})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().default(100n).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int().nullable()).openapi({type:["integer","null"],format:"int64",default:100})`,
             )
             const runtime = z.int64().nullable().default(100n)
             expect(runtime.safeParse(null).success).toBe(true)
@@ -5070,7 +5074,7 @@ describe('zodToOpenAPI', () => {
                 default: 100,
               }),
             ).toBe(
-              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().default(100n).openapi({type:["integer","null"],format:"int64",default:100})`,
+              String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).nullable().default(100n).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int().nullable()).openapi({type:["integer","null"],format:"int64",default:100})`,
             )
             const runtime = z.int64().nullable().default(100n)
             expect(runtime.safeParse(null).success).toBe(true)
@@ -6978,7 +6982,7 @@ describe('zodToOpenAPI', () => {
               'x-maximum-message': '100以下',
             }),
           ).toBe(
-            String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().max(100n,{error:"100以下"})).openapi({type:"integer",format:"int64",maximum:100})`,
+            String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64().max(100n,{error:"100以下"})).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64",maximum:100})`,
           )
           const runtime = z.int64().max(100n, { error: '100以下' })
           expect(runtime.safeParse(50n).success).toBe(true)
@@ -8025,7 +8029,7 @@ describe('zodToOpenAPI', () => {
               'x-error-message': '5の倍数',
             }),
           ).toBe(
-            String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64({error:"5の倍数"}).multipleOf(5n,{error:"5の倍数"})).openapi({type:"integer",format:"int64",multipleOf:5})`,
+            String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64({error:"5の倍数"}).multipleOf(5n,{error:"5の倍数"})).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int({error:"5の倍数"})).openapi({type:"integer",format:"int64",multipleOf:5})`,
           )
           const runtime = z.int64({ error: '5の倍数' }).multipleOf(5n, { error: '5の倍数' })
           expect(runtime.safeParse(10n).success).toBe(true)
@@ -12852,7 +12856,7 @@ describe('zodToOpenAPI', () => {
     const Bi = z.bigint()
     it.concurrent('codegen: z.bigint()', () => {
       expect(zodToOpenAPI({ type: 'integer', format: 'bigint' })).toBe(
-        String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.bigint()).openapi({type:"integer",format:"bigint"})`,
+        String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.bigint()).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"bigint"})`,
       )
     })
     it.concurrent('runtime: BigInt(1) PASSES', () => {
@@ -12878,7 +12882,7 @@ describe('zodToOpenAPI', () => {
     const I64 = z.int64()
     it.concurrent('codegen: z.int64()', () => {
       expect(zodToOpenAPI({ type: 'integer', format: 'int64' })).toBe(
-        String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).openapi({type:"integer",format:"int64"})`,
+        String.raw`z.preprocess((val)=>(typeof val==='number'&&Number.isSafeInteger(val)?BigInt(val):typeof val==='string'&&/^-?\d+$/.test(val)?BigInt(val):val),z.int64()).transform((val)=>(typeof val==='bigint'?Number(val):val)).pipe(z.int()).openapi({type:"integer",format:"int64"})`,
       )
     })
     it.concurrent('runtime: BigInt(1) PASSES', () => {
@@ -14041,22 +14045,78 @@ describe('zodToOpenAPI: keywords beside not', () => {
     )
   })
 
-  // An int64 hands out a bigint, so what `not` excludes is written as a bigint too:
-  // `[0].includes(val)` does not type-check against a bigint, and `0n` is not `0`.
-  // int64 は bigint を返すので、not が除外する値も bigint で書く:
-  // `[0].includes(val)` は bigint に対して型エラーになり、実行時も `0n` は `0` ではない。
-  it.concurrent('writes the excluded enum members of an int64 as bigints', () => {
+  // An int64 out of a JSON document is handed out as a number (#511), which is what the
+  // refine is asked about: what `not` excludes is written as a number.
+  // JSON ドキュメントの int64 は number で渡される(#511)。refine が受け取るのはその number
+  // なので、not が除外する値も number で書く。
+  it.concurrent('writes the excluded enum members of an int64 as numbers', () => {
     expect(zodToOpenAPI({ type: 'integer', format: 'int64', not: { enum: [0] } })).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => ![0n].includes(val)).openapi({type:"integer",format:"int64","not":{"enum":[0]}})`,
+      `z.preprocess(${JSON_BIGINT},z.int64()).transform(${JSON_NUMBER}).pipe(z.int()).openapi({type:"integer",format:"int64"}).refine((val) => ![0].includes(val)).openapi({type:"integer",format:"int64","not":{"enum":[0]}})`,
+    )
+    const runtime = z
+      .int64()
+      .transform(Number)
+      .pipe(z.int())
+      .refine((val) => ![0].includes(val))
+    expect(runtime.safeParse(1n).success).toBe(true)
+    expect(runtime.safeParse(0n).success).toBe(false)
+  })
+
+  it.concurrent('writes the excluded const of an int64 as a number', () => {
+    expect(zodToOpenAPI({ type: 'integer', format: 'int64', not: { const: 0 } })).toBe(
+      `z.preprocess(${JSON_BIGINT},z.int64()).transform(${JSON_NUMBER}).pipe(z.int()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 0).openapi({type:"integer",format:"int64","not":{"const":0}})`,
+    )
+    const runtime = z
+      .int64()
+      .transform(Number)
+      .pipe(z.int())
+      .refine((val) => val !== 0)
+    expect(runtime.safeParse(1n).success).toBe(true)
+    expect(runtime.safeParse(0n).success).toBe(false)
+  })
+
+  // So is what a `format: bigint` excludes.
+  // `format: bigint` が除外する値も同様である。
+  it.concurrent('writes the excluded enum members of a bigint as numbers', () => {
+    expect(zodToOpenAPI({ type: 'integer', format: 'bigint', not: { enum: [0, 1] } })).toBe(
+      `z.preprocess(${JSON_BIGINT},z.bigint()).transform(${JSON_NUMBER}).pipe(z.int()).openapi({type:"integer",format:"bigint"}).refine((val) => ![0,1].includes(val)).openapi({type:"integer",format:"bigint","not":{"enum":[0,1]}})`,
+    )
+  })
+
+  // A fraction is a number like any other member, so the list is written as it is.
+  // 小数も他のメンバーと同じ number なので、リストはそのまま書く。
+  it.concurrent('keeps a fractional member in the excluded enum of an int64', () => {
+    expect(zodToOpenAPI({ type: 'integer', format: 'int64', not: { enum: [1.5, 2] } })).toBe(
+      `z.preprocess(${JSON_BIGINT},z.int64()).transform(${JSON_NUMBER}).pipe(z.int()).openapi({type:"integer",format:"int64"}).refine((val) => ![1.5,2].includes(val)).openapi({type:"integer",format:"int64","not":{"enum":[1.5,2]}})`,
+    )
+  })
+
+  // An int64 read from text — a parameter, the `coerce` option — hands out the bigint the
+  // text was read as, so what `not` excludes is written as a bigint too: `[0].includes(val)`
+  // does not type-check against a bigint, and `0n` is not `0`.
+  // テキストから読む int64(パラメータ、`coerce` オプション)は、読み取った bigint を
+  // そのまま渡す。そのため not が除外する値も bigint で書く: `[0].includes(val)` は bigint に
+  // 対して型エラーになり、実行時も `0n` は `0` ではない。
+  it.concurrent('writes the excluded enum members of an int64 read from text as bigints', () => {
+    expect(
+      zodToOpenAPI({ type: 'integer', format: 'int64', not: { enum: [0] } }, undefined, {
+        coerce: true,
+      }),
+    ).toBe(
+      `z.preprocess(${READ_BIGINT},z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => ![0n].includes(val))).openapi({type:"integer",format:"int64","not":{"enum":[0]}})`,
     )
     const runtime = z.int64().refine((val) => ![0n].includes(val))
     expect(runtime.safeParse(1n).success).toBe(true)
     expect(runtime.safeParse(0n).success).toBe(false)
   })
 
-  it.concurrent('writes the excluded const of an int64 as a bigint', () => {
-    expect(zodToOpenAPI({ type: 'integer', format: 'int64', not: { const: 0 } })).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 0n).openapi({type:"integer",format:"int64","not":{"const":0}})`,
+  it.concurrent('writes the excluded const of an int64 read from text as a bigint', () => {
+    expect(
+      zodToOpenAPI({ type: 'integer', format: 'int64', not: { const: 0 } }, undefined, {
+        coerce: true,
+      }),
+    ).toBe(
+      `z.preprocess(${READ_BIGINT},z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 0n)).openapi({type:"integer",format:"int64","not":{"const":0}})`,
     )
     const runtime = z.int64().refine((val) => val !== 0n)
     expect(runtime.safeParse(1n).success).toBe(true)
@@ -14065,9 +14125,13 @@ describe('zodToOpenAPI: keywords beside not', () => {
 
   // `format: bigint` spells its literals as `BigInt(n)`, like its bounds do.
   // `format: bigint` のリテラルは、境界値と同じく `BigInt(n)` で書く。
-  it.concurrent('writes the excluded enum members of a bigint as BigInt(n)', () => {
-    expect(zodToOpenAPI({ type: 'integer', format: 'bigint', not: { enum: [0, 1] } })).toBe(
-      `z.preprocess(${JSON_BIGINT},z.bigint()).openapi({type:"integer",format:"bigint"}).refine((val) => ![BigInt(0),BigInt(1)].includes(val)).openapi({type:"integer",format:"bigint","not":{"enum":[0,1]}})`,
+  it.concurrent('writes the excluded enum members of a bigint read from text as BigInt(n)', () => {
+    expect(
+      zodToOpenAPI({ type: 'integer', format: 'bigint', not: { enum: [0, 1] } }, undefined, {
+        coerce: true,
+      }),
+    ).toBe(
+      `z.preprocess(${READ_BIGINT},z.preprocess(${JSON_BIGINT},z.bigint()).openapi({type:"integer",format:"bigint"}).refine((val) => ![BigInt(0),BigInt(1)].includes(val))).openapi({type:"integer",format:"bigint","not":{"enum":[0,1]}})`,
     )
   })
 
@@ -14083,12 +14147,20 @@ describe('zodToOpenAPI: keywords beside not', () => {
 
   // A fraction can never be a bigint, so it excludes nothing and is dropped from the list.
   // 小数は bigint になり得ないので何も除外せず、リストから落とす。
-  it.concurrent('drops a fractional member from the excluded enum of an int64', () => {
-    expect(zodToOpenAPI({ type: 'integer', format: 'int64', not: { enum: [1.5] } })).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).openapi({type:"integer",format:"int64","not":{"enum":[1.5]}})`,
+  it.concurrent('drops a fractional member from the excluded enum of a bigint', () => {
+    expect(
+      zodToOpenAPI({ type: 'integer', format: 'int64', not: { enum: [1.5] } }, undefined, {
+        coerce: true,
+      }),
+    ).toBe(
+      `z.preprocess(${READ_BIGINT},z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"})).openapi({type:"integer",format:"int64","not":{"enum":[1.5]}})`,
     )
-    expect(zodToOpenAPI({ type: 'integer', format: 'int64', not: { enum: [1.5, 2] } })).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => ![2n].includes(val)).openapi({type:"integer",format:"int64","not":{"enum":[1.5,2]}})`,
+    expect(
+      zodToOpenAPI({ type: 'integer', format: 'int64', not: { enum: [1.5, 2] } }, undefined, {
+        coerce: true,
+      }),
+    ).toBe(
+      `z.preprocess(${READ_BIGINT},z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => ![2n].includes(val))).openapi({type:"integer",format:"int64","not":{"enum":[1.5,2]}})`,
     )
   })
 
@@ -15939,9 +16011,10 @@ describe('x-catch states its schema for the document (#492)', () => {
     ).toBe(
       'z.string({error:"bad"}).min(3,{error:"bad"}).default("abc").catch("xyz").openapi({"type":"string","minLength":3,"default":"abc","description":"d"})',
     )
-    // A bigint: the bounds as JSON numbers, the fallback as a bigint.
+    // An int64: the bounds as JSON numbers, the fallback as the bigint the chain validates,
+    // in front of the step that hands the number out (#511).
     expect(zodToOpenAPI({ type: 'integer', format: 'int64', minimum: 0, 'x-catch': 0 })).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64().min(0n)).catch(0n).openapi({"type":"integer","format":"int64","minimum":0})`,
+      `z.preprocess(${JSON_BIGINT},z.int64().min(0n)).catch(0n).transform(${JSON_NUMBER}).pipe(z.int()).openapi({"type":"integer","format":"int64","minimum":0})`,
     )
     // The emitter's own extensions are not the document's, at any level.
     expect(
@@ -16040,13 +16113,18 @@ describe('x-catch: null / x-prefault: null make the schema nullable (#490)', () 
 
 // #491: `.default(1n)` was written for an int64 at the top level only; inside
 // an object or an array the number stayed a number, beside a `z.int64()` field.
-describe('an int64 inside an object / array default is a bigint (#491)', () => {
-  const int64 = `z.preprocess(${JSON_BIGINT},z.int64())`
+// A member is the literal of its own schema: a bigint where the int64 is read from text,
+// and the number it is handed out as where it comes out of a JSON document (#511).
+describe('an int64 inside an object / array default is the literal of its schema (#491)', () => {
+  const int64 = `z.preprocess(${JSON_BIGINT},z.int64()).transform(${JSON_NUMBER}).pipe(z.int())`
+  const int64Text = `z.preprocess(${READ_BIGINT},z.int64())`
   const int64Meta = '.openapi({type:"integer",format:"int64"})'
 
-  it.concurrent('codegen: the issue table', () => {
+  it.concurrent('codegen: out of a JSON document, a member is a number', () => {
+    // The default of the int64 itself stands in front of the step that hands the number
+    // out, where the value is still a bigint.
     expect(zodToOpenAPI({ type: 'integer', format: 'int64', default: 1 })).toBe(
-      `${int64}.default(1n).openapi({type:"integer",format:"int64",default:1})`,
+      `z.preprocess(${JSON_BIGINT},z.int64()).default(1n).transform(${JSON_NUMBER}).pipe(z.int()).openapi({type:"integer",format:"int64",default:1})`,
     )
     expect(
       zodToOpenAPI({
@@ -16055,7 +16133,7 @@ describe('an int64 inside an object / array default is a bigint (#491)', () => {
         default: { n: 1 },
       }),
     ).toBe(
-      `z.object({n:${int64}.exactOptional()${int64Meta}}).default({"n":1n}).openapi({"required":[],"default":{"n":1}})`,
+      `z.object({n:${int64}.exactOptional()${int64Meta}}).default({"n":1}).openapi({"required":[]})`,
     )
     expect(
       zodToOpenAPI({
@@ -16063,7 +16141,33 @@ describe('an int64 inside an object / array default is a bigint (#491)', () => {
         items: { type: 'integer', format: 'int64' },
         default: [1, 2],
       }),
-    ).toBe(`z.array(${int64}${int64Meta}).default([1n,2n]).openapi({"default":[1,2]})`)
+    ).toBe(`z.array(${int64}${int64Meta}).default([1,2])`)
+  })
+
+  it.concurrent('codegen: read from text, a member is a bigint', () => {
+    expect(
+      zodToOpenAPI({ type: 'integer', format: 'int64', default: 1 }, undefined, { coerce: true }),
+    ).toBe(`${int64Text}.default(1n).openapi({type:"integer",format:"int64",default:1})`)
+    expect(
+      zodToOpenAPI(
+        {
+          type: 'object',
+          properties: { n: { type: 'integer', format: 'int64' } },
+          default: { n: 1 },
+        },
+        undefined,
+        { coerce: true },
+      ),
+    ).toBe(
+      `z.object({n:${int64Text}.exactOptional()${int64Meta}}).default({"n":1n}).openapi({"required":[],"default":{"n":1}})`,
+    )
+    expect(
+      zodToOpenAPI(
+        { type: 'array', items: { type: 'integer', format: 'int64' }, default: [1, 2] },
+        undefined,
+        { coerce: true },
+      ),
+    ).toBe(`z.array(${int64Text}${int64Meta}).default([1n,2n]).openapi({"default":[1,2]})`)
   })
 
   it.concurrent('codegen: x-prefault and x-catch values are written the same way', () => {
@@ -16074,7 +16178,7 @@ describe('an int64 inside an object / array default is a bigint (#491)', () => {
         'x-prefault': { n: 1 },
       }),
     ).toBe(
-      `z.object({n:${int64}.exactOptional()${int64Meta}}).prefault({"n":1n}).openapi({"required":[],"default":{"n":1}})`,
+      `z.object({n:${int64}.exactOptional()${int64Meta}}).prefault({"n":1}).openapi({"required":[]})`,
     )
     expect(
       zodToOpenAPI({
@@ -16083,15 +16187,39 @@ describe('an int64 inside an object / array default is a bigint (#491)', () => {
         'x-catch': [1],
       }),
     ).toBe(
-      `z.array(${int64}${int64Meta}).catch([1n]).openapi({"type":"array","items":{"type":"integer","format":"int64"}})`,
+      `z.array(${int64}${int64Meta}).catch([1]).openapi({"type":"array","items":{"type":"integer","format":"int64"}})`,
+    )
+    // Read from text.
+    expect(
+      zodToOpenAPI(
+        {
+          type: 'object',
+          properties: { n: { type: 'integer', format: 'int64' } },
+          'x-prefault': { n: 1 },
+        },
+        undefined,
+        { coerce: true },
+      ),
+    ).toBe(
+      `z.object({n:${int64Text}.exactOptional()${int64Meta}}).prefault({"n":1n}).openapi({"required":[],"default":{"n":1}})`,
+    )
+    expect(
+      zodToOpenAPI(
+        { type: 'array', items: { type: 'integer', format: 'int64' }, 'x-catch': [1] },
+        undefined,
+        { coerce: true },
+      ),
+    ).toBe(
+      `z.array(${int64Text}${int64Meta}).catch([1n]).openapi({"type":"array","items":{"type":"integer","format":"int64"}})`,
     )
   })
 
   it.concurrent('codegen: each member is the literal of its own schema', () => {
-    // `format: bigint` is `BigInt(n)`; a reference, an `allOf` and
-    // `additionalProperties` are read through; what is not an int64 stays as it is.
+    // A `format: bigint`, a reference, an `allOf` and `additionalProperties` are read
+    // through; what is not an int64 stays as it is.
     const schemas = {
       Big: { type: 'object', properties: { n: { type: 'integer', format: 'int64' } } },
+      Id: { type: 'integer', format: 'int64' },
     } as const
     expect(
       zodToOpenAPI(
@@ -16104,29 +16232,27 @@ describe('an int64 inside an object / array default is a bigint (#491)', () => {
         { schemas },
       ),
     ).toBe(
-      `z.object({n:z.preprocess(${JSON_BIGINT},z.bigint()).exactOptional().openapi({type:"integer",format:"bigint"}),s:z.string().exactOptional()}).default({"n":BigInt(1),"s":"x"}).openapi({"required":[],"default":{"n":1,"s":"x"}})`,
+      `z.object({n:z.preprocess(${JSON_BIGINT},z.bigint()).transform(${JSON_NUMBER}).pipe(z.int()).exactOptional().openapi({type:"integer",format:"bigint"}),s:z.string().exactOptional()}).default({"n":1,"s":"x"}).openapi({"required":[]})`,
     )
     expect(
       zodToOpenAPI({ $ref: '#/components/schemas/Big', default: { n: 1 } }, undefined, {
         schemas,
       }),
-    ).toBe('BigSchema.default({"n":1n}).openapi({"default":{"n":1}})')
+    ).toBe('BigSchema.default({"n":1})')
     expect(
       zodToOpenAPI(
         { allOf: [{ $ref: '#/components/schemas/Big' }], default: { n: 2 } },
         undefined,
         { schemas },
       ),
-    ).toBe('BigSchema.default({"n":2n}).openapi({"default":{"n":2}})')
+    ).toBe('BigSchema.default({"n":2})')
     expect(
       zodToOpenAPI({
         type: 'object',
         additionalProperties: { type: 'integer', format: 'int64' },
         default: { a: 1 },
       }),
-    ).toBe(
-      `z.record(z.string(),${int64}${int64Meta}).default({"a":1n}).openapi({"default":{"a":1}})`,
-    )
+    ).toBe(`z.record(z.string(),${int64}${int64Meta}).default({"a":1})`)
     // `type: number` with `format: int64` is `z.number()` (#412): a number.
     expect(
       zodToOpenAPI({
@@ -16137,13 +16263,60 @@ describe('an int64 inside an object / array default is a bigint (#491)', () => {
     ).toBe(
       'z.object({n:z.number().exactOptional().openapi({format:"int64"})}).default({"n":1}).openapi({"required":[]})',
     )
+    // An int64 that reads its own input (`x-coerce`) is a bigint wherever it stands. The
+    // document cannot hold one, so it is told the JSON value.
+    expect(
+      zodToOpenAPI({
+        type: 'object',
+        properties: { n: { type: 'integer', format: 'int64', 'x-coerce': true } },
+        default: { n: 1 },
+      }),
+    ).toBe(
+      `z.object({n:z.coerce.bigint().pipe(z.int64()).exactOptional()${int64Meta}}).default({"n":1n}).openapi({"required":[],"default":{"n":1}})`,
+    )
+    // Read from text, `format: bigint` is `BigInt(n)`. A component that is an int64 was
+    // emitted for a JSON document, and hands out a number whoever names it.
+    expect(
+      zodToOpenAPI(
+        {
+          type: 'object',
+          properties: { n: { type: 'integer', format: 'bigint' }, s: { type: 'string' } },
+          default: { n: 1, s: 'x' },
+        },
+        undefined,
+        { coerce: true, schemas },
+      ),
+    ).toBe(
+      `z.object({n:z.preprocess(${READ_BIGINT},z.bigint()).exactOptional().openapi({type:"integer",format:"bigint"}),s:z.string().exactOptional()}).default({"n":BigInt(1),"s":"x"}).openapi({"required":[],"default":{"n":1,"s":"x"}})`,
+    )
+    expect(
+      zodToOpenAPI(
+        {
+          type: 'object',
+          properties: { id: { $ref: '#/components/schemas/Id' } },
+          default: { id: 1 },
+        },
+        undefined,
+        { coerce: true, schemas },
+      ),
+    ).toBe(
+      `z.object({id:z.preprocess(${READ_BIGINT},IdSchema).exactOptional()}).default({"id":1}).openapi({"required":[]})`,
+    )
   })
 
   it.concurrent('runtime: the substituted default has the type the schema infers', () => {
+    // Read from text: a bigint.
     const Schema = z.object({ n: z.int64().exactOptional() }).default({ n: 1n })
     expect(Schema.parse(undefined)).toStrictEqual({ n: 1n })
     const List = z.array(z.int64()).default([1n, 2n])
     expect(List.parse(undefined)).toStrictEqual([1n, 2n])
+    // Out of a JSON document: the number the int64 is handed out as.
+    const handed = z.int64().transform(Number).pipe(z.int())
+    const Body = z.object({ n: handed.exactOptional() }).default({ n: 1 })
+    expect(Body.parse(undefined)).toStrictEqual({ n: 1 })
+    expect(Body.parse({ n: 2n })).toStrictEqual({ n: 2 })
+    const Own = z.int64().default(1n).transform(Number).pipe(z.int())
+    expect(Own.parse(undefined)).toBe(1)
   })
 })
 
@@ -17271,7 +17444,7 @@ describe('an object as a value of enum, and of the const / enum of a not (#604)'
     expect(evaluated(excluded).safeParse({ a: 1 }).success).toBe(true)
   })
 
-  it.concurrent('compares an object that holds a bigint', () => {
+  it.concurrent('compares an object that holds an int64', () => {
     const code = zodToOpenAPI({
       type: 'object',
       properties: { id: { type: 'integer', format: 'int64' } },
@@ -17281,11 +17454,22 @@ describe('an object as a value of enum, and of the const / enum of a not (#604)'
     expect(evaluated(code).safeParse({ id: 5 }).success).toBe(true)
   })
 
-  it.concurrent('keeps the bigint comparison of a const with an annotation beside it', () => {
+  // A const with an annotation beside it is still compared as the value it is: the number
+  // an int64 out of a JSON document is handed out as, the bigint one read from text is.
+  it.concurrent('keeps the comparison of a const with an annotation beside it', () => {
     expect(
       zodToOpenAPI({ type: 'integer', format: 'int64', not: { const: 0, description: 'zero' } }),
     ).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 0n).openapi({type:"integer",format:"int64","not":{"const":0,"description":"zero"}})`,
+      `z.preprocess(${JSON_BIGINT},z.int64()).transform(${JSON_NUMBER}).pipe(z.int()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 0).openapi({type:"integer",format:"int64","not":{"const":0,"description":"zero"}})`,
+    )
+    expect(
+      zodToOpenAPI(
+        { type: 'integer', format: 'int64', not: { const: 0, description: 'zero' } },
+        undefined,
+        { coerce: true },
+      ),
+    ).toBe(
+      `z.preprocess(${READ_BIGINT},z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 0n)).openapi({type:"integer",format:"int64","not":{"const":0,"description":"zero"}})`,
     )
   })
 
@@ -17508,33 +17692,80 @@ describe('const, enum and uniqueItems compare a value by its content (#750)', ()
     expect(evaluated(code).safeParse(null).success).toBe(true)
   })
 
-  // `JSON.stringify` throws on a bigint, so this schema answered no request at all. A number
-  // rounds beyond 2^53: two ids that differ there are told apart by their digits.
-  it.concurrent('uniqueItems: int64 items are compared with every digit', () => {
+  // `JSON.stringify` throws on a bigint, so this schema answered no request at all. Out of
+  // a JSON document an int64 is handed out as a number (#511), and the items are compared
+  // as those numbers: `5` and `"5"` are the same item. An item a number does not hold is
+  // refused before it is compared.
+  it.concurrent('uniqueItems: int64 items are compared as the numbers they are', () => {
     const code = zodToOpenAPI({
       type: 'array',
       items: { type: 'integer', format: 'int64' },
       uniqueItems: true,
     })
     expect(code).toBe(
-      `z.array(z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
+      `z.array(z.preprocess(${JSON_BIGINT},z.int64()).transform(${JSON_NUMBER}).pipe(z.int()).openapi({type:"integer",format:"int64"})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
     )
     expect(pathsOf(code, [1, 2, 3])).toStrictEqual([])
     expect(pathsOf(code, [1, 2, 1])).toStrictEqual([[2]])
     expect(pathsOf(code, [5, '5'])).toStrictEqual([[1]])
+    expect(pathsOf(code, ['9007199254740990', '9007199254740991'])).toStrictEqual([])
+    // Each is refused where it stands. Rounded they are one number, so the second is
+    // reported as a duplicate as well.
+    expect(pathsOf(code, ['1234567890123456789', '1234567890123456790'])).toStrictEqual([
+      [0],
+      [1],
+      [1],
+    ])
+  })
+
+  // Read from text an int64 is a bigint, which holds every digit: a number rounds beyond
+  // 2^53, and two ids that differ there are told apart by their digits.
+  it.concurrent('uniqueItems: int64 items read from text are compared with every digit', () => {
+    const code = zodToOpenAPI(
+      { type: 'array', items: { type: 'integer', format: 'int64' }, uniqueItems: true },
+      undefined,
+      { coerce: true },
+    )
+    expect(code).toBe(
+      `z.array(z.preprocess(${READ_BIGINT},z.int64()).openapi({type:"integer",format:"int64"})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
+    )
+    expect(pathsOf(code, ['1', '2', '3'])).toStrictEqual([])
+    expect(pathsOf(code, ['1', '2', '1'])).toStrictEqual([[2]])
     expect(pathsOf(code, ['1234567890123456789', '1234567890123456790'])).toStrictEqual([])
     expect(pathsOf(code, ['1234567890123456789', '1234567890123456789'])).toStrictEqual([[1]])
     expect(pathsOf(code, ['-9007199254740993', '-9007199254740992'])).toStrictEqual([])
   })
 
-  it.concurrent('uniqueItems: an int64 inside an item is compared with every digit', () => {
+  it.concurrent('uniqueItems: an int64 inside an item is compared as the number it is', () => {
     const code = zodToOpenAPI({
       type: 'array',
       uniqueItems: true,
       items: { type: 'object', properties: { id: { type: 'integer', format: 'int64' } } },
     })
     expect(code).toBe(
-      `z.array(z.object({id:z.preprocess(${JSON_BIGINT},z.int64()).exactOptional().openapi({type:"integer",format:"int64"})}).openapi({"required":[]})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
+      `z.array(z.object({id:z.preprocess(${JSON_BIGINT},z.int64()).transform(${JSON_NUMBER}).pipe(z.int()).exactOptional().openapi({type:"integer",format:"int64"})}).openapi({"required":[]})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
+    )
+    expect(pathsOf(code, [{ id: 7 }, { id: 8 }])).toStrictEqual([])
+    expect(pathsOf(code, [{ id: 7 }, { id: '7' }])).toStrictEqual([[1]])
+    // Each id is refused where it stands. Rounded they are one number, so the second item
+    // is reported as a duplicate as well.
+    expect(
+      pathsOf(code, [{ id: '1234567890123456789' }, { id: '1234567890123456790' }]),
+    ).toStrictEqual([[0, 'id'], [1, 'id'], [1]])
+  })
+
+  it.concurrent('uniqueItems: an int64 inside an item read from text keeps every digit', () => {
+    const code = zodToOpenAPI(
+      {
+        type: 'array',
+        uniqueItems: true,
+        items: { type: 'object', properties: { id: { type: 'integer', format: 'int64' } } },
+      },
+      undefined,
+      { coerce: true },
+    )
+    expect(code).toBe(
+      `z.array(z.object({id:z.preprocess(${READ_BIGINT},z.int64()).exactOptional().openapi({type:"integer",format:"int64"})}).openapi({"required":[]})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
     )
     expect(
       pathsOf(code, [{ id: '1234567890123456789' }, { id: '1234567890123456790' }]),
@@ -17542,7 +17773,6 @@ describe('const, enum and uniqueItems compare a value by its content (#750)', ()
     expect(
       pathsOf(code, [{ id: '1234567890123456789' }, { id: '1234567890123456789' }]),
     ).toStrictEqual([[1]])
-    expect(pathsOf(code, [{ id: 7 }, { id: '7' }])).toStrictEqual([[1]])
   })
 })
 
@@ -18574,45 +18804,90 @@ describe('a typed array beside not sees the undeclared keys of its items (#676)'
   })
 })
 
-// A number an int64 reads is written as the exact bigint it holds, wherever it stands, and a
-// default is a bigint when the schema it is read by is an int64 behind a `$ref` or an `allOf`.
-// int64 が読む数値は、どこに書かれていても正確な bigint として書く。default は、それを読む
-// スキーマが `$ref` や `allOf` の先の int64 であるときも bigint にする。
+// A number an int64 reads is written as the exact bigint it holds, wherever it is validated
+// as one, and a default follows a `$ref` or an `allOf` to the int64 that reads it. Out of a
+// JSON document the int64 is handed out as a number (#511), so a default written behind
+// that step is the number.
+// int64 が読む数値は、bigint として検証される箇所では正確な bigint として書く。default は
+// `$ref` や `allOf` の先でそれを読む int64 に従う。JSON ドキュメントの int64 は number で
+// 渡される(#511)ので、その後ろに書く default は number である。
 describe('an int64 literal is the exact value, and a default follows a reference (#600)', () => {
   // The document's 9223372036854775807 is 2^63 once parsed.
   const MAX = 2 ** 63
   const int64: Schema = { type: 'integer', format: 'int64' }
   const schemas = { Id: int64 }
+  const handOut = `.transform(${JSON_NUMBER})`
 
   it.concurrent('a const at 2^63-1', () => {
     const code = zodToOpenAPI({ ...int64, const: MAX })
     expect(code).toBe(
-      `z.preprocess(${JSON_BIGINT},z.literal(9223372036854775807n)).openapi({type:"integer",format:"int64",enum:[9223372036854776000]})`,
+      `z.preprocess(${JSON_BIGINT},z.literal(9223372036854775807n))${handOut}.pipe(z.literal(9223372036854776000)).openapi({type:"integer",format:"int64",enum:[9223372036854776000]})`,
     )
-    expect(evaluated(code).safeParse(9_223_372_036_854_775_807n).success).toBe(true)
+    // The value is compared with every digit, and handed out as the number the document's
+    // own value is once parsed.
+    expect(evaluated(code).safeParse(9_223_372_036_854_775_807n)).toStrictEqual({
+      success: true,
+      data: MAX,
+    })
+    expect(evaluated(code).safeParse(9_223_372_036_854_775_806n).success).toBe(false)
+  })
+
+  it.concurrent('a const at 2^63-1, read from text', () => {
+    const code = zodToOpenAPI({ ...int64, const: MAX }, undefined, { coerce: true })
+    expect(code).toBe(
+      `z.preprocess(${READ_BIGINT},z.literal(9223372036854775807n)).openapi({type:"integer",format:"int64",enum:[9223372036854776000]})`,
+    )
+    expect(evaluated(code).safeParse('9223372036854775807')).toStrictEqual({
+      success: true,
+      data: 9_223_372_036_854_775_807n,
+    })
   })
 
   it.concurrent('an enum with 2^63-1', () => {
     const code = zodToOpenAPI({ ...int64, enum: [0, MAX] })
     expect(code).toBe(
-      `z.preprocess(${JSON_BIGINT},z.union([z.literal(0n),z.literal(9223372036854775807n)])).openapi({type:"integer",format:"int64",enum:[0,9223372036854776000]})`,
+      `z.preprocess(${JSON_BIGINT},z.union([z.literal(0n),z.literal(9223372036854775807n)]))${handOut}.pipe(z.union([z.literal(0),z.literal(9223372036854776000)])).openapi({type:"integer",format:"int64",enum:[0,9223372036854776000]})`,
     )
-    expect(evaluated(code).safeParse(9_223_372_036_854_775_807n).success).toBe(true)
+    expect(evaluated(code).safeParse(9_223_372_036_854_775_807n)).toStrictEqual({
+      success: true,
+      data: MAX,
+    })
+    expect(evaluated(code).safeParse(0)).toStrictEqual({ success: true, data: 0 })
   })
 
+  it.concurrent('an enum with 2^63-1, read from text', () => {
+    const code = zodToOpenAPI({ ...int64, enum: [0, MAX] }, undefined, { coerce: true })
+    expect(code).toBe(
+      `z.preprocess(${READ_BIGINT},z.union([z.literal(0n),z.literal(9223372036854775807n)])).openapi({type:"integer",format:"int64",enum:[0,9223372036854776000]})`,
+    )
+    expect(evaluated(code).safeParse('9223372036854775807')).toStrictEqual({
+      success: true,
+      data: 9_223_372_036_854_775_807n,
+    })
+  })
+
+  // Read from text the excluded value is the exact bigint. Out of a JSON document it is a
+  // number the schema hands out no value near: 2^53 and beyond is refused before the
+  // refine is asked.
   it.concurrent('a not that excludes 2^63-1', () => {
+    const text = zodToOpenAPI({ ...int64, not: { const: MAX } }, undefined, { coerce: true })
+    expect(text).toBe(
+      `z.preprocess(${READ_BIGINT},z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 9223372036854775807n)).openapi({type:"integer",format:"int64","not":{"const":9223372036854776000}})`,
+    )
+    expect(evaluated(text).safeParse('9223372036854775807').success).toBe(false)
+    expect(evaluated(text).safeParse('9223372036854775806').success).toBe(true)
     const code = zodToOpenAPI({ ...int64, not: { const: MAX } })
     expect(code).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 9223372036854775807n).openapi({type:"integer",format:"int64","not":{"const":9223372036854776000}})`,
+      `z.preprocess(${JSON_BIGINT},z.int64())${handOut}.pipe(z.int()).openapi({type:"integer",format:"int64"}).refine((val) => val !== 9223372036854776000).openapi({type:"integer",format:"int64","not":{"const":9223372036854776000}})`,
     )
     expect(evaluated(code).safeParse(9_223_372_036_854_775_807n).success).toBe(false)
-    expect(evaluated(code).safeParse(1n).success).toBe(true)
+    expect(evaluated(code).safeParse(1n)).toStrictEqual({ success: true, data: 1 })
   })
 
-  it.concurrent('a default at 2^63-1', () => {
-    const code = zodToOpenAPI({ ...int64, default: MAX })
+  it.concurrent('a default at 2^63-1, read from text', () => {
+    const code = zodToOpenAPI({ ...int64, default: MAX }, undefined, { coerce: true })
     expect(code).toBe(
-      `z.preprocess(${JSON_BIGINT},z.int64()).default(9223372036854775807n).openapi({type:"integer",format:"int64",default:9223372036854776000})`,
+      `z.preprocess(${READ_BIGINT},z.int64()).default(9223372036854775807n).openapi({type:"integer",format:"int64",default:9223372036854776000})`,
     )
     expect(evaluated(code).safeParse(undefined)).toStrictEqual({
       success: true,
@@ -18620,33 +18895,77 @@ describe('an int64 literal is the exact value, and a default follows a reference
     })
   })
 
-  it.concurrent('a default in an object is exact at every level', () => {
+  // Out of a JSON document the default is still the exact bigint, in front of the step that
+  // hands the number out. A number does not hold 2^63-1, so the step refuses it like any
+  // value beyond 2^53 that was sent: an int64 that has to hold it reads its own input
+  // (`x-coerce`), and stays a bigint.
+  it.concurrent('a default at 2^63-1 is no number to hand out', () => {
+    const code = zodToOpenAPI({ ...int64, default: MAX })
+    expect(code).toBe(
+      `z.preprocess(${JSON_BIGINT},z.int64()).default(9223372036854775807n)${handOut}.pipe(z.int()).openapi({type:"integer",format:"int64",default:9223372036854776000})`,
+    )
+    expect(evaluated(code).safeParse(undefined).error?.issues).toStrictEqual([
+      {
+        origin: 'int',
+        code: 'too_big',
+        maximum: Number.MAX_SAFE_INTEGER,
+        inclusive: true,
+        note: 'Integers must be within the safe integer range.',
+        path: [],
+        message: 'Too big: expected int to be <=9007199254740991',
+      },
+    ])
+    expect(evaluated(code).safeParse(5)).toStrictEqual({ success: true, data: 5 })
+    const coerced = zodToOpenAPI({ ...int64, default: MAX, 'x-coerce': true })
+    expect(coerced).toBe(
+      'z.coerce.bigint().pipe(z.int64()).default(9223372036854775807n).openapi({type:"integer",format:"int64",default:9223372036854776000})',
+    )
+    expect(evaluated(coerced).safeParse(undefined)).toStrictEqual({
+      success: true,
+      data: 9_223_372_036_854_775_807n,
+    })
+  })
+
+  it.concurrent('a default in an object is exact at every level, read from text', () => {
+    const code = zodToOpenAPI(
+      { type: 'object', properties: { id: int64 }, default: { id: MAX } },
+      undefined,
+      { coerce: true },
+    )
+    expect(code).toBe(
+      `z.object({id:z.preprocess(${READ_BIGINT},z.int64()).exactOptional().openapi({type:"integer",format:"int64"})}).default({"id":9223372036854775807n}).openapi({"required":[],"default":{"id":9223372036854776000}})`,
+    )
+  })
+
+  // Out of a JSON document the member is a number, which is what the document's value is.
+  it.concurrent('a default in an object is the number the document holds', () => {
     const code = zodToOpenAPI({
       type: 'object',
       properties: { id: int64 },
       default: { id: MAX },
     })
     expect(code).toBe(
-      `z.object({id:z.preprocess(${JSON_BIGINT},z.int64()).exactOptional().openapi({type:"integer",format:"int64"})}).default({"id":9223372036854775807n}).openapi({"required":[],"default":{"id":9223372036854776000}})`,
+      `z.object({id:z.preprocess(${JSON_BIGINT},z.int64())${handOut}.pipe(z.int()).exactOptional().openapi({type:"integer",format:"int64"})}).default({"id":9223372036854776000}).openapi({"required":[]})`,
     )
   })
 
-  it.concurrent('a default on a reference to an int64 is a bigint', () => {
+  // A component is emitted for a JSON document and hands out a number, so the default on a
+  // reference to it is a number.
+  it.concurrent('a default on a reference to an int64 is a number', () => {
     const code = zodToOpenAPI(
       { type: 'object', properties: { id: { $ref: '#/components/schemas/Id', default: 5 } } },
       undefined,
       { schemas },
     )
-    expect(code).toBe(
-      'z.object({id:IdSchema.default(5n).exactOptional().openapi({"default":5})}).openapi({"required":[]})',
-    )
-    expect(evaluated(code, { IdSchema: z.int64() }).safeParse({})).toStrictEqual({
+    expect(code).toBe('z.object({id:IdSchema.default(5).exactOptional()}).openapi({"required":[]})')
+    const IdSchema = z.int64().transform(Number).pipe(z.int())
+    expect(evaluated(code, { IdSchema }).safeParse({})).toStrictEqual({
       success: true,
-      data: { id: 5n },
+      data: { id: 5 },
     })
   })
 
-  it.concurrent('a default on an allOf of an int64 is a bigint', () => {
+  it.concurrent('a default on an allOf of an int64 is a number', () => {
     const code = zodToOpenAPI(
       { allOf: [{ $ref: '#/components/schemas/Id' }], default: 5 },
       undefined,
@@ -18654,17 +18973,29 @@ describe('an int64 literal is the exact value, and a default follows a reference
         schemas,
       },
     )
-    expect(code).toBe('IdSchema.default(5n).openapi({"default":5})')
+    expect(code).toBe('IdSchema.default(5)')
   })
 
-  it.concurrent('x-prefault and x-catch on a reference to an int64 are bigints', () => {
+  it.concurrent('x-prefault and x-catch on a reference to an int64 are numbers', () => {
     const code = zodToOpenAPI(
       { $ref: '#/components/schemas/Id', 'x-prefault': 5, 'x-catch': 6 },
       undefined,
       { schemas },
     )
+    expect(code).toBe('IdSchema.prefault(5).catch(6).openapi({"type":"integer","format":"int64"})')
+  })
+
+  // A parameter that decorates the component it names is the component written out, read
+  // from text: the default is the bigint that reading makes.
+  it.concurrent('a default on a parameter that names an int64 is a bigint', () => {
+    const schema: Schema = { $ref: '#/components/schemas/Id', default: 5 }
+    const code = zodToOpenAPI(
+      schema,
+      { parameters: { name: 'id', in: 'query', schema } },
+      { coerce: true, schemas },
+    )
     expect(code).toBe(
-      'IdSchema.prefault(5n).catch(6n).openapi({"type":"integer","format":"int64"})',
+      `z.preprocess(${READ_BIGINT},z.int64()).default(5n).exactOptional().openapi({param:{"name":"id","in":"query","schema":{"$ref":"#/components/schemas/Id","default":5},"required":false},"default":5})`,
     )
   })
 
@@ -19707,5 +20038,241 @@ describe('x-normalize is written for the four forms alone (#754)', () => {
         message: 'Too small: expected string to have >=2 characters',
       },
     ])
+  })
+})
+
+// An int64 out of a JSON document is validated as the bigint it is read as, and handed out
+// as the number the document carries (#511). `c.json()` takes no bigint, and a response is
+// typed by what its schema hands out: with a bigint there a handler could return no value
+// at all. What is read from text — a parameter, a field of a form — stays a bigint, and so
+// does an int64 that reads its own input (`x-coerce`).
+// JSON ドキュメントの int64 は、読み取った bigint として検証し、ドキュメントが運ぶ number で
+// 渡す(#511)。`c.json()` は bigint を受け取らず、レスポンスの型はスキーマが渡す値で決まる。
+// そこが bigint だと、ハンドラはどんな値も返せなかった。テキストから読むもの(パラメータ、
+// フォームのフィールド)と、自分で入力を読む int64(`x-coerce`)は bigint のままである。
+describe('an int64 out of a JSON document is handed out as a number (#511)', () => {
+  const int64: Schema = { type: 'integer', format: 'int64' }
+  const read = `z.preprocess(${JSON_BIGINT},z.int64())`
+  const handOut = `.transform(${JSON_NUMBER})`
+  const stated = '.openapi({type:"integer",format:"int64"})'
+  // The schema of the issue: a required int64 and an optional one. A bound, a default and
+  // a `null` stand beside them.
+  const usage: Schema = {
+    type: 'object',
+    properties: {
+      total: { ...int64, minimum: 0 },
+      value: int64,
+      limit: { ...int64, default: 100 },
+      note: { type: ['integer', 'null'], format: 'int64' },
+    },
+    required: ['total'],
+  }
+  const tooBig = {
+    origin: 'int',
+    code: 'too_big',
+    maximum: Number.MAX_SAFE_INTEGER,
+    inclusive: true,
+    note: 'Integers must be within the safe integer range.',
+    path: [],
+    message: 'Too big: expected int to be <=9007199254740991',
+  }
+  const tooSmall = {
+    origin: 'int',
+    code: 'too_small',
+    minimum: Number.MIN_SAFE_INTEGER,
+    inclusive: true,
+    note: 'Integers must be within the safe integer range.',
+    path: [],
+    message: 'Too small: expected int to be >=-9007199254740991',
+  }
+
+  it.concurrent('codegen: the bigint is validated, then handed out as a number', () => {
+    expect(zodToOpenAPI(int64)).toBe(`${read}${handOut}.pipe(z.int())${stated}`)
+    expect(zodToOpenAPI(usage)).toBe(
+      `z.object({total:z.preprocess(${JSON_BIGINT},z.int64().min(0n))${handOut}.pipe(z.int()).openapi({type:"integer",format:"int64",minimum:0}),value:${read}${handOut}.pipe(z.int()).exactOptional()${stated},limit:${read}.default(100n)${handOut}.pipe(z.int()).exactOptional().openapi({type:"integer",format:"int64",default:100}),note:${read}.nullable()${handOut}.pipe(z.int().nullable()).exactOptional().openapi({type:["integer","null"],format:"int64"})}).openapi({"required":["total"]})`,
+    )
+  })
+
+  it.concurrent.each(['uint64', 'bigint'] as const)('codegen: so is a %s', (format) => {
+    expect(zodToOpenAPI({ type: 'integer', format })).toBe(
+      `z.preprocess(${JSON_BIGINT},z.${format}())${handOut}.pipe(z.int()).openapi({type:"integer",format:"${format}"})`,
+    )
+  })
+
+  it.concurrent('runtime: a number, digits and a bigint are all handed out as a number', () => {
+    const schema = evaluated(zodToOpenAPI(usage))
+    expect(schema.safeParse({ total: 1 })).toStrictEqual({
+      success: true,
+      data: { total: 1, limit: 100 },
+    })
+    expect(schema.safeParse({ total: '2', value: 3n, limit: 4, note: null })).toStrictEqual({
+      success: true,
+      data: { total: 2, value: 3, limit: 4, note: null },
+    })
+    expect(schema.safeParse({ total: 5n, note: 6n })).toStrictEqual({
+      success: true,
+      data: { total: 5, limit: 100, note: 6 },
+    })
+  })
+
+  // What a handler holds as bigints is, once parsed, what `c.json()` takes.
+  it.concurrent('runtime: what the schema hands out is serialised as JSON numbers', () => {
+    const schema = evaluated(zodToOpenAPI(usage))
+    expect(() => JSON.stringify({ total: 12_345_678_901n })).toThrow(TypeError)
+    expect(JSON.stringify(schema.safeParse({ total: 12_345_678_901n, value: 7n }).data)).toBe(
+      '{"total":12345678901,"value":7,"limit":100}',
+    )
+  })
+
+  // The pipe refuses what the transform alone would round to a neighbouring number.
+  it.concurrent('runtime: an int64 a number does not hold is refused', () => {
+    const schema = evaluated(zodToOpenAPI(int64))
+    expect(schema.safeParse('9007199254740991')).toStrictEqual({
+      success: true,
+      data: Number.MAX_SAFE_INTEGER,
+    })
+    expect(schema.safeParse(-9_007_199_254_740_991n)).toStrictEqual({
+      success: true,
+      data: Number.MIN_SAFE_INTEGER,
+    })
+    expect(schema.safeParse('9007199254740993').error?.issues).toStrictEqual([tooBig])
+    expect(schema.safeParse(9_223_372_036_854_775_807n).error?.issues).toStrictEqual([tooBig])
+    expect(schema.safeParse('-9007199254740993').error?.issues).toStrictEqual([tooSmall])
+  })
+
+  it.concurrent('runtime: what is no int64 is refused as before', () => {
+    const schema = evaluated(zodToOpenAPI(int64))
+    const invalid = { expected: 'bigint', code: 'invalid_type', path: [] }
+    expect(schema.safeParse(1.5).error?.issues).toStrictEqual([
+      { ...invalid, message: 'Invalid input: expected bigint, received number' },
+    ])
+    expect(schema.safeParse('a').error?.issues).toStrictEqual([
+      { ...invalid, message: 'Invalid input: expected bigint, received string' },
+    ])
+    expect(schema.safeParse(null).error?.issues).toStrictEqual([
+      { ...invalid, message: 'Invalid input: expected bigint, received null' },
+    ])
+    // A JSON number beyond 2^53 has lost its digits already.
+    expect(schema.safeParse(2 ** 53).error?.issues).toStrictEqual([
+      { ...invalid, message: 'Invalid input: expected bigint, received number' },
+    ])
+    // An int64 holds 64 bits.
+    expect(schema.safeParse(9_223_372_036_854_775_808n).error?.issues).toStrictEqual([
+      {
+        origin: 'bigint',
+        code: 'too_big',
+        maximum: 9_223_372_036_854_775_807n,
+        inclusive: true,
+        path: [],
+        message: 'Too big: expected bigint to be <=9223372036854775807',
+      },
+    ])
+  })
+
+  // `x-error-message` is the message of every value the schema does not take, a value a
+  // number does not hold among them.
+  it.concurrent('x-error-message is reported for an int64 a number does not hold', () => {
+    const code = zodToOpenAPI({ ...int64, 'x-error-message': 'Invalid id' })
+    expect(code).toBe(
+      `z.preprocess(${JSON_BIGINT},z.int64({error:"Invalid id"}))${handOut}.pipe(z.int({error:"Invalid id"}))${stated}`,
+    )
+    expect(evaluated(code).safeParse(7)).toStrictEqual({ success: true, data: 7 })
+    expect(evaluated(code).safeParse('9007199254740993').error?.issues).toStrictEqual([
+      { ...tooBig, message: 'Invalid id' },
+    ])
+    expect(evaluated(code).safeParse('a').error?.issues).toStrictEqual([
+      { expected: 'bigint', code: 'invalid_type', path: [], message: 'Invalid id' },
+    ])
+  })
+
+  it.concurrent('runtime: a bound is checked on the bigint', () => {
+    const schema = evaluated(zodToOpenAPI(usage))
+    expect(schema.safeParse({ total: -1 }).error?.issues).toStrictEqual([
+      {
+        origin: 'bigint',
+        code: 'too_small',
+        minimum: 0n,
+        inclusive: true,
+        path: ['total'],
+        message: 'Too small: expected bigint to be >=0',
+      },
+    ])
+  })
+
+  it.concurrent('a const and an enum are handed out as the numbers they are', () => {
+    const constant = zodToOpenAPI({ ...int64, const: 5 })
+    expect(constant).toBe(
+      `z.preprocess(${JSON_BIGINT},z.literal(5n))${handOut}.pipe(z.literal(5)).openapi({type:"integer",format:"int64",enum:[5]})`,
+    )
+    expect(evaluated(constant).safeParse(5n)).toStrictEqual({ success: true, data: 5 })
+    expect(evaluated(constant).safeParse(6).success).toBe(false)
+    const members = zodToOpenAPI({ ...int64, enum: [1, 2] })
+    expect(members).toBe(
+      `z.preprocess(${JSON_BIGINT},z.union([z.literal(1n),z.literal(2n)]))${handOut}.pipe(z.union([z.literal(1),z.literal(2)])).openapi({type:"integer",format:"int64",enum:[1,2]})`,
+    )
+    expect(evaluated(members).safeParse('2')).toStrictEqual({ success: true, data: 2 })
+    expect(evaluated(members).safeParse(3).success).toBe(false)
+  })
+
+  it.concurrent('null among the members of an enum is handed out as it is', () => {
+    const code = zodToOpenAPI({ ...int64, enum: [1, 2, null], nullable: true })
+    expect(code).toBe(
+      `z.preprocess(${JSON_BIGINT},z.union([z.literal(1n),z.literal(2n),z.literal(null)])).nullable()${handOut}.pipe(z.union([z.literal(1),z.literal(2),z.literal(null)]).nullable()).openapi({type:["integer","null"],format:"int64",enum:[1,2,null]})`,
+    )
+    expect(evaluated(code).safeParse(null)).toStrictEqual({ success: true, data: null })
+    expect(evaluated(code).safeParse(1n)).toStrictEqual({ success: true, data: 1 })
+  })
+
+  // What the user wrote for the int64 is asked about the bigint, as before; a brand is
+  // put on the number.
+  it.concurrent('x-refine is asked about the bigint, and x-brand marks the number', () => {
+    const code = zodToOpenAPI({
+      ...int64,
+      'x-refine': '.refine((val) => val % 2n === 0n)',
+      'x-brand': 'Id',
+    })
+    expect(code).toBe(
+      `${read}.refine((val) => val % 2n === 0n)${handOut}.pipe(z.int()).brand<"Id">()${stated}`,
+    )
+    expect(evaluated(code.replace('.brand<"Id">()', '.brand()')).safeParse(4)).toStrictEqual({
+      success: true,
+      data: 4,
+    })
+    expect(evaluated(code.replace('.brand<"Id">()', '.brand()')).safeParse(3).success).toBe(false)
+  })
+
+  it.concurrent('read from text, an int64 stays a bigint', () => {
+    const text = `z.preprocess(${READ_BIGINT},z.int64())`
+    // A parameter, and a field of a form.
+    expect(zodToOpenAPI(int64, undefined, { coerce: true })).toBe(`${text}${stated}`)
+    expect(zodToOpenAPI(int64, undefined, { coerce: true, form: true })).toBe(`${text}${stated}`)
+    // What stands inside a value read from text.
+    expect(zodToOpenAPI({ type: 'array', items: int64 }, undefined, { coerce: true })).toBe(
+      `z.array(${text}${stated})`,
+    )
+    expect(
+      zodToOpenAPI({ type: 'object', properties: { id: int64 } }, undefined, { coerce: true }),
+    ).toBe(`z.object({id:${text}.exactOptional()${stated}}).openapi({"required":[]})`)
+    expect(
+      evaluated(zodToOpenAPI(int64, undefined, { coerce: true })).safeParse('9223372036854775807'),
+    ).toStrictEqual({ success: true, data: 9_223_372_036_854_775_807n })
+  })
+
+  // `content: application/json` on a parameter: its text is a JSON document.
+  it.concurrent('a parameter carried as JSON is a number', () => {
+    const code = zodToOpenAPI(int64, undefined, { coerce: true, json: true })
+    expect(code).toBe(
+      `z.preprocess((val)=>{if(typeof val!=='string')return val;try{return JSON.parse(val)}catch{return val}},${read})${handOut}.pipe(z.int())${stated}`,
+    )
+    expect(evaluated(code).safeParse('7')).toStrictEqual({ success: true, data: 7 })
+  })
+
+  it.concurrent('an int64 that reads its own input stays a bigint', () => {
+    const code = zodToOpenAPI({ ...int64, 'x-coerce': true })
+    expect(code).toBe(`z.coerce.bigint().pipe(z.int64())${stated}`)
+    expect(evaluated(code).safeParse('9223372036854775807')).toStrictEqual({
+      success: true,
+      data: 9_223_372_036_854_775_807n,
+    })
   })
 })

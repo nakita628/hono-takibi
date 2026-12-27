@@ -119,8 +119,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Patch'
+  # An int64 out of a JSON document is handed out as a number, and one read from text
+  # stays a bigint (#511).
+  /usage/{id}:
+    post:
+      operationId: postUsage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Usage'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usage'
 components:
   schemas:
+    # A required int64 and an optional one, in a body and in a response (#511).
+    Usage:
+      type: object
+      required: [total]
+      properties:
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        value:
+          type: integer
+          format: int64
     # Taken in and handed out by the same route (#631).
     Patch:
       type: object

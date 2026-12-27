@@ -18,6 +18,7 @@ import {
   getTreeRoute,
   postInputRoute,
   postPatchRoute,
+  postUsageIdRoute,
 } from '../__generated__/type-app/routes'
 import type routes from '../__generated__/type-app/type'
 import { assertType } from './assert'
@@ -39,6 +40,7 @@ const app = new OpenAPIHono()
   .openapi(getCallbackRoute, handler)
   .openapi(postInputRoute, handler)
   .openapi(postPatchRoute, handler)
+  .openapi(postUsageIdRoute, handler)
 
 type App = SchemaOf<typeof app>
 type Typed = SchemaOf<typeof routes>
@@ -137,4 +139,52 @@ export function assertions() {
   assertType<Equal<PatchTyped['input']['json'], PatchApp['input']['json']>>(true)
   assertType<Equal<PatchTyped['output'], { id: string; note?: string }>>(true)
   assertType<Equal<PatchTyped['output'], PatchApp['output']>>(true)
+
+  // #511: an int64 out of a JSON document is handed out as a number. `c.json()` takes no
+  // bigint, so a response typed by one was `never`, and its optional property `undefined`:
+  // a handler could return no value. The declaration file says what the app says.
+  // #511: JSON ドキュメントの int64 は number で渡される。`c.json()` は bigint を受け取らない
+  // ので、bigint で型付けされたレスポンスは `never` になり、オプショナルなプロパティは
+  // `undefined` になっていた。ハンドラはどんな値も返せなかった。宣言ファイルの内容は、
+  // アプリの内容と同じである。
+  type Usage = { total: number; value?: number }
+  type UsageTyped = Typed['/usage/:id']['$post']
+  type UsageApp = App['/usage/:id']['$post']
+  assertType<Equal<UsageApp['output'], Usage>>(true)
+  assertType<Equal<UsageTyped['output'], UsageApp['output']>>(true)
+  assertType<Equal<InferResponseType<(typeof client.usage)[':id']['$post'], 200>, Usage>>(true)
+  assertType<
+    Equal<
+      z.infer<(typeof postUsageIdRoute.responses)[200]['content']['application/json']['schema']>,
+      Usage
+    >
+  >(true)
+  // The path parameter is read from text by a schema that takes `unknown`, as before.
+  // パスパラメータは、これまでどおり `unknown` を受け取るスキーマがテキストから読む。
+  assertType<IsUnknown<UsageTyped['input']['param']['id']>>(true)
+  assertType<Equal<UsageTyped['input']['param'], UsageApp['input']['param']>>(true)
 }
+
+// #511: what a handler is handed, and what it may return. The body is the number a JSON
+// document carries; the path parameter is read from text, and stays a bigint. A number is
+// a value of the response, and so is what the schema of the response makes of bigints.
+// #511: ハンドラが受け取るものと、返せるもの。ボディは JSON ドキュメントが運ぶ number
+// である。パスパラメータはテキストから読むので、bigint のままである。number はレスポンスの
+// 値であり、レスポンスのスキーマが bigint から作る値もそうである。
+export const usage = new OpenAPIHono()
+  .openapi(postUsageIdRoute, (c) => {
+    const { id } = c.req.valid('param')
+    assertType<Equal<typeof id, bigint>>(true)
+    const body = c.req.valid('json')
+    assertType<Equal<typeof body, { total: number; value?: number }>>(true)
+    return c.json({ total: body.total + 1 }, 200)
+  })
+  .openapi(postUsageIdRoute, (c) =>
+    c.json(
+      postUsageIdRoute.responses[200].content['application/json'].schema.parse({
+        total: 12_345_678_901n,
+        value: 7n,
+      }),
+      200,
+    ),
+  )

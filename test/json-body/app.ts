@@ -1,6 +1,12 @@
 import { OpenAPIHono } from '@hono/zod-openapi'
 
-import { postNumbersRoute, postTypesRoute } from './__generated__/routes'
+import {
+  getUsageNumbersRoute,
+  getUsageParsedRoute,
+  postNumbersRoute,
+  postTypesRoute,
+  UsageSchema,
+} from './__generated__/routes'
 
 type Echo = { valueType: string; valueText: string }
 
@@ -63,3 +69,17 @@ export const app = new OpenAPIHono({
 })
   .openapi(postNumbersRoute, (c) => c.json(echoFields(c.req.valid('json'))))
   .openapi(postTypesRoute, (c) => c.json(echoFields(c.req.valid('json'))))
+  // #511: an int64 of a response is typed as the number `c.json()` takes, so a handler
+  // answers one as it is. Typed as a bigint, the response could be given no value at all:
+  // this call was a type error.
+  // #511: レスポンスの int64 は `c.json()` が受け取る number として型付けされるので、ハンドラは
+  // number をそのまま返せる。bigint として型付けされていた頃は、レスポンスにどんな値も
+  // 渡せず、この呼び出しは型エラーであった。
+  .openapi(getUsageNumbersRoute, (c) => c.json({ total: 1 }, 200))
+  // What a handler holds as bigints goes through the schema of the response, which validates
+  // each as the int64 it is and hands out the number.
+  // ハンドラが bigint で保持している値は、レスポンスのスキーマに通す。スキーマは、それぞれを
+  // int64 として検証し、number で渡す。
+  .openapi(getUsageParsedRoute, (c) =>
+    c.json(UsageSchema.parse({ total: 12_345_678_901n, value: 7n }), 200),
+  )

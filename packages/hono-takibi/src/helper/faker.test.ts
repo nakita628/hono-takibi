@@ -247,17 +247,35 @@ describe('schemaToFaker', () => {
       )
     })
 
-    it.concurrent('generates a bigint for int64 (z.int64() is a bigint)', () => {
+    // #511: an int64 is handed out as the number a JSON document carries, and is mocked
+    // as one, within what a number holds.
+    it.concurrent('generates a number for int64 (an int64 is handed out as a number)', () => {
       expect(schemaToFaker({ type: 'integer', format: 'int64' })).toBe(
-        'faker.number.bigInt({ min: 0n, max: 9007199254740991n })',
+        'faker.number.int({ min: 0, max: 9007199254740991 })',
       )
     })
 
-    it.concurrent('generates a bigint for the bigint format', () => {
-      expect(schemaToFaker({ type: 'integer', format: 'bigint' })).toBe(
-        'faker.number.bigInt({ min: 0n, max: 9007199254740991n })',
+    it.concurrent('generates a number for uint64', () => {
+      expect(schemaToFaker({ type: 'integer', format: 'uint64' })).toBe(
+        'faker.number.int({ min: 0, max: 9007199254740991 })',
       )
     })
+
+    it.concurrent('generates a number for the bigint format', () => {
+      expect(schemaToFaker({ type: 'integer', format: 'bigint' })).toBe(
+        'faker.number.int({ min: 0, max: 9007199254740991 })',
+      )
+    })
+
+    // An int64 that reads its own input (`x-coerce`) is `z.coerce.bigint()`: a bigint.
+    it.concurrent.each(['int64', 'uint64', 'bigint'] as const)(
+      'generates a bigint for %s with x-coerce',
+      (format) => {
+        expect(schemaToFaker({ type: 'integer', format, 'x-coerce': true })).toBe(
+          'faker.number.bigInt({ min: 0n, max: 9007199254740991n })',
+        )
+      },
+    )
 
     it.concurrent('keeps float as a number', () => {
       expect(schemaToFaker({ type: 'number', format: 'float' })).toBe(
@@ -271,14 +289,14 @@ describe('schemaToFaker', () => {
       )
     })
 
-    it.concurrent('generates a bigint for an optional int64 object property', () => {
+    it.concurrent('generates a number for an optional int64 object property', () => {
       expect(
         schemaToFaker({
           type: 'object',
           properties: { id: { type: 'integer', format: 'int64' } },
         }),
       ).toBe(
-        '{ ...(faker.datatype.boolean() ? { id: faker.number.bigInt({ min: 0n, max: 9007199254740991n }) } : {}) }',
+        '{ ...(faker.datatype.boolean() ? { id: faker.number.int({ min: 0, max: 9007199254740991 }) } : {}) }',
       )
     })
   })
@@ -673,19 +691,42 @@ describe('schemaToFaker', () => {
       )
     })
 
-    it.concurrent('respects minimum/maximum for int64 as bigint literals', () => {
+    it.concurrent('respects minimum/maximum for int64', () => {
       expect(schemaToFaker({ type: 'integer', format: 'int64', minimum: 0, maximum: 1000 })).toBe(
-        'faker.number.bigInt({ min: 0n, max: 1000n })',
+        'faker.number.int({ min: 0, max: 1000 })',
       )
+    })
+
+    it.concurrent('respects minimum/maximum for int64 with x-coerce as bigint literals', () => {
+      expect(
+        schemaToFaker({
+          type: 'integer',
+          format: 'int64',
+          minimum: 0,
+          maximum: 1000,
+          'x-coerce': true,
+        }),
+      ).toBe('faker.number.bigInt({ min: 0n, max: 1000n })')
+    })
+
+    // A number holds no integer beyond 2^53: a bound past it is brought back to the last
+    // one it holds. The document's 9223372036854775807 is 2^63 once parsed.
+    it.concurrent('keeps the bounds of an int64 within what a number holds', () => {
+      expect(
+        schemaToFaker({ type: 'integer', format: 'int64', minimum: 0, maximum: 2 ** 63 }),
+      ).toBe('faker.number.int({ min: 0, max: 9007199254740991 })')
+      expect(
+        schemaToFaker({ type: 'integer', format: 'int64', minimum: -(2 ** 63), maximum: 0 }),
+      ).toBe('faker.number.int({ min: -9007199254740991, max: 0 })')
     })
 
     it.concurrent('respects minimum/maximum for the bigint format', () => {
       expect(schemaToFaker({ type: 'integer', format: 'bigint', minimum: 0, maximum: 5 })).toBe(
-        'faker.number.bigInt({ min: 0n, max: 5n })',
+        'faker.number.int({ min: 0, max: 5 })',
       )
     })
 
-    it.concurrent('shifts int64 exclusive bounds inward as bigint literals', () => {
+    it.concurrent('shifts int64 exclusive bounds inward', () => {
       expect(
         schemaToFaker({
           type: 'integer',
@@ -693,19 +734,25 @@ describe('schemaToFaker', () => {
           exclusiveMinimum: 0,
           exclusiveMaximum: 1000,
         }),
-      ).toBe('faker.number.bigInt({ min: 1n, max: 999n })')
+      ).toBe('faker.number.int({ min: 1, max: 999 })')
     })
 
-    it.concurrent('keeps int64 default upper bound as a bigint literal when only minimum is set', () => {
+    it.concurrent('keeps int64 default upper bound when only minimum is set', () => {
       expect(schemaToFaker({ type: 'integer', format: 'int64', minimum: 5 })).toBe(
-        'faker.number.bigInt({ min: 5n, max: 9007199254740991n })',
+        'faker.number.int({ min: 5, max: 9007199254740991 })',
       )
     })
 
-    it.concurrent('drops multipleOf for int64 (faker.number.bigInt has no multipleOf option)', () => {
+    it.concurrent('keeps multipleOf for int64', () => {
       expect(schemaToFaker({ type: 'integer', format: 'int64', multipleOf: 5 })).toBe(
-        'faker.number.bigInt({ min: 0n, max: 9007199254740991n })',
+        'faker.number.int({ min: 0, max: 9007199254740991, multipleOf: 5 })',
       )
+    })
+
+    it.concurrent('drops multipleOf for int64 with x-coerce (faker.number.bigInt has no multipleOf option)', () => {
+      expect(
+        schemaToFaker({ type: 'integer', format: 'int64', multipleOf: 5, 'x-coerce': true }),
+      ).toBe('faker.number.bigInt({ min: 0n, max: 9007199254740991n })')
     })
 
     it.concurrent('respects minimum/maximum for float', () => {
@@ -834,8 +881,11 @@ describe('schemaToFaker', () => {
 
     it.concurrent('keeps min below a negative int64 maximum', () => {
       expect(schemaToFaker({ type: 'integer', format: 'int64', maximum: -5 })).toBe(
-        'faker.number.bigInt({ min: -9007199254740996n, max: -5n })',
+        'faker.number.int({ min: -9007199254740991, max: -5 })',
       )
+      expect(
+        schemaToFaker({ type: 'integer', format: 'int64', maximum: -5, 'x-coerce': true }),
+      ).toBe('faker.number.bigInt({ min: -9007199254740996n, max: -5n })')
     })
 
     it.concurrent('keeps the default minimum length within maxLength', () => {
@@ -1454,7 +1504,7 @@ describe('schemaToFaker', () => {
       )
     })
 
-    it.concurrent('does not emit a bigint for a number int64 (z.number(), not z.int64())', () => {
+    it.concurrent('does not emit an integer for a number int64 (z.number(), not z.int64())', () => {
       expect(schemaToFaker({ type: 'number', format: 'int64' })).toBe(
         'faker.number.float({ min: 1, max: 1000, fractionDigits: 2 })',
       )
@@ -1603,10 +1653,28 @@ describe('schemaToFaker', () => {
       ).toBe('faker.helpers.arrayElement(["a", "b"] as const)')
     })
 
-    it.concurrent('emits an int64 example as a bigint', () => {
+    it.concurrent('emits an int64 example as a number', () => {
       expect(
         schemaToFaker({ type: 'integer', format: 'int64', example: 42 }, undefined, options),
+      ).toBe('42')
+    })
+
+    it.concurrent('emits the example of an int64 with x-coerce as a bigint', () => {
+      expect(
+        schemaToFaker(
+          { type: 'integer', format: 'int64', example: 42, 'x-coerce': true },
+          undefined,
+          options,
+        ),
       ).toBe('42n')
+    })
+
+    // A number holds no integer beyond 2^53, so such an example is no value the schema
+    // hands out: a generated one stands in for it.
+    it.concurrent('ignores an int64 example beyond what a number holds', () => {
+      expect(
+        schemaToFaker({ type: 'integer', format: 'int64', example: 2 ** 63 }, undefined, options),
+      ).toBe('faker.number.int({ min: 0, max: 9007199254740991 })')
     })
 
     it.concurrent('ignores an example whose type disagrees with the schema', () => {

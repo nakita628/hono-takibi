@@ -446,8 +446,9 @@ function memberSchema(
 }
 
 // Renders an authored example as code. It is the JSON text, except that an
-// integer the schema declares as int64 becomes a bigint literal — the type the
-// route's zod schema infers, serialized like every generated bigint.
+// int64 that reads its own input (`x-coerce`) becomes a bigint literal — the type the
+// route's zod schema infers for it, serialized like every generated bigint. Any other
+// int64 is handed out as the number the JSON text holds (#511).
 function exampleCode(
   example: unknown,
   schema: Schema | undefined,
@@ -461,7 +462,7 @@ function exampleCode(
   }
   if (
     typeof example === 'number' &&
-    resolved !== undefined &&
+    resolved?.['x-coerce'] === true &&
     normalizeTypes(resolved.type).includes('integer') &&
     (resolved.format === 'int64' || resolved.format === 'uint64' || resolved.format === 'bigint')
   ) {
@@ -1005,8 +1006,8 @@ export function makeMock(openapi: OpenAPI, basePath: string, options: MockOption
     .join('')
   const handlersJoined = handlers.join('\n\n')
   const mockFunctionsJoined = mockFunctions.join('\n\n')
-  // The generator mocks `format: int64`/`bigint` as a `bigint` (matching the
-  // zod schema's inferred type), but `JSON.stringify` throws on BigInt, so
+  // The generator mocks an int64 that reads its own input (`x-coerce`) as a `bigint`
+  // (matching the zod schema's inferred type), but `JSON.stringify` throws on BigInt, so
   // `c.json` would return 500. The `toJSON` hook serializes it as a decimal
   // string — the conventional wire form for 64-bit integers in JSON. The
   // `in` guard keeps the hook idempotent (a second mock file or another

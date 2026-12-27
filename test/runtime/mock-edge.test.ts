@@ -439,16 +439,17 @@ describe('untyped members, tuples and bounded patterns', () => {
   })
 
   // GET /invoices declares the example { id: 123, lines: [{ amount: 45 }], note: paid }, where
-  // "id" and "amount" are int64. The mock answers an int64 as a decimal string, in an example
-  // as in a generated value.
+  // "id" and "amount" are int64. An int64 is handed out as the number a JSON document carries
+  // (#511), so the mock answers the example as it is declared, in an example as in a
+  // generated value.
   // GET /invoices は example として { id: 123, lines: [{ amount: 45 }], note: paid } を宣言して
-  // おり、"id" と "amount" は int64 である。モックは、生成した値と同じく example でも、int64 を
-  // 10 進文字列で返す。
+  // おり、"id" と "amount" は int64 である。int64 は JSON ドキュメントが運ぶ number で渡される
+  // (#511)ので、モックは、生成した値と同じく example でも、宣言されたとおりの値を返す。
   it('answers an example with int64 members', async () => {
     const res = await app.request('/invoices')
     expect(res.status).toBe(200)
     const body: unknown = await res.json()
-    expect(body).toStrictEqual({ id: '123', lines: [{ amount: '45' }], note: 'paid' })
+    expect(body).toStrictEqual({ id: 123, lines: [{ amount: 45 }], note: 'paid' })
     expect(invoiceSchema.safeParse(body).error).toBeUndefined()
   })
 })
