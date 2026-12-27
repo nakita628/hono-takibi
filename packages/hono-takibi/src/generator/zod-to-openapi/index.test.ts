@@ -19368,3 +19368,297 @@ describe('x-properties-message is the message of what a declared property raises
     ])
   })
 })
+
+// What the union reports for a value neither a string nor a number: the issue of each
+// branch, and the message.
+const refused = (path: readonly PropertyKey[], message: string, branch = message) => [
+  {
+    code: 'invalid_union',
+    errors: [
+      [{ expected: 'string', code: 'invalid_type', path: [], message: branch }],
+      [{ expected: 'number', code: 'invalid_type', path: [], message: branch }],
+    ],
+    path,
+    message,
+  },
+]
+
+// #753: a list of types is a union, and a value that is of none of the types is refused by
+// the union. The messages of the schema were written on the branches alone, so that value
+// was answered with the message of Zod.
+describe('the messages of a list of types are the messages of the union (#753)', () => {
+  const MESSAGE = 'value must be text or a number'
+
+  // The schema of the issue.
+  const Either: Schema = { type: ['string', 'number'], 'x-error-message': MESSAGE }
+
+  it.concurrent('codegen: the union has the message its branches have', () => {
+    expect(zodToOpenAPI(Either)).toBe(
+      `z.union([z.string({error:"${MESSAGE}"}),z.number({error:"${MESSAGE}"})],{error:"${MESSAGE}"})`,
+    )
+  })
+
+  it.concurrent('runtime: a value that is of none of the types has the message', () => {
+    expect(issuesOf(Either, true)).toStrictEqual(refused([], MESSAGE))
+    expect(issuesOf(Either, null)).toStrictEqual(refused([], MESSAGE))
+    expect(issuesOf(Either, [])).toStrictEqual(refused([], MESSAGE))
+  })
+
+  it.concurrent('runtime: a value of one of the types is accepted', () => {
+    const schema = evaluated(zodToOpenAPI(Either))
+    expect(schema.safeParse('a')).toStrictEqual({ success: true, data: 'a' })
+    expect(schema.safeParse(1)).toStrictEqual({ success: true, data: 1 })
+  })
+
+  it.concurrent('codegen: a list of types that has no message is written as it was', () => {
+    expect(zodToOpenAPI({ type: ['string', 'number'] })).toBe('z.union([z.string(),z.number()])')
+  })
+
+  // A keyword is checked by the branch of its type, which has the messages too.
+  const Short: Schema = {
+    type: ['string', 'number'],
+    minLength: 3,
+    'x-minLength-message': 'short is too short',
+    'x-error-message': MESSAGE,
+  }
+
+  it.concurrent('codegen: a keyword keeps its message on the branch of its type', () => {
+    expect(zodToOpenAPI(Short)).toBe(
+      `z.union([z.string({error:"${MESSAGE}"}).min(3,{error:"short is too short"}),z.number({error:"${MESSAGE}"})],{error:"${MESSAGE}"})`,
+    )
+  })
+
+  it.concurrent('runtime: a keyword that fails has its own message', () => {
+    expect(issuesOf(Short, 'a')).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 3,
+        inclusive: true,
+        path: [],
+        message: 'short is too short',
+      },
+    ])
+    expect(issuesOf(Short, true)).toStrictEqual(refused([], MESSAGE))
+  })
+
+  it.concurrent('runtime: a keyword without a message has x-error-message', () => {
+    expect(
+      issuesOf({ type: ['string', 'number'], minLength: 3, 'x-error-message': MESSAGE }, 'a'),
+    ).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 3,
+        inclusive: true,
+        path: [],
+        message: MESSAGE,
+      },
+    ])
+  })
+
+  // A fraction is neither an integer nor a string.
+  it.concurrent('runtime: an integer or a string refuses a fraction with the message', () => {
+    const schema: Schema = {
+      type: ['integer', 'string'],
+      minimum: 1,
+      'x-minimum-message': 'count is too small',
+      'x-error-message': 'count must be an integer or text',
+    }
+    expect(issuesOf(schema, 1.5)).toStrictEqual([
+      {
+        code: 'invalid_union',
+        errors: [
+          [
+            {
+              expected: 'int',
+              format: 'safeint',
+              code: 'invalid_type',
+              path: [],
+              message: 'count must be an integer or text',
+            },
+          ],
+          [
+            {
+              expected: 'string',
+              code: 'invalid_type',
+              path: [],
+              message: 'count must be an integer or text',
+            },
+          ],
+        ],
+        path: [],
+        message: 'count must be an integer or text',
+      },
+    ])
+    expect(issuesOf(schema, 0)).toStrictEqual([
+      {
+        origin: 'number',
+        code: 'too_small',
+        minimum: 1,
+        inclusive: true,
+        path: [],
+        message: 'count is too small',
+      },
+    ])
+  })
+
+  // `x-required-message` is the message of a key that is absent, which the union refuses too.
+  const Required: Schema = {
+    type: 'object',
+    required: ['value'],
+    properties: {
+      value: {
+        type: ['string', 'number'],
+        'x-error-message': MESSAGE,
+        'x-required-message': 'value is required',
+      },
+    },
+  }
+
+  it.concurrent('codegen: the union has x-required-message beside x-error-message', () => {
+    expect(zodToOpenAPI(Required)).toBe(
+      `z.object({value:z.union([z.string({error:(issue)=>issue.input===undefined?"value is required":"${MESSAGE}"}),z.number({error:(issue)=>issue.input===undefined?"value is required":"${MESSAGE}"})],{error:(issue)=>issue.input===undefined?"value is required":"${MESSAGE}"})}).openapi({"required":["value"]})`,
+    )
+  })
+
+  it.concurrent('runtime: a key that is absent has x-required-message', () => {
+    expect(issuesOf(Required, {})).toStrictEqual(refused(['value'], 'value is required'))
+    expect(issuesOf(Required, { value: true })).toStrictEqual(refused(['value'], MESSAGE))
+  })
+
+  const RequiredAlone: Schema = {
+    type: 'object',
+    required: ['value'],
+    properties: {
+      value: { type: ['string', 'number'], 'x-required-message': 'value is required' },
+    },
+  }
+
+  it.concurrent('codegen: the union has x-required-message alone', () => {
+    expect(zodToOpenAPI(RequiredAlone)).toBe(
+      'z.object({value:z.union([z.string({error:(issue)=>issue.input===undefined?"value is required":undefined}),z.number({error:(issue)=>issue.input===undefined?"value is required":undefined})],{error:(issue)=>issue.input===undefined?"value is required":undefined})}).openapi({"required":["value"]})',
+    )
+  })
+
+  it.concurrent('runtime: x-required-message alone leaves a value of no type to Zod', () => {
+    expect(issuesOf(RequiredAlone, {})).toStrictEqual(refused(['value'], 'value is required'))
+    expect(issuesOf(RequiredAlone, { value: true })).toStrictEqual([
+      {
+        code: 'invalid_union',
+        errors: [
+          [
+            {
+              expected: 'string',
+              code: 'invalid_type',
+              path: [],
+              message: 'Invalid input: expected string, received boolean',
+            },
+          ],
+          [
+            {
+              expected: 'number',
+              code: 'invalid_type',
+              path: [],
+              message: 'Invalid input: expected number, received boolean',
+            },
+          ],
+        ],
+        path: ['value'],
+        message: 'Invalid input',
+      },
+    ])
+  })
+
+  // `null` among the types is `.nullable()` around the union of the others.
+  const Nullable: Schema = { type: ['string', 'number', 'null'], 'x-error-message': MESSAGE }
+
+  it.concurrent('codegen: the union has the message inside .nullable()', () => {
+    expect(zodToOpenAPI(Nullable)).toBe(
+      `z.union([z.string({error:"${MESSAGE}"}),z.number({error:"${MESSAGE}"})],{error:"${MESSAGE}"}).nullable()`,
+    )
+  })
+
+  it.concurrent('runtime: null is accepted, and a value of no type has the message', () => {
+    expect(evaluated(zodToOpenAPI(Nullable)).safeParse(null)).toStrictEqual({
+      success: true,
+      data: null,
+    })
+    expect(issuesOf(Nullable, true)).toStrictEqual(refused([], MESSAGE))
+  })
+
+  it.concurrent('codegen: one type and null is no union, and is written as it was', () => {
+    expect(
+      zodToOpenAPI({ type: ['string', 'null'], 'x-error-message': 'maybe must be text' }),
+    ).toBe('z.string({error:"maybe must be text"}).nullable()')
+  })
+
+  it.concurrent('codegen: the union has the message before a default', () => {
+    expect(zodToOpenAPI({ ...Either, default: 'a' })).toBe(
+      `z.union([z.string({error:"${MESSAGE}"}),z.number({error:"${MESSAGE}"})],{error:"${MESSAGE}"}).default("a")`,
+    )
+  })
+
+  // The object branch asks its own `error` about the keys it does not know, and no more.
+  it.concurrent('codegen: an object among the types keeps the error of an object', () => {
+    expect(
+      zodToOpenAPI({
+        type: ['object', 'string'],
+        properties: { id: { type: 'string' } },
+        'x-error-message': 'shape must be an object or text',
+      }),
+    ).toBe(
+      `z.union([z.object({id:z.string().exactOptional()},{error:(issue)=>issue.code==='unrecognized_keys'?undefined:"shape must be an object or text"}).openapi({"required":[]}),z.string({error:"shape must be an object or text"})],{error:"shape must be an object or text"})`,
+    )
+  })
+
+  it.concurrent('runtime: an object among the types refuses a number with the message', () => {
+    expect(
+      issuesOf(
+        {
+          type: ['object', 'string'],
+          properties: { id: { type: 'string' } },
+          'x-error-message': 'shape must be an object or text',
+        },
+        1,
+      ),
+    ).toStrictEqual([
+      {
+        code: 'invalid_union',
+        errors: [
+          [
+            {
+              expected: 'object',
+              code: 'invalid_type',
+              path: [],
+              message: 'shape must be an object or text',
+            },
+          ],
+          [
+            {
+              expected: 'string',
+              code: 'invalid_type',
+              path: [],
+              message: 'shape must be an object or text',
+            },
+          ],
+        ],
+        path: [],
+        message: 'shape must be an object or text',
+      },
+    ])
+  })
+
+  it.concurrent('runtime: a message that is an arrow function reads the issue of the union', () => {
+    const schema: Schema = {
+      type: ['string', 'number'],
+      'x-error-message': '(issue) => `value: ${issue.code}`',
+    }
+    expect(zodToOpenAPI(schema)).toBe(
+      'z.union([z.string({error:(issue) => `value: ${issue.code}`}),z.number({error:(issue) => `value: ${issue.code}`})],{error:(issue) => `value: ${issue.code}`})',
+    )
+    expect(issuesOf(schema, true)).toStrictEqual(
+      refused([], 'value: invalid_union', 'value: invalid_type'),
+    )
+  })
+})

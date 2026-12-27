@@ -1,0 +1,168 @@
+openapi: 3.1.0
+info:
+  title: The message of a list of types
+  version: 1.0.0
+  description: |
+    `x-error-message` on a list of types is the message of a value that is of none of them
+    (#753). `x-required-message` is the message of a key that is absent.
+
+paths:
+  /value:
+    post:
+      operationId: postValue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                value:
+                  type: [string, number]
+                  x-error-message: value must be text or a number
+      responses:
+        '200':
+          description: OK
+
+  /keywords:
+    post:
+      operationId: postKeywords
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Keywords'
+      responses:
+        '200':
+          description: OK
+
+  /required:
+    post:
+      operationId: postRequired
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Required'
+      responses:
+        '200':
+          description: OK
+
+  /nullable:
+    post:
+      operationId: postNullable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Nullable'
+      responses:
+        '200':
+          description: OK
+
+  /kinds:
+    post:
+      operationId: postKinds
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Kinds'
+      responses:
+        '200':
+          description: OK
+
+  /function:
+    post:
+      operationId: postFunction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Function'
+      responses:
+        '200':
+          description: OK
+
+components:
+  schemas:
+    # A keyword of one of the types, with a message of its own and without one.
+    Keywords:
+      type: object
+      properties:
+        short:
+          type: [string, number]
+          minLength: 3
+          x-minLength-message: short is too short
+          x-error-message: short must be text or a number
+        plain:
+          type: [string, number]
+          minLength: 3
+          x-error-message: plain must be text of three characters or a number
+        count:
+          type: [integer, string]
+          minimum: 1
+          x-minimum-message: count is too small
+          x-error-message: count must be an integer or text
+
+    # A key that is absent, with a message for it and without one.
+    Required:
+      type: object
+      required:
+        - both
+        - absent
+        - type
+      properties:
+        both:
+          type: [string, number]
+          x-error-message: both must be text or a number
+          x-required-message: both is required
+        absent:
+          type: [string, number]
+          x-required-message: absent is required
+        type:
+          type: [string, number]
+          x-error-message: type must be text or a number
+
+    # `null` among the types.
+    Nullable:
+      type: object
+      properties:
+        maybe:
+          type: [string, 'null']
+          x-error-message: maybe must be text
+        either:
+          type: [string, number, 'null']
+          x-error-message: either must be text or a number
+
+    # An object, an array and a boolean among the types.
+    Kinds:
+      type: object
+      properties:
+        shape:
+          type: [object, string]
+          properties:
+            id:
+              type: string
+          x-error-message: shape must be an object or text
+        list:
+          type: [array, string]
+          items:
+            type: number
+          x-error-message: list must be an array of numbers or text
+        flag:
+          type: [boolean, number]
+          x-error-message: flag must be a boolean or a number
+
+    # The message as a function of the issue.
+    Function:
+      type: object
+      properties:
+        value:
+          type: [string, number]
+          x-error-message: '(issue) => `value: ${issue.code}`'

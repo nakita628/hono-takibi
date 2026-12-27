@@ -1540,7 +1540,15 @@ export function zodToOpenAPI(
         childOptions,
       ),
     )
-    return done(`z.union([${branches.join(',')}])`, schema)
+    // A value that is of none of the types is refused by the union, not by a branch, so the
+    // union has the messages a schema of one type has (#753): `x-error-message`, and
+    // `x-required-message` for a key that is absent. A branch keeps them for the keywords
+    // of its type.
+    const unionError = baseError(schema['x-error-message'], schema['x-required-message'])
+    return done(
+      `z.union([${branches.join(',')}]${unionError === '' ? '' : `,${unionError}`})`,
+      schema,
+    )
   }
   // `properties` and `required` only apply to object values in JSON Schema, so a declared
   // type that is not an object is not contradicted by them: `type: string` beside
