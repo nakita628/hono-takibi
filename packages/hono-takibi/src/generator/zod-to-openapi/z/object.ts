@@ -89,14 +89,28 @@ export function object(
     elseMessage !== undefined && elseMessage !== null && elseMessage !== ''
       ? `,message:${issueMessage(elseMessage, 'issue')}`
       : ''
-  // `x-properties-message` overrides the inner issue
-  // message for per-property validation failures emitted via the object's
-  // `{error}` handler. The handler is only attached when at least one of the
-  // per-issue-code slots (`x-additionalProperties-message`,
-  // `x-properties-message`, `x-error-message`) is set. Priority:
-  //   unrecognized_keys → x-additionalProperties-message (only on strictObject)
-  //   other codes       → x-properties-message > x-error-message > undefined
+  // The keys the schema declares in `properties`.
+  const declaredKeys = Object.keys(schema.properties ?? {})
+  // `x-properties-message` is the message of every issue a declared property raises, at
+  // whatever depth, with the path and the code the issue has. The `error` of the object is
+  // not asked about those (#752): Zod asks it about the issues the object raises itself,
+  // and an issue of a property is raised by the property's schema. So the message is
+  // written in a refinement that runs although the value has issues (`when`), and that
+  // stands before every other refinement, whose issues are not its to rewrite. A key that
+  // is absent fails `required`, not `properties`, and keeps the message it has.
+  // The refinement is the one way to the message that leaves the object a `z.object()`, read
+  // once: parsing the value again to hand its issues on, as `x-allOf-message` does, costs a
+  // second parse at every object that has the message, inside one another. Its limit is
+  // Zod's: no refinement runs after an issue raised with `continue: false`, which a fraction
+  // for an integer is, so the issues of such a value keep the messages they have.
   const propertiesMessage = schema['x-properties-message']
+  const propertiesOverride =
+    propertiesMessage !== undefined &&
+    propertiesMessage !== null &&
+    propertiesMessage !== '' &&
+    declaredKeys.length > 0
+      ? `.superRefine((_,ctx)=>{for(const issue of ctx.issues){const key=issue.path?.[0];if(typeof key==='string'&&${JSON.stringify(declaredKeys)}.includes(key)&&!(issue.path?.length===1&&issue.input===undefined)){Object.assign(issue,{message:${issueMessage(propertiesMessage, 'issue')}})}}},{when:()=>true})`
+      : ''
   // When additionalProperties is undefined but patternProperties / propertyNames /
   // unevaluatedProperties are present, use looseObject so the refines see unknown
   // keys — z.object strips them before the refine runs, masking violations (silent bug).
@@ -111,7 +125,7 @@ export function object(
       (schema.unevaluatedProperties !== undefined && schema.unevaluatedProperties !== null) ||
       (schema.dependentSchemas !== undefined && schema.dependentSchemas !== null) ||
       (schema.if !== undefined && schema.if !== null) ||
-      Object.keys(schema.properties ?? {}).length === 0)
+      declaredKeys.length === 0)
   // Whether `k` matches a pattern of `patternProperties`, as the generated code asks it. A
   // pattern no regex literal can stand for is not written (#748), so an object whose
   // patterns are all of that kind is written as one that has none; the document keeps them.
@@ -149,31 +163,18 @@ export function object(
           })
           .join(',')
       : ''
-  // unrecognized_keys issue (only meaningful for strictObject). Other cases
-  // keep the legacy behavior of NOT attaching {error} to the object base for
-  // backward compatibility — x-error-message is consumed downstream by the
-  // dependentRequired refine etc.
+  // The `error` of the object answers for the issues the object raises itself: a value that
+  // is no object, with `x-error-message`, and on a strictObject the keys it does not
+  // declare, with `x-additionalProperties-message`. It is attached only where one of the
+  // two is set, and `x-error-message` only where the object declares a property: on one
+  // that declares none it is left to the refinements below, which take it as their own.
   const additionalPropertiesMessage = schema['x-additionalProperties-message']
-  // when `x-properties-message` is set, every issue
-  // emitted by the base object whose code is NOT `unrecognized_keys` (i.e.
-  // per-property validation failures: invalid_type, invalid_format, …) gets
-  // its message overridden. `unrecognized_keys` (strictObject only) continues
-  // to be governed by `x-additionalProperties-message`. Priority for non-
-  // unrecognized_keys issues: x-properties-message > x-error-message > undefined.
-  // The handler is only attached when at least one of {additionalPropertiesMessage,
-  // propertiesMessage} is set; otherwise we keep the legacy emit (no objectParams)
-  // so `errorMessage` continues to be consumed downstream by sibling refines.
   const objectParams = (() => {
     const hasStrictAdditional =
       objectType === 'strictObject' && Boolean(additionalPropertiesMessage)
-    const hasProperties =
-      schema.properties !== undefined &&
-      schema.properties !== null &&
-      Object.keys(schema.properties).length > 0
-    const errorMessageEffective = hasProperties ? errorMessage : undefined
+    const errorMessageEffective = declaredKeys.length > 0 ? errorMessage : undefined
     if (
       !hasStrictAdditional &&
-      (propertiesMessage === undefined || propertiesMessage === null || propertiesMessage === '') &&
       (errorMessageEffective === undefined ||
         errorMessageEffective === null ||
         errorMessageEffective === '')
@@ -188,13 +189,11 @@ export function object(
         ? issueMessage(additionalPropertiesMessage, 'issue')
         : 'undefined'
     const otherExpr =
-      propertiesMessage !== undefined && propertiesMessage !== null && propertiesMessage !== ''
-        ? issueMessage(propertiesMessage, 'issue')
-        : errorMessageEffective !== undefined &&
-            errorMessageEffective !== null &&
-            errorMessageEffective !== ''
-          ? issueMessage(errorMessageEffective, 'issue')
-          : 'undefined'
+      errorMessageEffective !== undefined &&
+      errorMessageEffective !== null &&
+      errorMessageEffective !== ''
+        ? issueMessage(errorMessageEffective, 'issue')
+        : 'undefined'
     return `,{error:(issue)=>issue.code==='unrecognized_keys'?${unrecExpr}:${otherExpr}}`
   })()
   // For `additionalProperties: { ... }`, switch the base to `z.record(z.string(), …)`
@@ -218,7 +217,7 @@ export function object(
       ? `z.${objectType}({${propertiesCode}}${objectParams})`
       : hasPatternProperties
         ? `z.looseObject({${propertiesCode}}${objectParams})`
-        : Object.keys(schema.properties ?? {}).length > 0
+        : declaredKeys.length > 0
           ? `z.object({${propertiesCode}}${objectParams}).catchall(${additionalSchema})`
           : `z.record(z.string(),${additionalSchema})`
   const minProperties =
@@ -280,7 +279,6 @@ export function object(
   // nor matches with a pattern. Asked only where there is a pattern to match with.
   const isAdditionalKey = (() => {
     if (patternKeyTest === undefined) return undefined
-    const declaredKeys = Object.keys(schema.properties ?? {})
     return [
       ...(declaredKeys.length > 0 ? [`!${JSON.stringify(declaredKeys)}.includes(k)`] : []),
       `!${patternKeyTest}`,
@@ -383,5 +381,5 @@ export function object(
     errorMessage,
     options?.schemas,
   )
-  return `${base}${undeclaredKeys}${additionalKeys}${minProperties}${maxProperties}${propertyNames}${patternProperties}${dependentRequired}${dependentSchemas}${ifThenElse}${unevaluatedProperties}${readonly === true ? '.readonly()' : ''}`
+  return `${base}${propertiesOverride}${undeclaredKeys}${additionalKeys}${minProperties}${maxProperties}${propertyNames}${patternProperties}${dependentRequired}${dependentSchemas}${ifThenElse}${unevaluatedProperties}${readonly === true ? '.readonly()' : ''}`
 }

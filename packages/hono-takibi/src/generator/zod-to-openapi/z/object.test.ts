@@ -969,3 +969,178 @@ describe('object if/then/else split-branch (per-branch message override)', () =>
     )
   })
 })
+
+// The refinement `x-properties-message` is written as, for the keys an object declares and a
+// message as it is written.
+const override = (keys: readonly string[], message: string) =>
+  `.superRefine((_,ctx)=>{for(const issue of ctx.issues){const key=issue.path?.[0];if(typeof key==='string'&&${JSON.stringify(keys)}.includes(key)&&!(issue.path?.length===1&&issue.input===undefined)){Object.assign(issue,{message:${message}})}}},{when:()=>true})`
+
+// #752: `x-properties-message` was written as the `error` of the object, which Zod asks
+// about the issues the object raises itself. A value that is no object got the message,
+// and a property that failed did not. It is written as a refinement now, which gives the
+// message to every issue of a declared property. `zod-to-openapi/index.test.ts` runs
+// values through the code these tests spell.
+describe('x-properties-message (#752)', () => {
+  it.concurrent('codegen: the schema of the issue, spelled out', () => {
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        'x-properties-message': 'meta.id must be a string',
+      }),
+    ).toBe(
+      `z.object({id:z.string().exactOptional()}).superRefine((_,ctx)=>{for(const issue of ctx.issues){const key=issue.path?.[0];if(typeof key==='string'&&["id"].includes(key)&&!(issue.path?.length===1&&issue.input===undefined)){Object.assign(issue,{message:"meta.id must be a string"})}}},{when:()=>true})`,
+    )
+  })
+
+  it.concurrent('codegen: the refinement names every declared key', () => {
+    expect(
+      object({
+        type: 'object',
+        required: ['a'],
+        properties: { a: { type: 'string' }, b: { type: 'number' } },
+        'x-properties-message': 'M',
+      }),
+    ).toBe(`z.object({a:z.string(),b:z.number().exactOptional()})${override(['a', 'b'], '"M"')}`)
+    expect(
+      object({
+        type: 'object',
+        properties: { 'a-b': { type: 'string' }, 'it"s': { type: 'string' } },
+        'x-properties-message': 'M',
+      }),
+    ).toBe(
+      `z.object({'a-b':z.string().exactOptional(),'it"s':z.string().exactOptional()})${override(['a-b', 'it"s'], '"M"')}`,
+    )
+  })
+
+  // The `error` of the object is for the issues the object raises itself.
+  it.concurrent('codegen: x-error-message stays the error of the object', () => {
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        'x-error-message': 'E',
+        'x-properties-message': 'M',
+      }),
+    ).toBe(
+      `z.object({id:z.string().exactOptional()},{error:(issue)=>issue.code==='unrecognized_keys'?undefined:"E"})${override(['id'], '"M"')}`,
+    )
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        'x-error-message': 'E',
+      }),
+    ).toBe(
+      `z.object({id:z.string().exactOptional()},{error:(issue)=>issue.code==='unrecognized_keys'?undefined:"E"})`,
+    )
+  })
+
+  it.concurrent('codegen: x-additionalProperties-message stays the error of a strictObject', () => {
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        additionalProperties: false,
+        'x-additionalProperties-message': 'A',
+        'x-properties-message': 'M',
+      }),
+    ).toBe(
+      `z.strictObject({id:z.string().exactOptional()},{error:(issue)=>issue.code==='unrecognized_keys'?"A":undefined})${override(['id'], '"M"')}`,
+    )
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        additionalProperties: false,
+        'x-properties-message': 'M',
+      }),
+    ).toBe(`z.strictObject({id:z.string().exactOptional()})${override(['id'], '"M"')}`)
+  })
+
+  // A key the catchall reads is no declared one: the refinement names the declared keys.
+  it.concurrent('codegen: the refinement stands after a catchall', () => {
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        additionalProperties: { type: 'number' },
+        'x-properties-message': 'M',
+      }),
+    ).toBe(
+      `z.object({id:z.string().exactOptional()}).catchall(z.number())${override(['id'], '"M"')}`,
+    )
+  })
+
+  // The issues of the refinements after it are not its to rewrite.
+  it.concurrent('codegen: the refinement stands before every other refinement', () => {
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        minProperties: 1,
+        dependentRequired: { id: ['name'] },
+        'x-properties-message': 'M',
+      }),
+    ).toBe(
+      `z.object({id:z.string().exactOptional()})${override(['id'], '"M"')}.refine((val)=>Object.keys(val).length>=1).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"id")){return}if(!Object.hasOwn(o,"name")){ctx.addIssue({code:'custom',message:"requires \\"name\\" when \\"id\\" present",path:["name"]})}})`,
+    )
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        patternProperties: { '^x_': { type: 'string' } },
+        'x-properties-message': 'M',
+      }),
+    ).toBe(
+      `z.looseObject({id:z.string().exactOptional()})${override(['id'], '"M"')}.superRefine((o,ctx)=>{const regex=/^x_/;const Schema=z.string();for(const [k,val] of Object.entries(o)){if(!regex.test(k)){continue}const result=Schema.safeParse(val);if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}})`,
+    )
+  })
+
+  it.concurrent('codegen: a message that is an arrow function is handed the issue', () => {
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        'x-properties-message': '(issue) => `bad ${issue.code}`',
+      }),
+    ).toBe(
+      `z.object({id:z.string().exactOptional()})${override(['id'], '((issue) => `bad ${issue.code}`)(issue)')}`,
+    )
+  })
+
+  it.concurrent('codegen: the refinement stands before readonly', () => {
+    expect(
+      object(
+        {
+          type: 'object',
+          properties: { id: { type: 'string' } },
+          'x-properties-message': 'M',
+        },
+        { readonly: true },
+      ),
+    ).toBe(`z.object({id:z.string().exactOptional()})${override(['id'], '"M"')}.readonly()`)
+  })
+
+  // There is no property whose issue the message could be.
+  it.concurrent('codegen: an object that declares no property has no refinement', () => {
+    expect(object({ type: 'object', 'x-properties-message': 'M' })).toBe('z.looseObject({})')
+    expect(
+      object({
+        type: 'object',
+        additionalProperties: { type: 'number' },
+        'x-properties-message': 'M',
+      }),
+    ).toBe('z.record(z.string(),z.number())')
+  })
+
+  it.concurrent('codegen: an empty message is no message', () => {
+    expect(
+      object({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        'x-properties-message': '',
+      }),
+    ).toBe('z.object({id:z.string().exactOptional()})')
+  })
+})

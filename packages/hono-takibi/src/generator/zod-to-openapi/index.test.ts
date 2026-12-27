@@ -19001,3 +19001,370 @@ describe('the document is told what it does not read off a number, an integer or
     expect(Address.safeParse('::1').success).toBe(false)
   })
 })
+
+// #752: `x-properties-message` was written as the `error` of the object. Zod asks that
+// function about the issues the object raises itself, so a value that is no object got the
+// message and a property that failed did not. The message is written in a refinement now:
+// every issue a declared property raises has it, with the path and the code it had.
+// `z/object.test.ts` spells the code these tests run.
+const issuesOf = (schema: Schema, value: unknown) =>
+  evaluated(zodToOpenAPI(schema)).safeParse(value).error?.issues
+
+describe('x-properties-message is the message of what a declared property raises (#752)', () => {
+  // The schema of the issue.
+  const Props: Schema = {
+    type: 'object',
+    properties: {
+      meta: {
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        'x-properties-message': 'meta.id must be a string',
+      },
+    },
+  }
+
+  it.concurrent('runtime: a property that fails has the message', () => {
+    expect(issuesOf(Props, { meta: { id: 1 } })).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['meta', 'id'],
+        message: 'meta.id must be a string',
+      },
+    ])
+  })
+
+  it.concurrent('runtime: a value that is no object has the message of Zod', () => {
+    expect(issuesOf(Props, { meta: 'x' })).toStrictEqual([
+      {
+        expected: 'object',
+        code: 'invalid_type',
+        path: ['meta'],
+        message: 'Invalid input: expected object, received string',
+      },
+    ])
+  })
+
+  it.concurrent('runtime: a value whose properties hold is accepted', () => {
+    expect(evaluated(zodToOpenAPI(Props)).safeParse({ meta: { id: 'a' } })).toStrictEqual({
+      success: true,
+      data: { meta: { id: 'a' } },
+    })
+  })
+
+  // `x-error-message` is the message of the object itself.
+  const Profile: Schema = {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', minLength: 2, 'x-required-message': 'name is required' },
+      age: { type: 'integer' },
+      tags: { type: 'array', items: { type: 'string', minLength: 2 } },
+      address: { type: 'object', required: ['zip'], properties: { zip: { type: 'string' } } },
+    },
+    additionalProperties: { type: 'number' },
+    'x-error-message': 'profile must be an object',
+    'x-properties-message': 'profile has an invalid property',
+  }
+
+  it.concurrent('runtime: x-error-message answers a value that is no object', () => {
+    expect(issuesOf(Profile, 5)).toStrictEqual([
+      {
+        expected: 'object',
+        code: 'invalid_type',
+        path: [],
+        message: 'profile must be an object',
+      },
+    ])
+  })
+
+  it.concurrent('runtime: every check of a property has the message, with its own code', () => {
+    expect(issuesOf(Profile, { name: 'a', age: 'x' })).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 2,
+        inclusive: true,
+        path: ['name'],
+        message: 'profile has an invalid property',
+      },
+      {
+        expected: 'number',
+        code: 'invalid_type',
+        path: ['age'],
+        message: 'profile has an invalid property',
+      },
+    ])
+  })
+
+  // The limit of a refinement. Zod raises a fraction for an integer as an issue that stops
+  // the parse outright (`continue: false`), and runs no refinement after one, whatever
+  // `when` answers. The issues of such a value keep the messages they have.
+  it.concurrent('runtime: after an issue that stops the parse, the issues keep their messages', () => {
+    expect(issuesOf(Profile, { name: 'a', age: 1.5 })).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 2,
+        inclusive: true,
+        path: ['name'],
+        message: 'Too small: expected string to have >=2 characters',
+      },
+      {
+        expected: 'int',
+        format: 'safeint',
+        code: 'invalid_type',
+        path: ['age'],
+        message: 'Invalid input: expected int, received number',
+      },
+    ])
+  })
+
+  it.concurrent('runtime: an issue at any depth below a property has the message', () => {
+    expect(
+      issuesOf(Profile, { name: 'ab', tags: ['ab', 'a', 1], address: { zip: 1 } }),
+    ).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 2,
+        inclusive: true,
+        path: ['tags', 1],
+        message: 'profile has an invalid property',
+      },
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['tags', 2],
+        message: 'profile has an invalid property',
+      },
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['address', 'zip'],
+        message: 'profile has an invalid property',
+      },
+    ])
+    // a key that is absent inside the value of a property is a failure of that property
+    expect(issuesOf(Profile, { name: 'ab', address: {} })).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['address', 'zip'],
+        message: 'profile has an invalid property',
+      },
+    ])
+  })
+
+  // A key that is absent fails `required`, not `properties`.
+  it.concurrent('runtime: a declared key that is absent keeps the message it has', () => {
+    expect(issuesOf(Profile, {})).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['name'],
+        message: 'name is required',
+      },
+    ])
+    expect(
+      issuesOf(
+        {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string' } },
+          'x-properties-message': 'M',
+        },
+        {},
+      ),
+    ).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['id'],
+        message: 'Invalid input: expected string, received undefined',
+      },
+    ])
+  })
+
+  // `additionalProperties` reads the keys the object does not declare.
+  it.concurrent('runtime: a key the object does not declare keeps the message it has', () => {
+    expect(issuesOf(Profile, { name: 1, extra: 'x' })).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['name'],
+        message: 'profile has an invalid property',
+      },
+      {
+        expected: 'number',
+        code: 'invalid_type',
+        path: ['extra'],
+        message: 'Invalid input: expected number, received string',
+      },
+    ])
+    expect(
+      issuesOf(
+        {
+          type: 'object',
+          properties: { id: { type: 'string' } },
+          additionalProperties: false,
+          'x-additionalProperties-message': 'no other key',
+          'x-properties-message': 'M',
+        },
+        { id: 1, extra: 'x' },
+      ),
+    ).toStrictEqual([
+      { expected: 'string', code: 'invalid_type', path: ['id'], message: 'M' },
+      { code: 'unrecognized_keys', keys: ['extra'], path: [], message: 'no other key' },
+    ])
+  })
+
+  // `x_id` is declared and matches the pattern too. The refinement of `patternProperties`
+  // stands after the one of the message, and its issue is its own.
+  it.concurrent('runtime: the issue of a later refinement keeps the message it has', () => {
+    expect(
+      issuesOf(
+        {
+          type: 'object',
+          properties: { x_id: { type: 'string' } },
+          patternProperties: { '^x_': { type: 'string', minLength: 3 } },
+          'x-properties-message': 'M',
+        },
+        { x_id: 'ab' },
+      ),
+    ).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 3,
+        inclusive: true,
+        path: ['x_id'],
+        message: 'Too small: expected string to have >=3 characters',
+      },
+    ])
+    expect(
+      issuesOf(
+        {
+          type: 'object',
+          properties: { id: { type: 'string' } },
+          minProperties: 1,
+          'x-minProperties-message': 'one property at least',
+          'x-properties-message': 'M',
+        },
+        {},
+      ),
+    ).toStrictEqual([{ code: 'custom', path: [], message: 'one property at least' }])
+  })
+
+  it.concurrent('runtime: a message that is an arrow function reads the issue', () => {
+    expect(
+      issuesOf(
+        {
+          type: 'object',
+          properties: { x: { type: 'number' }, y: { type: 'number', minimum: 0 } },
+          'x-properties-message': '(issue) => `point: ${issue.code}`',
+        },
+        { x: 'a', y: -1 },
+      ),
+    ).toStrictEqual([
+      { expected: 'number', code: 'invalid_type', path: ['x'], message: 'point: invalid_type' },
+      {
+        origin: 'number',
+        code: 'too_small',
+        minimum: 0,
+        inclusive: true,
+        path: ['y'],
+        message: 'point: too_small',
+      },
+    ])
+  })
+
+  // The guide lists the keyword for a schema that names no type.
+  it.concurrent('runtime: the same on a schema that names no type', () => {
+    const Typeless: Schema = {
+      properties: { id: { type: 'string' } },
+      'x-properties-message': 'id must be a string',
+    }
+    expect(issuesOf(Typeless, { id: 1 })).toStrictEqual([
+      { expected: 'string', code: 'invalid_type', path: ['id'], message: 'id must be a string' },
+    ])
+    expect(issuesOf(Typeless, 'x')).toStrictEqual([
+      {
+        expected: 'object',
+        code: 'invalid_type',
+        path: [],
+        message: 'Invalid input: expected object, received string',
+      },
+    ])
+  })
+
+  // The message stands for every failure of a property, as `x-patternProperties-message` and
+  // `x-allOf-message` stand for the schemas below them: a message the property has of its
+  // own is replaced.
+  it.concurrent('runtime: the message replaces the messages a property has of its own', () => {
+    const schema: Schema = {
+      type: 'object',
+      properties: {
+        email: {
+          type: 'string',
+          minLength: 5,
+          'x-error-message': 'email must be a string',
+          'x-minLength-message': 'email is too short',
+        },
+      },
+      'x-properties-message': 'the form has an invalid property',
+    }
+    expect(issuesOf(schema, { email: 1 })).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['email'],
+        message: 'the form has an invalid property',
+      },
+    ])
+    expect(issuesOf(schema, { email: 'a@b' })).toStrictEqual([
+      {
+        origin: 'string',
+        code: 'too_small',
+        minimum: 5,
+        inclusive: true,
+        path: ['email'],
+        message: 'the form has an invalid property',
+      },
+    ])
+  })
+
+  // The refinement of the outer object runs after the one of the inner object.
+  it.concurrent('runtime: below two objects that have one, the outer message is reported', () => {
+    expect(
+      issuesOf(
+        {
+          type: 'object',
+          properties: {
+            inner: {
+              type: 'object',
+              properties: { n: { type: 'number' } },
+              'x-properties-message': 'inner',
+            },
+          },
+          'x-properties-message': 'outer',
+        },
+        { inner: { n: 'x' } },
+      ),
+    ).toStrictEqual([
+      { expected: 'number', code: 'invalid_type', path: ['inner', 'n'], message: 'outer' },
+    ])
+  })
+
+  it.concurrent('runtime: the same under an asynchronous parse', async () => {
+    const result = await evaluated(zodToOpenAPI(Props)).safeParseAsync({ meta: { id: 1 } })
+    expect(result.error?.issues).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['meta', 'id'],
+        message: 'meta.id must be a string',
+      },
+    ])
+  })
+})

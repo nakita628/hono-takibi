@@ -75,6 +75,7 @@ z.string({ error: 'Name must be a string' })
 
 | Extension                        | Applies to             |
 | -------------------------------- | ---------------------- |
+| `x-properties-message`           | `properties`           |
 | `x-minProperties-message`        | `minProperties`        |
 | `x-maxProperties-message`        | `maxProperties`        |
 | `x-additionalProperties-message` | `additionalProperties` |
@@ -82,6 +83,8 @@ z.string({ error: 'Name must be a string' })
 | `x-patternProperties-message`    | `patternProperties`    |
 | `x-dependentRequired-message`    | `dependentRequired`    |
 | `x-dependentSchemas-message`     | `dependentSchemas`     |
+
+`x-properties-message` replaces the message of every issue a declared property raises, at any depth. The issue keeps its path and its code. The object itself keeps `x-error-message`, and a key that is absent keeps `x-required-message`. Zod runs nothing after a fraction for an integer, so the issues of such a value keep the messages they have.
 
 ### Combinators
 
@@ -103,13 +106,12 @@ z.string({ error: 'Name must be a string' })
 
 ### Typeless / Array Applicator
 
-| Extension                         | Applies to                      |
-| --------------------------------- | ------------------------------- |
-| `x-properties-message`            | `properties` (typeless schemas) |
-| `x-prefixItems-message`           | `prefixItems`                   |
-| `x-items-message`                 | `items`                         |
-| `x-unevaluatedProperties-message` | `unevaluatedProperties`         |
-| `x-unevaluatedItems-message`      | `unevaluatedItems`              |
+| Extension                         | Applies to              |
+| --------------------------------- | ----------------------- |
+| `x-prefixItems-message`           | `prefixItems`           |
+| `x-items-message`                 | `items`                 |
+| `x-unevaluatedProperties-message` | `unevaluatedProperties` |
+| `x-unevaluatedItems-message`      | `unevaluatedItems`      |
 
 ## Behavior extensions
 
