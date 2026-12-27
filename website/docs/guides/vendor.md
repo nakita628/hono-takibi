@@ -428,3 +428,36 @@ const CatSchema = z.object({ name: z.string() }).brand<'Cat'>().openapi('Cat')
 
 const DogSchema = z.object({ name: z.string() }).brand<'Dog'>().openapi('Dog')
 ```
+
+## Other extensions
+
+An extension that Hono Takibi does not read is written as it is: on a schema, a parameter, an operation and a response. The document the app serves has it, so a documentation tool reads what the source says, such as `x-internal` and `x-codeSamples`.
+
+```yaml
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      x-internal: true
+      x-codeSamples:
+        - lang: curl
+          source: curl https://example.com/users
+      responses:
+        '200':
+          description: OK
+          x-note: for the reader
+```
+
+```ts
+// Generated output
+export const getUsersRoute = createRoute({
+  method: 'get',
+  path: '/users',
+  operationId: 'getUsers',
+  responses: { 200: { description: 'OK', 'x-note': 'for the reader' } },
+  'x-internal': true,
+  'x-codeSamples': [{ lang: 'curl', source: 'curl https://example.com/users' }],
+})
+```
+
+`x-internal` asks a documentation tool to hide the operation. The route still answers.

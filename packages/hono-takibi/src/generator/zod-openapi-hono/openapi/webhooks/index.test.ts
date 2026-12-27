@@ -242,7 +242,8 @@ export const eventsPostWebhook={method:"post",path:"/events",responses:{200:{des
     )
   })
 
-  it.concurrent('drops x-* vendor extensions from the emitted webhook object', () => {
+  // #758: the operation of a webhook keeps its extensions too, as the operation of a path.
+  it.concurrent('keeps the specification extensions of an operation in the webhook (#758)', () => {
     const openapi = {
       paths: {},
       webhooks: {
@@ -257,7 +258,7 @@ export const eventsPostWebhook={method:"post",path:"/events",responses:{200:{des
       },
     } as unknown as OpenAPI
     expect(webhookCode(openapi)).toBe(
-      `export const evPostWebhook={method:"post",path:"/ev",operationId:"evPost",responses:{200:{description:"OK"}}}`,
+      `export const evPostWebhook={method:"post",path:"/ev",operationId:"evPost",responses:{200:{description:"OK"}},"x-deprecated-reason":"use v2","x-custom-meta":42}`,
     )
   })
 

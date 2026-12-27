@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: Extensions of an operation and of a response
+  version: 1.0.0
+  description: |
+    A Specification Extension (a key that starts with `x-`) on an operation or on a response is
+    written into the route, so the document the app serves has it (#758).
+
+paths:
+  /users:
+    get:
+      operationId: listUsers
+      summary: List users
+      x-internal: true
+      x-codeSamples:
+        - lang: curl
+          label: cURL
+          source: curl https://example.com/users
+      x-pagination: true
+      parameters:
+        - name: status
+          in: query
+          x-note: on the parameter
+          schema:
+            type: string
+            x-note: on the schema
+      responses:
+        '200':
+          description: The users
+          x-note: on the response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      summary: Get a user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /subscriptions:
+    post:
+      operationId: subscribe
+      x-rate-limit:
+        requests: 10
+        per: minute
+      x-empty: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+      responses:
+        '201':
+          description: Subscribed
+      callbacks:
+        onEvent:
+          '{$request.body#/url}':
+            post:
+              x-internal: true
+              responses:
+                '200':
+                  description: Received
+                  x-note: on the response of a callback
+
+webhooks:
+  userCreated:
+    post:
+      operationId: userCreated
+      x-internal: true
+      responses:
+        '200':
+          description: Received
+          x-note: on the response of a webhook
+
+components:
+  schemas:
+    User:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+
+  responses:
+    Problem:
+      description: A problem
+      x-note: on a component response
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              title:
+                type: string
