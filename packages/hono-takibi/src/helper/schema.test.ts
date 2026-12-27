@@ -418,14 +418,33 @@ describe('makeSchemaCode nested discriminated union', () => {
 })
 
 describe('makeTypeDefinition', () => {
-  // #353
-  it.concurrent('should type an int64 property of a circular schema as bigint', () => {
+  // #511: an int64 of a component is handed out as a number, which is what the type says
+  it.concurrent('should type an int64 property of a circular schema as number', () => {
     const schemas = {
       Comment: {
         type: 'object',
         required: ['id'],
         properties: {
           id: { type: 'integer', format: 'int64' },
+          replies: { type: 'array', items: { $ref: '#/components/schemas/Comment' } },
+        },
+      },
+    } as const
+    const analysis = analyzeCircularSchemas(schemas, ['Comment'])
+    const info = makeSchemaInfo('Comment', schemas.Comment, analysis)
+    expect(makeTypeDefinition(info, analysis.cyclicGroupPascal)).toBe(
+      'type CommentType={id:number;replies?:CommentType[]}',
+    )
+  })
+
+  // #353: an int64 that reads its own input (`x-coerce`) is `z.coerce.bigint()`, a bigint
+  it.concurrent('should type an int64 property with x-coerce of a circular schema as bigint', () => {
+    const schemas = {
+      Comment: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'integer', format: 'int64', 'x-coerce': true },
           replies: { type: 'array', items: { $ref: '#/components/schemas/Comment' } },
         },
       },

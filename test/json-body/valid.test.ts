@@ -1,11 +1,16 @@
 // A JSON body has types of its own, so nothing in it is read from text, with one exception.
-// JSON has no bigint: an int64 travels as a number, or as a string of digits when a number
-// would not hold it, and the generated schema hands the handler a bigint either way.
+// JSON has no bigint: an int64 travels as a number, or as a string of digits. The generated
+// schema validates it as a bigint either way, and hands the handler the number a JSON
+// document carries (#511): `c.json()` takes no bigint. A value a number does not hold, 2^53
+// and beyond, is rejected. An int64 that has to hold one reads its own input (`x-coerce`),
+// and stays a bigint.
 //
 // JSON ボディは自身で型を持つため、その中の値が文字列から読み取られることはない。ただし、
-// 例外が1つある。JSON には bigint がない。int64 は number として、あるいは number では
-// 保持できない場合は数字の文字列として運ばれる。生成されるスキーマは、どちらの場合も
-// ハンドラに bigint を渡す。
+// 例外が1つある。JSON には bigint がない。int64 は number として、あるいは数字の文字列として
+// 運ばれる。生成されるスキーマは、どちらの場合も bigint として検証し、JSON ドキュメントが
+// 運ぶ number をハンドラに渡す(#511)。`c.json()` は bigint を受け取らないためである。
+// number で保持できない値(2^53 以上)は拒否される。そうした値を保持する必要がある int64 は
+// 自分で入力を読み(`x-coerce`)、bigint のままである。
 //
 // How to read a test / テストの読み方:
 //   Every route answers the fields its handler received, by name, each described as
@@ -22,6 +27,7 @@
 // Routes / ルート:
 //   /numbers  int64 in each of its forms / 各形式の int64
 //   /types    type as a list of types / 型のリストとしての type
+//   /usage    int64 in a response / レスポンスの int64
 //
 // This file holds the requests that are accepted. Each answers 200, and the test asserts the
 // type and the value that reached the handler.
@@ -31,12 +37,13 @@
 // Contents / 目次:
 //   - int64: a number or a string of digits
 //   - types: a list of types
+//   - usage: an int64 in a response
 import { describe, expect, it } from 'vite-plus/test'
 
 import { app } from './app'
 
-// An int64 arrives as a bigint whichever way it was sent.
-// int64 は、どちらの形式で送信されても bigint として届く。
+// An int64 arrives as a number whichever way it was sent.
+// int64 は、どちらの形式で送信されても number として届く。
 describe('int64: a number or a string of digits', () => {
   // The way a client sends an int64 that a number holds.
   // number で保持できる int64 を、クライアントが送信する際の形式。
@@ -48,15 +55,13 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      id: { valueType: 'bigint', valueText: '5' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      id: { valueType: 'number', valueText: '5' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
-  // The way JSON.stringify writes a bigint that has a toJSON, and the only way to send every
-  // digit of a large one.
-  // toJSON を持つ bigint を JSON.stringify が書き出す際の形式であり、
-  // 大きな値のすべての桁を送信できる唯一の形式でもある。
+  // The way JSON.stringify writes a bigint that has a toJSON.
+  // toJSON を持つ bigint を JSON.stringify が書き出す際の形式である。
   it('id reads a string of digits', async () => {
     const res = await app.request('/numbers', {
       method: 'POST',
@@ -65,23 +70,38 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      id: { valueType: 'bigint', valueText: '5' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      id: { valueType: 'number', valueText: '5' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
-  // 9007199254740993 is 2^53 + 1. As a string of digits it arrives exact.
-  // 9007199254740993 は 2^53 + 1 である。数字の文字列であれば、正確に届く。
-  it('id keeps every digit of a value beyond 2^53', async () => {
+  // 9007199254740991 is 2^53 - 1, the largest integer a number holds exactly.
+  // 9007199254740991 は 2^53 - 1 であり、number が正確に保持できる最大の整数である。
+  it('id reads the largest value a number holds', async () => {
     const res = await app.request('/numbers', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{"id":"9007199254740993"}',
+      body: '{"id":"9007199254740991"}',
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      id: { valueType: 'bigint', valueText: '9007199254740993' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      id: { valueType: 'number', valueText: '9007199254740991' },
+      cursor: { valueType: 'number', valueText: '0' },
+    })
+  })
+
+  // The same value, as a JSON number.
+  // 同じ値を、JSON の number として送信している。
+  it('id reads the largest value a number holds, sent as a number', async () => {
+    const res = await app.request('/numbers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"id":9007199254740991}',
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toStrictEqual({
+      id: { valueType: 'number', valueText: '9007199254740991' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -95,8 +115,8 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      id: { valueType: 'bigint', valueText: '-5' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      id: { valueType: 'number', valueText: '-5' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -110,8 +130,8 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      unsigned: { valueType: 'bigint', valueText: '5' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      unsigned: { valueType: 'number', valueText: '5' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -125,8 +145,8 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      ranged: { valueType: 'bigint', valueText: '1' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      ranged: { valueType: 'number', valueText: '1' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -140,13 +160,15 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      ranged: { valueType: 'bigint', valueText: '100' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      ranged: { valueType: 'number', valueText: '100' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
-  // level is an int64 enum of 1 and 2. Its members are bigints, like the value.
-  // level は 1 と 2 の int64 enum である。メンバーは、値と同じく bigint である。
+  // excluded is an int64 with not: { enum: [0, 2] }. What it excludes is compared with the
+  // number the handler receives.
+  // excluded は not: { enum: [0, 2] } の int64 である。除外される値は、ハンドラが受け取る
+  // number と比較される。
   it('excluded accepts an allowed int64', async () => {
     const res = await app.request('/numbers', {
       method: 'POST',
@@ -155,11 +177,13 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      excluded: { valueType: 'bigint', valueText: '3' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      excluded: { valueType: 'number', valueText: '3' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
+  // level is an int64 enum of 1 and 2. Its members arrive as numbers, like the value.
+  // level は 1 と 2 の int64 enum である。メンバーは、値と同じく number として届く。
   it('level reads a member of an int64 enum', async () => {
     const res = await app.request('/numbers', {
       method: 'POST',
@@ -168,8 +192,8 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      level: { valueType: 'bigint', valueText: '1' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      level: { valueType: 'number', valueText: '1' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -183,8 +207,8 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      level: { valueType: 'bigint', valueText: '2' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      level: { valueType: 'number', valueText: '2' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -198,8 +222,8 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      version: { valueType: 'bigint', valueText: '5' },
-      cursor: { valueType: 'bigint', valueText: '0' },
+      version: { valueType: 'number', valueText: '5' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -213,13 +237,13 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      cursor: { valueType: 'bigint', valueText: '7' },
+      cursor: { valueType: 'number', valueText: '7' },
     })
   })
 
-  // The default is a bigint too.
-  // デフォルト値も bigint である。
-  it('cursor falls back to its default as a bigint', async () => {
+  // The default is a number too.
+  // デフォルト値も number である。
+  it('cursor falls back to its default as a number', async () => {
     const res = await app.request('/numbers', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -227,7 +251,7 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      cursor: { valueType: 'bigint', valueText: '0' },
+      cursor: { valueType: 'number', valueText: '0' },
     })
   })
 
@@ -241,7 +265,7 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      cursor: { valueType: 'bigint', valueText: '0' },
+      cursor: { valueType: 'number', valueText: '0' },
       maybe: { valueType: 'null', valueText: 'null' },
     })
   })
@@ -256,8 +280,8 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      cursor: { valueType: 'bigint', valueText: '0' },
-      maybe: { valueType: 'bigint', valueText: '5' },
+      cursor: { valueType: 'number', valueText: '0' },
+      maybe: { valueType: 'number', valueText: '5' },
     })
   })
 
@@ -271,10 +295,10 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      cursor: { valueType: 'bigint', valueText: '0' },
+      cursor: { valueType: 'number', valueText: '0' },
       ids: [
-        { valueType: 'bigint', valueText: '1' },
-        { valueType: 'bigint', valueText: '2' },
+        { valueType: 'number', valueText: '1' },
+        { valueType: 'number', valueText: '2' },
       ],
     })
   })
@@ -289,8 +313,40 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      cursor: { valueType: 'bigint', valueText: '0' },
-      ref: { valueType: 'bigint', valueText: '5' },
+      cursor: { valueType: 'number', valueText: '0' },
+      ref: { valueType: 'number', valueText: '5' },
+    })
+  })
+
+  // exact is an int64 with x-coerce: it reads its own input, and stays a bigint.
+  // 9007199254740993 is 2^53 + 1: as a string of digits it arrives exact.
+  // exact は x-coerce を持つ int64 である。自分で入力を読み、bigint のままである。
+  // 9007199254740993 は 2^53 + 1 であり、数字の文字列であれば正確に届く。
+  it('exact keeps every digit of a value beyond 2^53', async () => {
+    const res = await app.request('/numbers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"exact":"9007199254740993"}',
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toStrictEqual({
+      cursor: { valueType: 'number', valueText: '0' },
+      exact: { valueType: 'bigint', valueText: '9007199254740993' },
+    })
+  })
+
+  // A number is read as well.
+  // number も読み取られる。
+  it('exact reads a JSON number as a bigint', async () => {
+    const res = await app.request('/numbers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"exact":5}',
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toStrictEqual({
+      cursor: { valueType: 'number', valueText: '0' },
+      exact: { valueType: 'bigint', valueText: '5' },
     })
   })
 
@@ -304,7 +360,7 @@ describe('int64: a number or a string of digits', () => {
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      cursor: { valueType: 'bigint', valueText: '0' },
+      cursor: { valueType: 'number', valueText: '0' },
       small: { valueType: 'number', valueText: '5' },
     })
   })
@@ -481,5 +537,29 @@ describe('types: a list of types', () => {
     expect(await res.json()).toStrictEqual({
       inherited: { valueType: 'object', valueText: '{"name":"a"}' },
     })
+  })
+})
+
+// An int64 of a response is typed as the number `c.json()` takes (#511). The answer is read
+// as text: its int64 is a JSON number, not a string of digits.
+// レスポンスの int64 は、`c.json()` が受け取る number として型付けされる(#511)。応答は文字列
+// として読む。int64 は JSON の number であり、数字の文字列ではない。
+describe('usage: an int64 in a response', () => {
+  // The handler returns { total: 1 }.
+  // ハンドラは { total: 1 } を返す。
+  it('answers the numbers a handler returns', async () => {
+    const res = await app.request('/usage/numbers')
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('{"total":1}')
+  })
+
+  // The handler holds { total: 12345678901n, value: 7n }, and returns what the schema of the
+  // response makes of it.
+  // ハンドラは { total: 12345678901n, value: 7n } を保持しており、レスポンスのスキーマが
+  // それを変換した値を返す。
+  it('answers what the schema makes of the bigints a handler holds', async () => {
+    const res = await app.request('/usage/parsed')
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('{"total":12345678901,"value":7}')
   })
 })

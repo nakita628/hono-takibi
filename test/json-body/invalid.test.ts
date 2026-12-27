@@ -1,11 +1,16 @@
 // A JSON body has types of its own, so nothing in it is read from text, with one exception.
-// JSON has no bigint: an int64 travels as a number, or as a string of digits when a number
-// would not hold it, and the generated schema hands the handler a bigint either way.
+// JSON has no bigint: an int64 travels as a number, or as a string of digits. The generated
+// schema validates it as a bigint either way, and hands the handler the number a JSON
+// document carries (#511): `c.json()` takes no bigint. A value a number does not hold, 2^53
+// and beyond, is rejected. An int64 that has to hold one reads its own input (`x-coerce`),
+// and stays a bigint.
 //
 // JSON ボディは自身で型を持つため、その中の値が文字列から読み取られることはない。ただし、
-// 例外が1つある。JSON には bigint がない。int64 は number として、あるいは number では
-// 保持できない場合は数字の文字列として運ばれる。生成されるスキーマは、どちらの場合も
-// ハンドラに bigint を渡す。
+// 例外が1つある。JSON には bigint がない。int64 は number として、あるいは数字の文字列として
+// 運ばれる。生成されるスキーマは、どちらの場合も bigint として検証し、JSON ドキュメントが
+// 運ぶ number をハンドラに渡す(#511)。`c.json()` は bigint を受け取らないためである。
+// number で保持できない値(2^53 以上)は拒否される。そうした値を保持する必要がある int64 は
+// 自分で入力を読み(`x-coerce`)、bigint のままである。
 //
 // How to read a test / テストの読み方:
 //   Every route answers the fields its handler received, by name, each described as
@@ -22,6 +27,7 @@
 // Routes / ルート:
 //   /numbers  int64 in each of its forms / 各形式の int64
 //   /types    type as a list of types / 型のリストとしての type
+//   /usage    int64 in a response / レスポンスの int64
 //
 // This file holds the requests that are rejected. Each answers 422, and the test asserts the
 // path of every issue.
@@ -35,8 +41,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { app } from './app'
 
-// What is not a whole number, or not one that arrived with every digit, is rejected.
-// 整数でない値や、すべての桁を保ったまま届いていない値は、拒否される。
+// What is not a whole number, not one that arrived with every digit, or not one a number
+// holds, is rejected.
+// 整数でない値、すべての桁を保ったまま届いていない値、number で保持できない値は、
+// 拒否される。
 describe('int64: rejected values', () => {
   it('excluded rejects a forbidden int64 sent as a number', async () => {
     const res = await app.request('/numbers', {
@@ -59,14 +67,40 @@ describe('int64: rejected values', () => {
   })
 
   // 9007199254740993 cannot be held by a JSON number: it has lost its last digit before the
-  // schema sees it. It has to be sent as a string of digits.
+  // schema sees it.
   // 9007199254740993 は、JSON の number では保持できない。スキーマに届く前に、
-  // 最後の桁が失われている。数字の文字列として送信する必要がある。
+  // 最後の桁が失われている。
   it('id rejects a number beyond 2^53', async () => {
     const res = await app.request('/numbers', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{"id":9007199254740993}',
+    })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toStrictEqual({ issues: ['id'] })
+  })
+
+  // As a string of digits it is an int64, with every digit. The handler is handed a number,
+  // which does not hold it: it is rejected instead of rounded to a neighbouring value.
+  // 数字の文字列であれば、すべての桁を保った int64 である。しかしハンドラに渡すのは number
+  // であり、number はこの値を保持できない。近い値に丸めるのではなく、拒否する。
+  it('id rejects a string of digits beyond 2^53', async () => {
+    const res = await app.request('/numbers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"id":"9007199254740993"}',
+    })
+    expect(res.status).toBe(422)
+    expect(await res.json()).toStrictEqual({ issues: ['id'] })
+  })
+
+  // The same below zero: -9007199254740993 is -(2^53 + 1).
+  // 負の側も同じである。-9007199254740993 は -(2^53 + 1) である。
+  it('id rejects a negative string of digits beyond 2^53', async () => {
+    const res = await app.request('/numbers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"id":"-9007199254740993"}',
     })
     expect(res.status).toBe(422)
     expect(await res.json()).toStrictEqual({ issues: ['id'] })

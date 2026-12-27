@@ -13,7 +13,14 @@ import { bigintLiteral, normalizeTypes } from '../utils/index.js'
 // oxlint-disable-next-line import/no-cycle -- zodToOpenAPI and the openapi code helpers compose in both directions
 import { makeExamples } from './openapi.js'
 import { regexLiteral } from './regex.js'
-import { WIRE_EMPTY, WIRE_INHERITED, WIRE_NULL, resolveSchemaRef, wireStyle } from './wire.js'
+import {
+  JSON_NUMBER,
+  WIRE_EMPTY,
+  WIRE_INHERITED,
+  WIRE_NULL,
+  resolveSchemaRef,
+  wireStyle,
+} from './wire.js'
 import { parsesAsync } from './zod.js'
 
 /**
@@ -844,56 +851,78 @@ export function schemaList(list: readonly Schema[], schemas?: { readonly [k: str
  * What a value is read by: the schema itself, the component a reference names, the members
  * of its `allOf`, and the branch of a `oneOf` / `anyOf` that takes the value. A schema with a
  * user chain hands out what the chain does, which nothing here can tell, so it reads nothing.
+ * `inline` says that the reader is written in the schema itself, not in a component the
+ * schema names: a component is emitted for a JSON document, whoever names it.
  */
 function readersOf(
   schema: Schema,
   value: unknown,
   schemas: { readonly [k: string]: Schema } | undefined,
   reading: ReadonlySet<string> = new Set(),
-): readonly Schema[] {
+  inline = true,
+): readonly { readonly reader: Schema; readonly inline: boolean }[] {
   if (!hasNoUserChain(schema)) return []
   if (schema.$ref !== undefined && schema.$ref !== null) {
     const target = reading.has(schema.$ref) ? undefined : resolveSchemaRef(schema.$ref, schemas)
     if (target === undefined) return []
     const { $ref: _ref, ...beside } = schema
-    return readersOf({ ...target, ...beside }, value, schemas, new Set([...reading, schema.$ref]))
+    return readersOf(
+      { ...target, ...beside },
+      value,
+      schemas,
+      new Set([...reading, schema.$ref]),
+      false,
+    )
   }
   const branch = (schema.oneOf ?? schema.anyOf)?.find(
     (candidate) => conformDefault(candidate, value, schemas, reading).ok,
   )
   return [
-    schema,
-    ...(schema.allOf ?? []).flatMap((member) => readersOf(member, value, schemas, reading)),
-    ...(branch === undefined ? [] : readersOf(branch, value, schemas, reading)),
+    { reader: schema, inline },
+    ...(schema.allOf ?? []).flatMap((member) => readersOf(member, value, schemas, reading, inline)),
+    ...(branch === undefined ? [] : readersOf(branch, value, schemas, reading, inline)),
   ]
 }
 
 /**
  * A value as the literal of its schema, at every level (#491). JSON has one kind of number,
- * and an `int64` / `uint64` / `bigint` integer is emitted as a bigint, so a number such a
- * schema reads is written as one — `{"n":1n}`, `[1n,2n]` — wherever it stands in an object or
- * an array; a `date` is written as the `Date` it names. Everything else is its JSON. `bigint`
- * says whether the literal holds a bigint, which no document can.
+ * and an `int64` / `uint64` / `bigint` integer that holds a bigint takes a number as one —
+ * `{"n":1n}`, `[1n,2n]` — wherever it stands in an object or an array; a `date` is written as
+ * the `Date` it names. Everything else is its JSON. `bigint` says whether the literal holds a
+ * bigint, which no document can.
+ *
+ * `holds` says where such an integer holds a bigint. What a JSON document carries is handed
+ * out as a number (#511), so it holds one in two places alone: where the schema reads text
+ * (a parameter, a field of a form), and in front of the step that hands the number out —
+ * `own`, for the schema itself, `nested` for what stands in its properties and items. An
+ * integer with `x-coerce` holds a bigint wherever it stands, and a component none: it is
+ * emitted for a JSON document, whoever names it.
  */
 export function valueLiteral(
   schema: Schema,
   value: unknown,
   schemas?: { readonly [k: string]: Schema },
+  holds?: { readonly own: boolean; readonly nested: boolean },
 ): { readonly code: string; readonly bigint: boolean } {
   if (value === undefined) return { code: 'undefined', bigint: false }
   if (value === null || typeof value === 'boolean') {
     return { code: JSON.stringify(value), bigint: false }
   }
-  const readers = readersOf(schema, value, schemas)
+  const read = readersOf(schema, value, schemas)
+  const readers = read.map(({ reader }) => reader)
+  const within = { own: holds?.nested === true, nested: holds?.nested === true }
   if (typeof value === 'number') {
     // Only an integer of a 64-bit format is emitted as a bigint (`z.int64()`); a
     // `type: number` with `format: int64` is `z.number()`, and takes a number (#412).
     const format = Number.isInteger(value)
-      ? readers.find(
-          (reader) =>
+      ? read.find(
+          ({ reader, inline }) =>
             normalizeTypes(reader.type).includes('integer') &&
-            (reader.format === 'int64' || reader.format === 'uint64' || reader.format === 'bigint'),
-        )?.format
+            (reader.format === 'int64' ||
+              reader.format === 'uint64' ||
+              reader.format === 'bigint') &&
+            (reader['x-coerce'] === true || (inline && holds?.own === true)),
+        )?.reader.format
       : undefined
     if (format === undefined || format === null) return { code: `${value}`, bigint: false }
     return {
@@ -918,8 +947,8 @@ export function valueLiteral(
       )
     const members = value.map((member: unknown) =>
       items === undefined || items === null || typeof items === 'boolean' || isSchemaArray(items)
-        ? valueLiteral({}, member, schemas)
-        : valueLiteral(items, member, schemas),
+        ? valueLiteral({}, member, schemas, within)
+        : valueLiteral(items, member, schemas, within),
     )
     return {
       code: `[${members.map((member) => member.code).join(',')}]`,
@@ -936,7 +965,7 @@ export function valueLiteral(
       const property =
         readers.map((reader) => reader.properties?.[key]).find((sub) => sub !== undefined) ??
         (typeof additional === 'object' ? additional : undefined)
-      const literal = valueLiteral(property ?? {}, member, schemas)
+      const literal = valueLiteral(property ?? {}, member, schemas, within)
       return [{ code: `${JSON.stringify(key)}:${literal.code}`, bigint: literal.bigint }]
     })
     return {
@@ -969,6 +998,16 @@ export function wrap(
     inheritedAbsent?: boolean
     /** The text `null` is read as the value, before or after it is read as text. @internal */
     nullRead?: 'first' | 'last'
+    /**
+     * The value is read from text — a parameter, a field of a form — where an int64 holds a
+     * bigint (see `valueLiteral`). @internal
+     */
+    text?: boolean
+    /**
+     * The schema of the number an int64 out of a JSON document is handed out as (#511): the
+     * chain ends in a pipe into it. @internal
+     */
+    handOut?: string
     /** The component schemas, which a default on a reference is read against. @internal */
     schemas?: { readonly [k: string]: Schema }
   },
@@ -978,7 +1017,13 @@ export function wrap(
     : schema.type !== undefined && schema.type !== null
       ? [schema.type]
       : []
-  const formatLiteral = (v: unknown): string => {
+  // Where an int64 holds a bigint (see `valueLiteral`): wherever the value is read from
+  // text, and in the chain of a schema that hands a number out, whose literals stand in
+  // front of that step. Around the chain the number has been handed out.
+  const isText = options?.text === true
+  const inChain = { own: isText || options?.handOut !== undefined, nested: isText }
+  const aroundChain = { own: isText, nested: isText }
+  const formatLiteral = (v: unknown, holds = inChain): string => {
     // JSON.stringify(undefined) returns the string "undefined" — emit the
     // JS token explicitly so `.prefault(undefined)` reads unambiguously.
     if (v === undefined) {
@@ -988,9 +1033,9 @@ export function wrap(
       return `${v}`
     }
     if (typeof v === 'number') {
-      // A bigint where the schema that reads the number is an integer of a 64-bit format,
-      // be it this one, the target of its `$ref` or a member of its `allOf` (#600).
-      return valueLiteral(schema, v, options?.schemas).code
+      // A bigint where the schema that reads the number is an integer of a 64-bit format
+      // that holds one, be it this schema or a member of its `allOf` (#600).
+      return valueLiteral(schema, v, options?.schemas, holds).code
     }
     if (schema.type === 'date' && typeof v === 'string') {
       return `new Date(${JSON.stringify(v)})`
@@ -1011,9 +1056,9 @@ export function wrap(
       return v
     }
     // An object or an array is written member by member, each as the literal of its own
-    // schema: a number an int64 member reads is a bigint there too (#491).
+    // schema: a number an int64 member reads from text is a bigint there too (#491).
     if (Array.isArray(v) || isRecord(v)) {
-      return valueLiteral(schema, v, options?.schemas).code
+      return valueLiteral(schema, v, options?.schemas, holds).code
     }
     return JSON.stringify(v)
   }
@@ -1050,7 +1095,7 @@ export function wrap(
   const documentedDefault = defaultValue === undefined ? schema['x-prefault'] : defaultValue
   const statedDefault =
     documentedDefault !== undefined &&
-    valueLiteral(schema, documentedDefault, options?.schemas).bigint
+    valueLiteral(schema, documentedDefault, options?.schemas, inChain).bigint
       ? documentedDefault
       : undefined
   // A schema that declares `null` nowhere but in `default: null` (a `oneOf`, a reference, a
@@ -1129,7 +1174,15 @@ export function wrap(
           : `${pf}.catch(${formatLiteral(schema['x-catch'])})`
     const fr = schema['x-readonly'] === true ? `${caught}.readonly()` : caught
     const refineChain = `${fr}${schema['x-refine'] ?? ''}`
-    const superRefineChain = `${refineChain}${schema['x-superRefine'] ?? ''}`
+    const refined = `${refineChain}${schema['x-superRefine'] ?? ''}`
+    // An int64 out of a JSON document is validated as the bigint it was read as, by
+    // everything above, and handed out as the number the document carries (#511). The pipe
+    // refuses what a number does not hold, 2^53 and beyond, which the transform alone
+    // would round to a neighbouring value.
+    const superRefineChain =
+      options?.handOut === undefined
+        ? refined
+        : `${refined}.transform(${JSON_NUMBER}).pipe(${options.handOut}${isNullable ? '.nullable()' : ''})`
     // Precedence (outermost wins): x-preprocess > x-transform > x-pipe > x-codec.
     const preprocess = schema['x-preprocess']
     const transform = schema['x-transform']
@@ -1162,7 +1215,7 @@ export function wrap(
     const read = (inner: string) =>
       absentReaders.reduceRight((inside, reader) => `z.preprocess(${reader},${inside})`, inner)
     if (defaultValue !== undefined) {
-      return `${read(chain)}.default(${formatLiteral(defaultValue)})`
+      return `${read(chain)}.default(${formatLiteral(defaultValue, aroundChain)})`
     }
     const isRequired =
       parameter === undefined ? options?.isOptional !== true : parameter.required === true

@@ -1,17 +1,24 @@
 # A JSON body has types of its own, so nothing in it is read from text — with one
-# exception. JSON has no bigint: an int64 travels as a number, or as a string of digits when
-# a number would not hold it, and the generated schema hands the handler a bigint either way.
+# exception. JSON has no bigint: an int64 travels as a number, or as a string of digits.
+# The generated schema validates it as a bigint either way, and hands the handler the
+# number a JSON document carries (#511): `c.json()` takes no bigint. A value a number does
+# not hold, 2^53 and beyond, is rejected. An int64 that has to hold one reads its own input
+# (`x-coerce`), and stays a bigint.
 #
 # `/numbers`  int64 in each of its forms, beside an int32 that stays a number.
 # `/types`    `type` as a list of types.
+# `/usage`    int64 in a response.
 #
 # JSON ボディは自身で型を持つため、その中の値が文字列から読み取られることはない。ただし、
-# 例外が1つある。JSON には bigint がない。int64 は number として、あるいは number では
-# 保持できない場合は数字の文字列として運ばれる。生成されるスキーマは、どちらの場合も
-# ハンドラに bigint を渡す。
+# 例外が1つある。JSON には bigint がない。int64 は number として、あるいは数字の文字列として
+# 運ばれる。生成されるスキーマは、どちらの場合も bigint として検証し、JSON ドキュメントが
+# 運ぶ number をハンドラに渡す(#511)。`c.json()` は bigint を受け取らないためである。
+# number で保持できない値(2^53 以上)は拒否される。そうした値を保持する必要がある int64 は
+# 自分で入力を読み(`x-coerce`)、bigint のままである。
 #
 # `/numbers`  各形式の int64。number のままである int32 と並べている。
 # `/types`    型のリストとしての `type`。
+# `/usage`    レスポンスの int64。
 openapi: 3.1.0
 info:
   title: JSON Body Matrix
@@ -38,6 +45,9 @@ paths:
                 ids: { type: array, items: { type: integer, format: int64 } }
                 small: { type: integer, format: int32 }
                 ref: { $ref: '#/components/schemas/Id' }
+                # An int64 that reads its own input stays a bigint, and holds every digit.
+                # 自分で入力を読む int64 は bigint のままであり、すべての桁を保持する。
+                exact: { type: integer, format: int64, x-coerce: true }
       responses:
         '200': { $ref: '#/components/responses/Fields' }
   /types:
@@ -75,13 +85,42 @@ paths:
                   additionalProperties: { type: integer }
       responses:
         '200': { $ref: '#/components/responses/Fields' }
+  # The response of #511: a required int64 and an optional one. A response is typed by what
+  # its schema hands out, and `c.json()` takes no bigint: with a bigint there a handler could
+  # answer no value at all. One handler answers numbers of its own, the other holds bigints
+  # and answers what the schema makes of them.
+  # #511 のレスポンス。必須の int64 と任意の int64 を持つ。レスポンスの型はスキーマが渡す値で
+  # 決まり、`c.json()` は bigint を受け取らない。そこが bigint だと、ハンドラはどんな値も
+  # 返せなかった。一方のハンドラは自前の number を返し、もう一方は bigint を保持していて、
+  # スキーマがそれを変換した値を返す。
+  /usage/numbers:
+    get:
+      operationId: usageNumbers
+      responses:
+        '200': { $ref: '#/components/responses/Usage' }
+  /usage/parsed:
+    get:
+      operationId: usageParsed
+      responses:
+        '200': { $ref: '#/components/responses/Usage' }
 components:
   schemas:
     Id:
       type: integer
       format: int64
       minimum: 0
+    Usage:
+      type: object
+      required: [total]
+      properties:
+        total: { type: integer, format: int64, minimum: 0 }
+        value: { type: integer, format: int64 }
   responses:
+    Usage:
+      description: An int64 as the number a JSON document carries.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Usage' }
     Fields:
       description: Every validated field, by name, as the runtime typeof and the text of its value.
       content:

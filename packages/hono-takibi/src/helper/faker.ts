@@ -37,10 +37,10 @@ const FORMAT_TO_FAKER: { [k: string]: string } = {
   binary: 'new File([faker.string.alphanumeric(100)], faker.system.fileName())',
   byte: 'btoa(faker.string.alphanumeric(10))',
   int32: 'faker.number.int({ min: -2147483648, max: 2147483647 })',
-  int64: 'faker.number.bigInt({ min: 0n, max: 9007199254740991n })',
+  int64: 'faker.number.int({ min: 0, max: 9007199254740991 })',
   uint32: 'faker.number.int({ min: 0, max: 4294967295 })',
-  uint64: 'faker.number.bigInt({ min: 0n, max: 9007199254740991n })',
-  bigint: 'faker.number.bigInt({ min: 0n, max: 9007199254740991n })',
+  uint64: 'faker.number.int({ min: 0, max: 9007199254740991 })',
+  bigint: 'faker.number.int({ min: 0, max: 9007199254740991 })',
   float: 'faker.number.float({ min: 0, max: 1000, fractionDigits: 2 })',
   double: 'faker.number.float({ min: 0, max: 1000000, fractionDigits: 4 })',
   // The string formats the zod generator validates (`generator/zod-to-openapi/z/string.ts`),
@@ -137,11 +137,11 @@ const TYPE_PRIORITY = ['string', 'number', 'integer', 'boolean', 'array', 'objec
 // the route's own response schema (a string `status` on an `integer` field).
 // The value is read off the expression's head (a template literal starts with
 // a backtick, so it stays a string). An untyped schema accepts any hint;
-// `number` also accepts an integer, and `integer` a bigint (`z.int64()`).
+// `number` also accepts an integer.
 function isHintCompatible(type: Type | undefined, expr: string) {
   if (type === undefined) return true
   const isInt = expr.startsWith('faker.number.int(')
-  if (type === 'integer') return isInt || expr.startsWith('faker.number.bigInt(')
+  if (type === 'integer') return isInt
   if (type === 'number') return isInt || expr.startsWith('faker.number.float(')
   if (type === 'string') return !expr.startsWith('faker.number.')
   return false
@@ -338,6 +338,23 @@ function schemaExample(schema: Schema): unknown {
   return Array.isArray(schema.examples) ? schema.examples[0] : undefined
 }
 
+// Whether the format is one an integer is validated as a bigint with: one of 64 bits, or
+// `bigint` itself.
+function hasBigintFormat(schema: Schema) {
+  return schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint'
+}
+
+// An integer of a 64-bit format that reads its own input (`x-coerce`) is a bigint in the
+// generated schema. Any other is handed out as the number a JSON document carries (#511),
+// and its mock is that number.
+function isBigintInteger(schema: Schema) {
+  return (
+    schema['x-coerce'] === true &&
+    normalizeTypes(schema.type).includes('integer') &&
+    hasBigintFormat(schema)
+  )
+}
+
 // Renders a scalar example as code, or `undefined` when it cannot stand in for
 // the schema's type. Object and array examples are not used as a whole: their
 // literal would widen enum members to `string` and cannot express `bigint`, so
@@ -372,10 +389,13 @@ function makeExampleLiteral(schema: Schema) {
     return `${JSON.stringify(example)}${asConst}`
   }
   if (typeof example === 'number') {
-    const isBigint =
-      types.includes('integer') &&
-      (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint')
-    if (isBigint) return Number.isInteger(example) ? `${BigInt(example)}n` : undefined
+    if (isBigintInteger(schema)) {
+      return Number.isInteger(example) ? `${BigInt(example)}n` : undefined
+    }
+    // An int64 beyond 2^53 is no value of the number it is handed out as.
+    if (types.includes('integer') && hasBigintFormat(schema) && !Number.isSafeInteger(example)) {
+      return undefined
+    }
     if (!(isAccepted('number') || isAccepted('integer'))) return undefined
     if (!(isAccepted('number') || Number.isInteger(example))) return undefined
     return `${JSON.stringify(example)}${asConst}`
@@ -470,10 +490,7 @@ function numericFaker(
   schema: Schema,
   range: { readonly min?: number; readonly max?: number; readonly multipleOf?: number },
 ) {
-  if (
-    schema.type === 'integer' &&
-    (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint')
-  ) {
+  if (isBigintInteger(schema)) {
     const { min, max } = closedRange(
       {
         ...(range.min !== undefined ? { min: Math.ceil(range.min) } : {}),
@@ -485,14 +502,20 @@ function numericFaker(
     return `faker.number.bigInt({ min: ${min}n, max: ${max}n })`
   }
   if (schema.type === 'integer') {
+    // An int64, a uint64 or a bigint.
+    const isInt64 = hasBigintFormat(schema)
     const { min, max } = closedRange(
       range,
-      schema.format === 'int32' ? -2_147_483_648 : 1,
-      schema.format === 'int32' ? 2_147_483_647 : 1000,
+      schema.format === 'int32' ? -2_147_483_648 : isInt64 ? 0 : 1,
+      schema.format === 'int32' ? 2_147_483_647 : isInt64 ? Number.MAX_SAFE_INTEGER : 1000,
     )
+    // An int64 is handed out as a number (#511), which holds no integer beyond 2^53: a
+    // bound past it is brought back to the last one a number holds.
+    const held = (bound: number) =>
+      isInt64 ? Math.min(Math.max(bound, Number.MIN_SAFE_INTEGER), Number.MAX_SAFE_INTEGER) : bound
     const parts = [
-      `min: ${min}`,
-      `max: ${max}`,
+      `min: ${held(min)}`,
+      `max: ${held(max)}`,
       ...(range.multipleOf !== undefined ? [`multipleOf: ${range.multipleOf}`] : []),
     ]
     return `faker.number.int({ ${parts.join(', ')} })`
@@ -1025,7 +1048,11 @@ function schemaValue(
   // values satisfy the schema's bounds (minimum/maximum/exclusive*/multipleOf).
   // Type arrays were narrowed to a single member above.
   const type = typeof schema.type === 'string' ? schema.type : undefined
-  if ((type === 'integer' || type === 'number') && hasNumericConstraint(schema)) {
+  // So does a bigint: the hint of its format is a number, which is what any other int64 is.
+  if (
+    (type === 'integer' || type === 'number') &&
+    (hasNumericConstraint(schema) || isBigintInteger(schema))
+  ) {
     return numericFaker(schema, numericRange(schema, type === 'integer'))
   }
   if (type === 'string' && schema.contentEncoding === 'base64') {
@@ -1037,8 +1064,13 @@ function schemaValue(
     type === 'string' || type === undefined
       ? (makeVendorFormat(schema) ?? makeBoundedFormat(schema))
       : undefined
+  // A 64-bit format is the hint of an integer: `type: number` beside it is `z.number()`
+  // (#412), and is mocked as any other number.
   const formatHint =
-    boundedHint ?? (schema.format ? lookup(FORMAT_TO_FAKER, schema.format) : undefined)
+    boundedHint ??
+    (schema.format && !(type === 'number' && hasBigintFormat(schema))
+      ? lookup(FORMAT_TO_FAKER, schema.format)
+      : undefined)
   if (formatHint !== undefined && formatHint !== '' && isHintCompatible(type, formatHint)) {
     return formatHint
   }

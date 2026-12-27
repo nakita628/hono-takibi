@@ -176,6 +176,8 @@ const OrderSchema = z
               : val,
         z.int64(),
       )
+      .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+      .pipe(z.int())
       .exactOptional()
       .openapi({ type: 'integer', format: 'int64', example: 10 }),
     petId: z
@@ -188,6 +190,8 @@ const OrderSchema = z
               : val,
         z.int64(),
       )
+      .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+      .pipe(z.int())
       .exactOptional()
       .openapi({ type: 'integer', format: 'int64', example: 198772 }),
     quantity: z.int32().exactOptional().openapi({ type: 'integer', format: 'int32', example: 7 }),
@@ -210,6 +214,8 @@ const CategorySchema = z
               : val,
         z.int64(),
       )
+      .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+      .pipe(z.int())
       .exactOptional()
       .openapi({ type: 'integer', format: 'int64', example: 1 }),
     name: z.string().exactOptional().openapi({ example: 'Dogs' }),
@@ -229,6 +235,8 @@ const UserSchema = z
               : val,
         z.int64(),
       )
+      .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+      .pipe(z.int())
       .exactOptional()
       .openapi({ type: 'integer', format: 'int64', example: 10 }),
     username: z.string().exactOptional().openapi({ example: 'theUser' }),
@@ -254,6 +262,8 @@ const TagSchema = z
               : val,
         z.int64(),
       )
+      .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+      .pipe(z.int())
       .exactOptional()
       .openapi({ type: 'integer', format: 'int64' }),
     name: z.string().exactOptional(),
@@ -273,6 +283,8 @@ const PetSchema = z
               : val,
         z.int64(),
       )
+      .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+      .pipe(z.int())
       .exactOptional()
       .openapi({ type: 'integer', format: 'int64', example: 10 }),
     name: z.string().openapi({ example: 'doggie' }),

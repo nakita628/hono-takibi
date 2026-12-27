@@ -83,18 +83,20 @@ describe('makeTypeString', () => {
     })
   })
 
-  // #353: `z.int64()` / `z.uint64()` / `z.bigint()` output a bigint
+  // #511: an int64 / uint64 / bigint out of a JSON document is handed out as a number.
+  // #353: it is a bigint where the schema reads its own input (`x-coerce`), as
+  // `z.coerce.bigint()` outputs one.
   describe('bigint formats', () => {
-    it('should type int64 as bigint', () => {
-      expect(makeTypeString({ type: 'integer', format: 'int64' }, 'Test')).toBe('bigint')
+    it('should type int64 as number', () => {
+      expect(makeTypeString({ type: 'integer', format: 'int64' }, 'Test')).toBe('number')
     })
 
-    it('should type uint64 as bigint', () => {
-      expect(makeTypeString({ type: 'integer', format: 'uint64' }, 'Test')).toBe('bigint')
+    it('should type uint64 as number', () => {
+      expect(makeTypeString({ type: 'integer', format: 'uint64' }, 'Test')).toBe('number')
     })
 
-    it('should type format bigint as bigint', () => {
-      expect(makeTypeString({ type: 'integer', format: 'bigint' }, 'Test')).toBe('bigint')
+    it('should type format bigint as number', () => {
+      expect(makeTypeString({ type: 'integer', format: 'bigint' }, 'Test')).toBe('number')
     })
 
     it('should keep int32 and a plain integer as number', () => {
@@ -102,10 +104,23 @@ describe('makeTypeString', () => {
       expect(makeTypeString({ type: 'integer' }, 'Test')).toBe('number')
     })
 
-    it('should type a nullable int64 as (bigint|null)', () => {
+    it('should type a nullable int64 as (number|null)', () => {
       expect(makeTypeString({ type: ['integer', 'null'], format: 'int64' }, 'Test')).toBe(
-        '(bigint|null)',
+        '(number|null)',
       )
+    })
+
+    it.each(['int64', 'uint64', 'bigint'] as const)(
+      'should type %s with x-coerce as bigint',
+      (format) => {
+        expect(makeTypeString({ type: 'integer', format, 'x-coerce': true }, 'Test')).toBe('bigint')
+      },
+    )
+
+    it('should type a nullable int64 with x-coerce as (bigint|null)', () => {
+      expect(
+        makeTypeString({ type: ['integer', 'null'], format: 'int64', 'x-coerce': true }, 'Test'),
+      ).toBe('(bigint|null)')
     })
   })
 
@@ -812,9 +827,18 @@ describe('makeTypeString: what both type outputs share (#608)', () => {
     expect(makeTypeString({ type: 'object', additionalProperties: false }, 'Test')).toBe('{}')
   })
 
-  it('writes the enum and the const of an int64 as bigint literals', () => {
-    expect(makeTypeString({ type: 'integer', format: 'int64', enum: [1, 2] }, 'Test')).toBe('1n|2n')
-    expect(makeTypeString({ type: 'integer', format: 'int64', const: 1 }, 'Test')).toBe('1n')
+  it('writes the enum and the const of an int64 as number literals', () => {
+    expect(makeTypeString({ type: 'integer', format: 'int64', enum: [1, 2] }, 'Test')).toBe('1|2')
+    expect(makeTypeString({ type: 'integer', format: 'int64', const: 1 }, 'Test')).toBe('1')
+  })
+
+  it('writes the enum and the const of an int64 with x-coerce as bigint literals', () => {
+    expect(
+      makeTypeString({ type: 'integer', format: 'int64', enum: [1, 2], 'x-coerce': true }, 'Test'),
+    ).toBe('1n|2n')
+    expect(
+      makeTypeString({ type: 'integer', format: 'int64', const: 1, 'x-coerce': true }, 'Test'),
+    ).toBe('1n')
   })
 
   it('writes an enum value with a newline as one line', () => {
@@ -996,18 +1020,34 @@ describe('makeTypeString: not without a type (#632)', () => {
   })
 })
 
-// The literal type of an int64 enum / const is the literal the schema is written with.
-// int64 の enum / const のリテラル型は、スキーマに書かれるリテラルと同じである。
-describe('the enum and the const of an int64 at 2^63-1 are the exact literal (#600)', () => {
+// The literal type of an int64 enum / const is the literal the schema hands out: the exact
+// bigint where the schema reads its own input (`x-coerce`), and otherwise the number the
+// document's value is once parsed (#511).
+// int64 の enum / const のリテラル型は、スキーマが渡すリテラルと同じである。スキーマが自分で
+// 入力を読む(`x-coerce`)ときは正確な bigint、それ以外はドキュメントの値をパースした number
+// である(#511)。
+describe('the enum and the const of an int64 at 2^63-1 are the literal handed out (#600)', () => {
   it.concurrent('const', () => {
+    expect(
+      makeTypeString(
+        { type: 'integer', format: 'int64', const: 2 ** 63, 'x-coerce': true },
+        'Test',
+      ),
+    ).toBe('9223372036854775807n')
     expect(makeTypeString({ type: 'integer', format: 'int64', const: 2 ** 63 }, 'Test')).toBe(
-      '9223372036854775807n',
+      '9223372036854776000',
     )
   })
 
   it.concurrent('enum', () => {
+    expect(
+      makeTypeString(
+        { type: 'integer', format: 'int64', enum: [0, 2 ** 63], 'x-coerce': true },
+        'Test',
+      ),
+    ).toBe('0n|9223372036854775807n')
     expect(makeTypeString({ type: 'integer', format: 'int64', enum: [0, 2 ** 63] }, 'Test')).toBe(
-      '0n|9223372036854775807n',
+      '0|9223372036854776000',
     )
   })
 })

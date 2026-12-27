@@ -119,6 +119,21 @@ paths:
                     type: object
                     properties:
                       id: { type: integer, format: int64 }
+                # An int64 that reads its own input (`x-coerce`) stays a bigint, which is
+                # compared with every digit it has.
+                # 自分で入力を読む int64(`x-coerce`)は bigint のままであり、すべての桁で
+                # 比較する。
+                exactIds:
+                  type: array
+                  uniqueItems: true
+                  items: { type: integer, format: int64, x-coerce: true }
+                exactRecords:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: object
+                    properties:
+                      id: { type: integer, format: int64, x-coerce: true }
       responses:
         '200':
           description: OK

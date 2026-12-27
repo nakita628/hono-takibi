@@ -6071,13 +6071,19 @@ describe('references: a schema behind $ref', () => {
     })
   })
 
-  // Big is an int64, read as a bigint without losing a digit.
-  // Big は int64 であり、桁落ちすることなく bigint として読み取られる。
-  it('ref_big coerces an int64 component to a bigint', async () => {
-    const res = await app.request('/refs?ref_big=9007199254740993')
+  // Big is an int64 component. A component is the schema of a JSON document, where an int64
+  // is handed out as a number (#511): the parameter that names it reads the text, and hands
+  // out what the component does. 9007199254740991 is 2^53 - 1, the largest value a number
+  // holds.
+  // Big は int64 のコンポーネントである。コンポーネントは JSON ドキュメントのスキーマであり、
+  // そこでは int64 を number で渡す(#511)。これを参照するパラメータは文字列を読み取り、
+  // コンポーネントが渡す値をそのまま渡す。9007199254740991 は 2^53 - 1 であり、number で
+  // 保持できる最大の値である。
+  it('ref_big coerces an int64 component to the number it hands out', async () => {
+    const res = await app.request('/refs?ref_big=9007199254740991')
     expect(res.status).toBe(200)
     expect(await res.json()).toStrictEqual({
-      ref_big: { valueType: 'bigint', valueText: '9007199254740993' },
+      ref_big: { valueType: 'number', valueText: '9007199254740991' },
     })
   })
 

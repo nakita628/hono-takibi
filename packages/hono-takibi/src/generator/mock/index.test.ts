@@ -2784,7 +2784,9 @@ export default app
   })
 
   describe('int64 / bigint response (BigInt JSON serialization)', () => {
-    it('emits a BigInt toJSON hook for an inline int64 response', async () => {
+    // #511: an int64 out of a JSON document is handed out as a number, so the mock returns
+    // a number `c.json` takes as it is: no bigint, and no hook to serialize one.
+    it('mocks an inline int64 response as a number', async () => {
       const spec = {
         openapi: '3.1.0',
         info: { title: 'Test API', version: '1.0.0' },
@@ -2800,6 +2802,175 @@ export default app
                       schema: {
                         type: 'object',
                         properties: { id: { type: 'integer', format: 'int64' } },
+                        required: ['id'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      } as OpenAPI
+      const result = await Effect.runPromise(
+        Effect.provide(fmt(makeMock(spec, '/')), NodeFileSystem.layer),
+      )
+      expect(withoutPreferHelpers(result))
+        .toBe(String.raw`import { OpenAPIHono, createRoute, z, type RouteHandler } from '@hono/zod-openapi'
+import { faker } from '@faker-js/faker'
+import { HTTPException } from 'hono/http-exception'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+
+export const getBigRoute = createRoute({
+  method: 'get',
+  path: '/big',
+  operationId: 'getBig',
+  responses: {
+    200: {
+      description: 'OK',
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              id: z
+                .preprocess(
+                  (val) =>
+                    typeof val === 'number' && Number.isSafeInteger(val)
+                      ? BigInt(val)
+                      : typeof val === 'string' && /^-?\d+$/.test(val)
+                        ? BigInt(val)
+                        : val,
+                  z.int64(),
+                )
+                .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+                .pipe(z.int())
+                .openapi({ type: 'integer', format: 'int64' }),
+            })
+            .openapi({ required: ['id'] }),
+        },
+      },
+    },
+  },
+})
+
+/* resolvePrefer, preferResponse, preferProblem */
+
+const getBigRouteHandler: RouteHandler<typeof getBigRoute> = async (c) => {
+  resolvePrefer(c.req, { '200': [] }, '200')
+  return c.json({ id: faker.number.int({ min: 0, max: 9007199254740991 }) }, 200)
+}
+
+const app = new OpenAPIHono()
+
+export const api = app.openapi(getBigRoute, getBigRouteHandler)
+
+export default app
+`)
+    })
+
+    it('mocks an int64 of a component as a number', async () => {
+      const spec = {
+        openapi: '3.1.0',
+        info: { title: 'Test API', version: '1.0.0' },
+        components: {
+          schemas: {
+            Counter: {
+              type: 'object',
+              properties: { total: { type: 'integer', format: 'bigint' } },
+              required: ['total'],
+            },
+          },
+        },
+        paths: {
+          '/counter': {
+            get: {
+              operationId: 'getCounter',
+              responses: {
+                '200': {
+                  description: 'OK',
+                  content: {
+                    'application/json': { schema: { $ref: '#/components/schemas/Counter' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      } as OpenAPI
+      const result = await Effect.runPromise(
+        Effect.provide(fmt(makeMock(spec, '/')), NodeFileSystem.layer),
+      )
+      expect(withoutPreferHelpers(result))
+        .toBe(String.raw`import { OpenAPIHono, createRoute, z, type RouteHandler } from '@hono/zod-openapi'
+import { faker } from '@faker-js/faker'
+import { HTTPException } from 'hono/http-exception'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+
+const CounterSchema = z
+  .object({
+    total: z
+      .preprocess(
+        (val) =>
+          typeof val === 'number' && Number.isSafeInteger(val)
+            ? BigInt(val)
+            : typeof val === 'string' && /^-?\d+$/.test(val)
+              ? BigInt(val)
+              : val,
+        z.bigint(),
+      )
+      .transform((val) => (typeof val === 'bigint' ? Number(val) : val))
+      .pipe(z.int())
+      .openapi({ type: 'integer', format: 'bigint' }),
+  })
+  .openapi({ required: ['total'] })
+  .openapi('Counter')
+
+export const getCounterRoute = createRoute({
+  method: 'get',
+  path: '/counter',
+  operationId: 'getCounter',
+  responses: {
+    200: { description: 'OK', content: { 'application/json': { schema: CounterSchema } } },
+  },
+})
+
+function mockCounter(): z.infer<typeof CounterSchema> {
+  return { total: faker.number.int({ min: 0, max: 9007199254740991 }) }
+}
+
+/* resolvePrefer, preferResponse, preferProblem */
+
+const getCounterRouteHandler: RouteHandler<typeof getCounterRoute> = async (c) => {
+  resolvePrefer(c.req, { '200': [] }, '200')
+  return c.json(mockCounter(), 200)
+}
+
+const app = new OpenAPIHono()
+
+export const api = app.openapi(getCounterRoute, getCounterRouteHandler)
+
+export default app
+`)
+    })
+
+    // An int64 that reads its own input (`x-coerce`) is still a bigint, which
+    // `JSON.stringify` throws on: the mock returns one, and the hook serializes it.
+    it('emits a BigInt toJSON hook for an int64 that reads its own input', async () => {
+      const spec = {
+        openapi: '3.1.0',
+        info: { title: 'Test API', version: '1.0.0' },
+        paths: {
+          '/big': {
+            get: {
+              operationId: 'getBig',
+              responses: {
+                '200': {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { id: { type: 'integer', format: 'int64', 'x-coerce': true } },
                         required: ['id'],
                       },
                     },
@@ -2840,17 +3011,7 @@ export const getBigRoute = createRoute({
         'application/json': {
           schema: z
             .object({
-              id: z
-                .preprocess(
-                  (val) =>
-                    typeof val === 'number' && Number.isSafeInteger(val)
-                      ? BigInt(val)
-                      : typeof val === 'string' && /^-?\d+$/.test(val)
-                        ? BigInt(val)
-                        : val,
-                  z.int64(),
-                )
-                .openapi({ type: 'integer', format: 'int64' }),
+              id: z.coerce.bigint().pipe(z.int64()).openapi({ type: 'integer', format: 'int64' }),
             })
             .openapi({ required: ['id'] }),
         },
@@ -2869,99 +3030,6 @@ const getBigRouteHandler: RouteHandler<typeof getBigRoute> = async (c) => {
 const app = new OpenAPIHono()
 
 export const api = app.openapi(getBigRoute, getBigRouteHandler)
-
-export default app
-`)
-    })
-
-    it('emits a BigInt toJSON hook when only a component mock returns a bigint', async () => {
-      const spec = {
-        openapi: '3.1.0',
-        info: { title: 'Test API', version: '1.0.0' },
-        components: {
-          schemas: {
-            Counter: {
-              type: 'object',
-              properties: { total: { type: 'integer', format: 'bigint' } },
-              required: ['total'],
-            },
-          },
-        },
-        paths: {
-          '/counter': {
-            get: {
-              operationId: 'getCounter',
-              responses: {
-                '200': {
-                  description: 'OK',
-                  content: {
-                    'application/json': { schema: { $ref: '#/components/schemas/Counter' } },
-                  },
-                },
-              },
-            },
-          },
-        },
-      } as OpenAPI
-      const result = await Effect.runPromise(
-        Effect.provide(fmt(makeMock(spec, '/')), NodeFileSystem.layer),
-      )
-      expect(withoutPreferHelpers(result))
-        .toBe(String.raw`import { OpenAPIHono, createRoute, z, type RouteHandler } from '@hono/zod-openapi'
-import { faker } from '@faker-js/faker'
-import { HTTPException } from 'hono/http-exception'
-import type { ContentfulStatusCode } from 'hono/utils/http-status'
-
-if (!('toJSON' in BigInt.prototype)) {
-  Object.defineProperty(BigInt.prototype, 'toJSON', {
-    value(this: bigint) {
-      return this.toString()
-    },
-    writable: true,
-    configurable: true,
-  })
-}
-
-const CounterSchema = z
-  .object({
-    total: z
-      .preprocess(
-        (val) =>
-          typeof val === 'number' && Number.isSafeInteger(val)
-            ? BigInt(val)
-            : typeof val === 'string' && /^-?\d+$/.test(val)
-              ? BigInt(val)
-              : val,
-        z.bigint(),
-      )
-      .openapi({ type: 'integer', format: 'bigint' }),
-  })
-  .openapi({ required: ['total'] })
-  .openapi('Counter')
-
-export const getCounterRoute = createRoute({
-  method: 'get',
-  path: '/counter',
-  operationId: 'getCounter',
-  responses: {
-    200: { description: 'OK', content: { 'application/json': { schema: CounterSchema } } },
-  },
-})
-
-function mockCounter(): z.infer<typeof CounterSchema> {
-  return { total: faker.number.bigInt({ min: 0n, max: 9007199254740991n }) }
-}
-
-/* resolvePrefer, preferResponse, preferProblem */
-
-const getCounterRouteHandler: RouteHandler<typeof getCounterRoute> = async (c) => {
-  resolvePrefer(c.req, { '200': [] }, '200')
-  return c.json(mockCounter(), 200)
-}
-
-const app = new OpenAPIHono()
-
-export const api = app.openapi(getCounterRoute, getCounterRouteHandler)
 
 export default app
 `)

@@ -98,6 +98,12 @@ export function zodToOpenAPI(
     emptyAbsent?: boolean
     /** What the request object inherits is read as an absent value. @internal */
     inheritedAbsent?: boolean
+    /**
+     * The value was read from text by a reader around the schema this one is emitted
+     * inside: an int64 here is the bigint that reader made, not what a JSON document
+     * carries. @internal
+     */
+    text?: boolean
     /** The references inlined on the way here, to stop at a cycle. @internal */
     wireRefs?: readonly string[]
     readonly?: boolean
@@ -148,7 +154,8 @@ export function zodToOpenAPI(
       ? options
       : (() => {
           const { coerce: _coerce, json: _json, form: _form, ...rest } = options
-          return rest
+          // What the reader has read from text is no JSON document to the schemas inside.
+          return options.json === true ? rest : { ...rest, text: true }
         })()
   const readonly = effective?.readonly
   const childOptions: typeof options =
@@ -174,6 +181,13 @@ export function zodToOpenAPI(
     normalizeTypes(schema.type).includes('integer') &&
     (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint') &&
     schema['x-coerce'] !== true
+  // Whether the value is text that a reader turns into what the schema validates: a
+  // parameter, a field of a form, and everything emitted inside a scalar read that way.
+  const isText = options?.text === true || (options?.coerce === true && options.json !== true)
+  // An int64 out of a JSON document is handed out as the number the document carries
+  // (#511, see `JSON_NUMBER`). One read from text stays the bigint it was read as: a
+  // parameter holds every digit of an id, and no response is typed by it.
+  const isJsonBigint = isJson && isBigintFormat && !isText
   // The file's `anyOf` of media types is not a combinator (see the `anyOf` path).
   const isMimeAnyOf = isBinaryFile(schema) && hasMimeAlternatives(schema)
   // Wrap an emission with a check on the raw input: the `unevaluatedProperties`
@@ -424,7 +438,8 @@ export function zodToOpenAPI(
     return { isWrapped, around }
   }
   const ownBeside = besideOf(schema)
-  const done = (emittedZod: string, emitted: Schema, isNamed = false) => {
+  // `handOut` is the schema of the number an int64 is handed out as (see `isJsonBigint`).
+  const done = (emittedZod: string, emitted: Schema, isNamed = false, handOut?: string) => {
     const zod = ownBeside.around(emittedZod)
     const named = isNamed && !ownBeside.isWrapped
     const component = named && !isTriedSeveralWays
@@ -450,6 +465,8 @@ export function zodToOpenAPI(
       ...(options?.emptyAbsent === true ? { emptyAbsent: true } : {}),
       ...(options?.inheritedAbsent === true ? { inheritedAbsent: true } : {}),
       ...(nullRead === undefined || nullInside ? {} : { nullRead }),
+      ...(isText ? { text: true } : {}),
+      ...(handOut === undefined ? {} : { handOut }),
       ...(options?.schemas === undefined ? {} : { schemas: options.schemas }),
     })
   }
@@ -606,7 +623,10 @@ export function zodToOpenAPI(
     // member (#491). A bigint among them cannot be serialised, so the document
     // is told the JSON value it reads its `default` from instead.
     const literalOf = (value: unknown) =>
-      valueLiteral({ allOf: [coreSchema, shapeSchema] }, value, childOptions?.schemas)
+      valueLiteral({ allOf: [coreSchema, shapeSchema] }, value, childOptions?.schemas, {
+        own: isText,
+        nested: isText,
+      })
     let out = distributed
     if (nullable) out = `${out}.nullable()`
     if (mergedDefault?.ok === true) {
@@ -721,7 +741,10 @@ export function zodToOpenAPI(
         ),
         branch,
         undefined,
-        childOptions?.schemas === undefined ? {} : { schemas: childOptions.schemas },
+        {
+          ...(isText ? { text: true } : {}),
+          ...(childOptions?.schemas === undefined ? {} : { schemas: childOptions.schemas }),
+        },
       )
     }
     if (branch.oneOf !== undefined && branch.oneOf !== null) {
@@ -752,7 +775,10 @@ export function zodToOpenAPI(
         ),
         branch,
         undefined,
-        childOptions?.schemas === undefined ? {} : { schemas: childOptions.schemas },
+        {
+          ...(isText ? { text: true } : {}),
+          ...(childOptions?.schemas === undefined ? {} : { schemas: childOptions.schemas }),
+        },
       )
     }
     if (normalizeTypes(branch.type).filter((type) => type !== 'null').length > 1) return null
@@ -1319,12 +1345,14 @@ export function zodToOpenAPI(
         schema,
       )
     // The refine sees what the base schema hands out. An int64 / uint64 / bigint integer
-    // hands out a bigint (with or without `x-coerce`), so the values `not` excludes are
-    // written as bigint literals: `[0].includes(val)` is a type error on a bigint, and
+    // read from text, or with `x-coerce`, hands out a bigint, so the values `not` excludes
+    // are written as bigint literals: `[0].includes(val)` is a type error on a bigint, and
     // `0n` is not `0` at runtime either, so a number literal lets the excluded value pass.
+    // Out of a JSON document it hands out a number (#511), and the literals are numbers.
     const notIsBigint =
       normalizeTypes(schema.type).includes('integer') &&
-      (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint')
+      (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint') &&
+      !isJsonBigint
     const notLiteral = (value: unknown): string =>
       typeof value === 'number' && notIsBigint && Number.isInteger(value)
         ? schema.format === 'bigint'
@@ -1458,15 +1486,18 @@ export function zodToOpenAPI(
         schema,
       )
     }
+    const numberLiteral = `z.literal(${JSON.stringify(value)}${errorArg})`
     const literal =
       typeof value === 'number' && isBigintFormat && Number.isInteger(value)
         ? `z.literal(${bigintLiteral(value, schema.format)}${errorArg})`
-        : `z.literal(${JSON.stringify(value)}${errorArg})`
+        : numberLiteral
     return done(
       isJson && isBigintFormat && typeof value === 'number'
         ? `z.preprocess(${JSON_BIGINT},${literal})`
         : literal,
       schema,
+      false,
+      isJsonBigint && typeof value === 'number' ? numberLiteral : undefined,
     )
   }
   if (
@@ -1490,11 +1521,14 @@ export function zodToOpenAPI(
   }
   if (schema.enum !== undefined && schema.enum !== null) {
     const members = _enum(schema)
+    const hasNumber = schema.enum.some((member) => typeof member === 'number')
+    // The members as the numbers they are handed out as: the same enum, of no 64-bit format.
+    const { format: _format, ...unformatted } = schema
     return done(
-      isJson && isBigintFormat && schema.enum.some((member) => typeof member === 'number')
-        ? `z.preprocess(${JSON_BIGINT},${members})`
-        : members,
+      isJson && isBigintFormat && hasNumber ? `z.preprocess(${JSON_BIGINT},${members})` : members,
       schema,
+      false,
+      isJsonBigint && hasNumber ? _enum(unformatted) : undefined,
     )
   }
   // A schema with no `type` that has `properties` is an object (#385), unless a keyword of
@@ -1576,7 +1610,16 @@ export function zodToOpenAPI(
   }
   if (types.includes('string')) return done(string(schema, childOptions), schema)
   if (types.includes('number')) return done(number(schema), schema)
-  if (types.includes('integer')) return done(integer(schema, { json: isJson }), schema)
+  if (types.includes('integer')) {
+    // The number is refused where a number does not hold the int64, with the message the
+    // schema has for a value it does not take.
+    return done(
+      integer(schema, { json: isJson }),
+      schema,
+      false,
+      isJsonBigint ? `z.int(${baseError(schema['x-error-message'], undefined)})` : undefined,
+    )
+  }
   if (types.includes('boolean')) {
     const errorMessage = schema['x-error-message']
     const requiredMessage = schema['x-required-message']
@@ -1792,7 +1835,7 @@ export function zodToOpenAPI(
         const { coerce: _coerce, form: _form, ...typedOptions } = childOptions ?? {}
         return s.$ref !== undefined && s.$ref !== null
           ? makeRef(s.$ref)
-          : zodToOpenAPI(s, undefined, typedOptions)
+          : zodToOpenAPI(s, undefined, { ...typedOptions, text: true })
       }
       const prefixCodes = schema.prefixItems.map((item: Schema) =>
         prefixWire === undefined ? referenced(item) : typed(item),
