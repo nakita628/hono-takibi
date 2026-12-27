@@ -5571,7 +5571,7 @@ describe('zodToOpenAPI', () => {
               'x-uniqueItems-message': 'Duplicates not allowed',
             }),
           ).toBe(
-            'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"Duplicates not allowed"});else seen.set(key,i)}})',
+            'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"Duplicates not allowed"});else seen.set(key,i)}})',
           )
           const runtime = z.array(z.string()).superRefine((items, ctx) => {
             const seen = new Map()
@@ -6619,7 +6619,7 @@ describe('zodToOpenAPI', () => {
               uniqueItems: true,
             }),
           ).toBe(
-            'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})',
+            "z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val==='bigint'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:\"custom\",path:[i]});else seen.set(key,i)}})",
           )
           const runtime = z.array(z.string()).superRefine((items, ctx) => {
             const seen = new Map()
@@ -7153,7 +7153,7 @@ describe('zodToOpenAPI', () => {
               'x-error-message': 'common',
             }),
           ).toBe(
-            'z.array(z.string(),{error:"common"}).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"common"});else seen.set(key,i)}})',
+            'z.array(z.string(),{error:"common"}).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"common"});else seen.set(key,i)}})',
           )
         })
         it.concurrent('array: no x-error-message and no slot → bare chain', () => {
@@ -7200,7 +7200,7 @@ describe('zodToOpenAPI', () => {
               'x-uniqueItems-message': 'uniq wins',
             }),
           ).toBe(
-            'z.array(z.string(),{error:"common"}).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"uniq wins"});else seen.set(key,i)}})',
+            'z.array(z.string(),{error:"common"}).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"uniq wins"});else seen.set(key,i)}})',
           )
         })
         it.concurrent('x-error-message on z.array()', () => {
@@ -7575,7 +7575,7 @@ describe('zodToOpenAPI', () => {
               'x-uniqueItems-message': '重複不可',
             }),
           ).toBe(
-            'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"重複不可"});else seen.set(key,i)}})',
+            'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"重複不可"});else seen.set(key,i)}})',
           )
           const runtime = z.array(z.string()).superRefine((items, ctx) => {
             const seen = new Map()
@@ -7672,7 +7672,7 @@ describe('zodToOpenAPI', () => {
               'x-uniqueItems-message': '重複不可',
             }),
           ).toBe(
-            'z.array(z.string(),{error:"配列必須"}).min(1,{error:"1個以上"}).max(5,{error:"5個以下"}).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"重複不可"});else seen.set(key,i)}})',
+            'z.array(z.string(),{error:"配列必須"}).min(1,{error:"1個以上"}).max(5,{error:"5個以下"}).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"重複不可"});else seen.set(key,i)}})',
           )
           const runtime = z
             .array(z.string(), { error: '配列必須' })
@@ -8303,21 +8303,21 @@ describe('zodToOpenAPI', () => {
     it.concurrent('const with object value (v3.0: typeless-refine for deep equality)', () => {
       const result = zodToOpenAPI({ const: { key: 'value' } })
       expect(result).toBe(
-        'z.unknown().superRefine((val,ctx)=>{if(JSON.stringify({"key":"value"})!==JSON.stringify(val)){ctx.addIssue({code:\'custom\'})}})',
+        'z.unknown().superRefine((val,ctx)=>{if("{\\"key\\":\\"value\\"}"!==JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?Number(val):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val)){ctx.addIssue({code:\'custom\'})}})',
       )
     })
 
     it.concurrent('const with array value (v3.0: typeless-refine for deep equality)', () => {
       const result = zodToOpenAPI({ const: [1, 2, 3] })
       expect(result).toBe(
-        "z.unknown().superRefine((val,ctx)=>{if(JSON.stringify([1,2,3])!==JSON.stringify(val)){ctx.addIssue({code:'custom'})}})",
+        "z.unknown().superRefine((val,ctx)=>{if(\"[1,2,3]\"!==JSON.stringify(val,(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val)){ctx.addIssue({code:'custom'})}})",
       )
     })
 
     it.concurrent('typeless enum with object value falls back to typeless-refine', () => {
       const result = zodToOpenAPI({ enum: [{ key: 'value' }] } as unknown as Schema)
       expect(result).toBe(
-        'z.unknown().superRefine((val,ctx)=>{if(![{"key":"value"}].some((e)=>JSON.stringify(e)===JSON.stringify(val))){ctx.addIssue({code:\'custom\'})}})',
+        'z.unknown().superRefine((val,ctx)=>{if(!["{\\"key\\":\\"value\\"}"].includes(JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?Number(val):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val))){ctx.addIssue({code:\'custom\'})}})',
       )
     })
 
@@ -8341,7 +8341,7 @@ describe('zodToOpenAPI', () => {
 
     it.concurrent('array with uniqueItems', () => {
       expect(zodToOpenAPI({ type: 'array', items: { type: 'number' }, uniqueItems: true })).toBe(
-        'z.array(z.number()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})',
+        "z.array(z.number()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val==='bigint'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:\"custom\",path:[i]});else seen.set(key,i)}})",
       )
     })
 
@@ -8927,7 +8927,7 @@ describe('zodToOpenAPI', () => {
 
     it.concurrent('codegen: superRefine with Map-based duplicate index tracking', () => {
       expect(zodToOpenAPI({ type: 'array', items: { type: 'string' }, uniqueItems: true })).toBe(
-        'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})',
+        "z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val==='bigint'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:\"custom\",path:[i]});else seen.set(key,i)}})",
       )
     })
     it.concurrent('runtime: unique array PASS', () => {
@@ -9110,7 +9110,7 @@ describe('zodToOpenAPI', () => {
     })
     it.concurrent('superRefine: uniqueItems emits .superRefine with seen Map', () => {
       expect(zodToOpenAPI({ type: 'array', items: { type: 'string' }, uniqueItems: true })).toBe(
-        'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})',
+        "z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val==='bigint'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:\"custom\",path:[i]});else seen.set(key,i)}})",
       )
     })
     it.concurrent('superRefine: contains emits .superRefine with matched count', () => {
@@ -11122,7 +11122,7 @@ describe('zodToOpenAPI', () => {
           'x-uniqueItems-message': '配列に重複する要素は許可されていません',
         }),
       ).toBe(
-        'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"配列に重複する要素は許可されていません"});else seen.set(key,i)}})',
+        'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"配列に重複する要素は許可されていません"});else seen.set(key,i)}})',
       )
     })
     it.concurrent('runtime: ["a","b","c"] PASSES', () => {
@@ -13001,7 +13001,7 @@ describe('zodToOpenAPI', () => {
           uniqueItems: true,
         }),
       ).toBe(
-        'z.array(z.object({id:z.string()}).openapi({"required":["id"]})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})',
+        'z.array(z.object({id:z.string()}).openapi({"required":["id"]})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})',
       )
     })
     it.concurrent('runtime: [{id:"a"},{id:"b"}] PASSES', () => {
@@ -17019,6 +17019,9 @@ const evaluated = (code: string, scope: { readonly [name: string]: unknown } = {
 const messagesOf = (code: string, value: unknown): readonly string[] =>
   (evaluated(code).safeParse(value).error?.issues ?? []).map((issue) => issue.message)
 
+const pathsOf = (code: string, value: unknown) =>
+  (evaluated(code).safeParse(value).error?.issues ?? []).map((issue) => issue.path)
+
 // A check on the raw input, as `makeSiblingKeywordCheck` writes it.
 const check = (statements: string) => `(ctx)=>{const val=ctx.value;${statements}}`
 
@@ -17278,6 +17281,209 @@ describe('an object as a value of enum, and of the const / enum of a not (#604)'
   })
 })
 
+describe('const, enum and uniqueItems compare a value by its content (#750)', () => {
+  // The replacer of a comparison with a value of the document: keys in one order, a bigint
+  // as a number.
+  const canonical =
+    "(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"
+  // The replacer of a comparison of two values of a request: keys in one order, a bigint
+  // with every digit.
+  const exact =
+    "(_,val)=>typeof val==='bigint'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"
+
+  it.concurrent('const: an object equals the same object with its keys in another order', () => {
+    const code = zodToOpenAPI({ const: { y: 0, x: 0 } })
+    expect(code).toBe(
+      String.raw`z.unknown().superRefine((val,ctx)=>{if("{\"x\":0,\"y\":0}"!==JSON.stringify(val,${canonical})){ctx.addIssue({code:'custom'})}})`,
+    )
+    expect(evaluated(code).safeParse({ y: 0, x: 0 }).success).toBe(true)
+    expect(evaluated(code).safeParse({ x: 0, y: 0 }).success).toBe(true)
+    expect(evaluated(code).safeParse({ x: 0, y: 1 }).success).toBe(false)
+    expect(evaluated(code).safeParse({ x: 0 }).success).toBe(false)
+    expect(evaluated(code).safeParse({ x: 0, y: 0, z: 0 }).success).toBe(false)
+  })
+
+  it.concurrent('const: the keys are put in one order at every depth, and an array keeps its order', () => {
+    const code = zodToOpenAPI({ const: { a: { y: 1, x: 2 }, list: [{ b: 1, a: 2 }, 3] } })
+    expect(code).toBe(
+      String.raw`z.unknown().superRefine((val,ctx)=>{if("{\"a\":{\"x\":2,\"y\":1},\"list\":[{\"a\":2,\"b\":1},3]}"!==JSON.stringify(val,${canonical})){ctx.addIssue({code:'custom'})}})`,
+    )
+    expect(
+      evaluated(code).safeParse({ list: [{ a: 2, b: 1 }, 3], a: { x: 2, y: 1 } }).success,
+    ).toBe(true)
+    expect(
+      evaluated(code).safeParse({ list: [3, { a: 2, b: 1 }], a: { x: 2, y: 1 } }).success,
+    ).toBe(false)
+  })
+
+  it.concurrent('const: a typed schema compares the same way', () => {
+    const code = zodToOpenAPI({ type: 'array', const: [{ y: 0, x: 0 }, 1] })
+    expect(code).toBe(
+      String.raw`z.unknown().superRefine((val,ctx)=>{if("[{\"x\":0,\"y\":0},1]"!==JSON.stringify(val,${canonical})){ctx.addIssue({code:'custom'})}})`,
+    )
+    expect(evaluated(code).safeParse([{ x: 0, y: 0 }, 1]).success).toBe(true)
+    expect(evaluated(code).safeParse([1, { x: 0, y: 0 }]).success).toBe(false)
+  })
+
+  it.concurrent('enum: an object member equals the same object with its keys in another order', () => {
+    const code = zodToOpenAPI({ enum: [{ y: 0, x: 0 }, 'none'] } as unknown as Schema)
+    expect(code).toBe(
+      String.raw`z.unknown().superRefine((val,ctx)=>{if(!["{\"x\":0,\"y\":0}","\"none\""].includes(JSON.stringify(val,${canonical}))){ctx.addIssue({code:'custom'})}})`,
+    )
+    expect(evaluated(code).safeParse({ y: 0, x: 0 }).success).toBe(true)
+    expect(evaluated(code).safeParse({ x: 0, y: 0 }).success).toBe(true)
+    expect(evaluated(code).safeParse('none').success).toBe(true)
+    expect(evaluated(code).safeParse({ x: 1, y: 0 }).success).toBe(false)
+    expect(evaluated(code).safeParse('other').success).toBe(false)
+  })
+
+  it.concurrent('const and enum beside a combinator compare the same way', () => {
+    const fixed = zodToOpenAPI({
+      anyOf: [{ type: 'object' }, { type: 'null' }],
+      const: { y: 0, x: 0 },
+    })
+    expect(fixed).toBe(
+      String.raw`(()=>{const Schema=z.union([z.looseObject({}),z.null().nullable()]);return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const val=ctx.value;if("{\"x\":0,\"y\":0}"!==JSON.stringify(val,${canonical})){ctx.issues.push({...{code:'custom'},input:val})}})(ctx);return val},Schema)})().openapi({"const":{"y":0,"x":0}})`,
+    )
+    expect(evaluated(fixed).safeParse({ x: 0, y: 0 }).success).toBe(true)
+    expect(evaluated(fixed).safeParse({ x: 0, y: 1 }).success).toBe(false)
+    expect(evaluated(fixed).safeParse(null).success).toBe(false)
+    const listed = zodToOpenAPI({
+      anyOf: [{ type: 'object' }, { type: 'null' }],
+      enum: [{ y: 0, x: 0 }, null],
+    } as unknown as Schema)
+    expect(listed).toBe(
+      String.raw`(()=>{const Schema=z.union([z.looseObject({}),z.null().nullable()]);return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const val=ctx.value;if(!["{\"x\":0,\"y\":0}","null"].includes(JSON.stringify(val,${canonical}))){ctx.issues.push({...{code:'custom'},input:val})}})(ctx);return val},Schema)})().openapi({"enum":[{"y":0,"x":0},null]})`,
+    )
+    expect(evaluated(listed).safeParse({ x: 0, y: 0 }).success).toBe(true)
+    expect(evaluated(listed).safeParse(null).success).toBe(true)
+    expect(evaluated(listed).safeParse({ x: 0, y: 1 }).success).toBe(false)
+    const merged = zodToOpenAPI({ allOf: [{ type: 'object' }], const: { y: 0, x: 0 } })
+    expect(merged).toBe(
+      String.raw`(()=>{const Schema=z.looseObject({});return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const val=ctx.value;if("{\"x\":0,\"y\":0}"!==JSON.stringify(val,${canonical})){ctx.issues.push({...{code:'custom'},input:val})}})(ctx);return val},Schema)})().openapi({"const":{"y":0,"x":0}})`,
+    )
+    expect(evaluated(merged).safeParse({ x: 0, y: 0 }).success).toBe(true)
+    expect(evaluated(merged).safeParse({ x: 1, y: 0 }).success).toBe(false)
+  })
+
+  it.concurrent('uniqueItems: two objects with the same content are one item', () => {
+    const code = zodToOpenAPI({ type: 'array', items: { type: 'object' }, uniqueItems: true })
+    expect(code).toBe(
+      `z.array(z.looseObject({})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
+    )
+    expect(
+      pathsOf(code, [
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+      ]),
+    ).toStrictEqual([])
+    expect(
+      pathsOf(code, [
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+      ]),
+    ).toStrictEqual([[1]])
+    expect(
+      pathsOf(code, [
+        { x: 0, y: 0 },
+        { y: 0, x: 0 },
+      ]),
+    ).toStrictEqual([[1]])
+    expect(pathsOf(code, [{ a: { x: 1, y: 2 } }, { a: { y: 2, x: 1 } }])).toStrictEqual([[1]])
+    expect(pathsOf(code, [{ x: 0 }, { y: 0 }, { x: 0 }])).toStrictEqual([[2]])
+  })
+
+  it.concurrent('uniqueItems: a schema that names no type compares the same way', () => {
+    const code = zodToOpenAPI({ uniqueItems: true })
+    expect(code).toBe(
+      `z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){{const seen=new Set();for(const item of val){const key=JSON.stringify(item,${exact});if(seen.has(key)){ctx.addIssue({code:'custom'});break}seen.add(key)}}}})`,
+    )
+    expect(
+      evaluated(code).safeParse([
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+      ]).success,
+    ).toBe(true)
+    expect(
+      evaluated(code).safeParse([
+        { x: 0, y: 0 },
+        { y: 0, x: 0 },
+      ]).success,
+    ).toBe(false)
+    expect(evaluated(code).safeParse([1, '1', null, false, [], {}]).success).toBe(true)
+    expect(
+      evaluated(code).safeParse([
+        [1, 2],
+        [2, 1],
+      ]).success,
+    ).toBe(true)
+    expect(
+      evaluated(code).safeParse([
+        [1, 2],
+        [1, 2],
+      ]).success,
+    ).toBe(false)
+    expect(evaluated(code).safeParse('aa').success).toBe(true)
+  })
+
+  it.concurrent('uniqueItems: beside a combinator compares the same way', () => {
+    const code = zodToOpenAPI({ anyOf: [{ type: 'array' }, { type: 'null' }], uniqueItems: true })
+    expect(code).toBe(
+      `(()=>{const Schema=z.union([z.array(z.any()),z.null().nullable()]);return z.preprocess((val: z.input<typeof Schema>,ctx)=>{((ctx)=>{const val=ctx.value;if(Array.isArray(val)){{const seen=new Set();for(const item of val){const key=JSON.stringify(item,${exact});if(seen.has(key)){ctx.issues.push({...{code:'custom'},input:val});break}seen.add(key)}}}})(ctx);return val},Schema)})().openapi({"uniqueItems":true})`,
+    )
+    expect(
+      evaluated(code).safeParse([
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+      ]).success,
+    ).toBe(true)
+    expect(
+      evaluated(code).safeParse([
+        { x: 0, y: 0 },
+        { y: 0, x: 0 },
+      ]).success,
+    ).toBe(false)
+    expect(evaluated(code).safeParse(null).success).toBe(true)
+  })
+
+  // `JSON.stringify` throws on a bigint, so this schema answered no request at all. A number
+  // rounds beyond 2^53: two ids that differ there are told apart by their digits.
+  it.concurrent('uniqueItems: int64 items are compared with every digit', () => {
+    const code = zodToOpenAPI({
+      type: 'array',
+      items: { type: 'integer', format: 'int64' },
+      uniqueItems: true,
+    })
+    expect(code).toBe(
+      `z.array(z.preprocess(${JSON_BIGINT},z.int64()).openapi({type:"integer",format:"int64"})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
+    )
+    expect(pathsOf(code, [1, 2, 3])).toStrictEqual([])
+    expect(pathsOf(code, [1, 2, 1])).toStrictEqual([[2]])
+    expect(pathsOf(code, [5, '5'])).toStrictEqual([[1]])
+    expect(pathsOf(code, ['1234567890123456789', '1234567890123456790'])).toStrictEqual([])
+    expect(pathsOf(code, ['1234567890123456789', '1234567890123456789'])).toStrictEqual([[1]])
+    expect(pathsOf(code, ['-9007199254740993', '-9007199254740992'])).toStrictEqual([])
+  })
+
+  it.concurrent('uniqueItems: an int64 inside an item is compared with every digit', () => {
+    const code = zodToOpenAPI({
+      type: 'array',
+      uniqueItems: true,
+      items: { type: 'object', properties: { id: { type: 'integer', format: 'int64' } } },
+    })
+    expect(code).toBe(
+      `z.array(z.object({id:z.preprocess(${JSON_BIGINT},z.int64()).exactOptional().openapi({type:"integer",format:"int64"})}).openapi({"required":[]})).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,${exact});if(seen.has(key))ctx.addIssue({code:"custom",path:[i]});else seen.set(key,i)}})`,
+    )
+    expect(
+      pathsOf(code, [{ id: '1234567890123456789' }, { id: '1234567890123456790' }]),
+    ).toStrictEqual([])
+    expect(
+      pathsOf(code, [{ id: '1234567890123456789' }, { id: '1234567890123456789' }]),
+    ).toStrictEqual([[1]])
+    expect(pathsOf(code, [{ id: 7 }, { id: '7' }])).toStrictEqual([[1]])
+  })
+})
+
 describe('a text message that starts like an arrow function (#644)', () => {
   it.concurrent('is written as text on a keyword of the schema', () => {
     const code = zodToOpenAPI({
@@ -17297,7 +17503,7 @@ describe('a text message that starts like an arrow function (#644)', () => {
       'x-uniqueItems-message': '(see docs) => no duplicates',
     })
     expect(code).toBe(
-      'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"(see docs) => no duplicates"});else seen.set(key,i)}})',
+      'z.array(z.string()).superRefine((items,ctx)=>{const seen=new Map();for(const [i,val] of items.entries()){const key=JSON.stringify(val,(_,val)=>typeof val===\'bigint\'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val===\'object\'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key))ctx.addIssue({code:"custom",path:[i],message:"(see docs) => no duplicates"});else seen.set(key,i)}})',
     )
     expect(messagesOf(code, ['a', 'a'])).toStrictEqual(['(see docs) => no duplicates'])
   })
@@ -17462,7 +17668,7 @@ describe('if / then / else on a scalar the emitter converts, and beside a struct
       then: { maxItems: 1 },
     })
     expect(code).toBe(
-      `z.unknown().superRefine((val,ctx)=>{if(JSON.stringify([1])!==JSON.stringify(val)){ctx.addIssue({code:'custom'})};{const ifOk=z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){if(val.length<1){ctx.addIssue({code:'custom'})}}}).safeParse(val).success;if(ifOk){const Schema=z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){if(val.length>1){ctx.addIssue({code:'custom'})}}});if(!Schema.safeParse(val).success){ctx.addIssue({code:'custom'})}};}})`,
+      `z.unknown().superRefine((val,ctx)=>{if("[1]"!==JSON.stringify(val,(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val)){ctx.addIssue({code:'custom'})};{const ifOk=z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){if(val.length<1){ctx.addIssue({code:'custom'})}}}).safeParse(val).success;if(ifOk){const Schema=z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){if(val.length>1){ctx.addIssue({code:'custom'})}}});if(!Schema.safeParse(val).success){ctx.addIssue({code:'custom'})}};}})`,
     )
     expect(evaluated(code).safeParse([1]).success).toBe(true)
     expect(evaluated(code).safeParse([2]).success).toBe(false)

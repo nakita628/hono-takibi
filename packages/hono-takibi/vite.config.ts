@@ -1183,6 +1183,27 @@ export default defineConfig({
         },
       },
       {
+        files: [
+          'src/helper/zod.ts',
+          'src/generator/zod-to-openapi/index.ts',
+          'src/generator/zod-to-openapi/z/**',
+        ],
+        excludeFiles: ['**/*.test.ts'],
+        rules: {
+          // Purpose: the generated schema compares two values by content, as JSON Schema
+          //          does: both sides are canonical JSON, the keys of an object in one order.
+          //          `JSON.stringify(val)` alone keeps the order the keys were sent in, so
+          //          `const: { x: 0, y: 0 }` refused `{"y":0,"x":0}`, and it throws on a bigint
+          //          (#750). `CANONICAL_JSON_REPLACER` compares with a value of the document,
+          //          and `EXACT_JSON_REPLACER` two values of a request.
+          // NG:      `if(JSON.stringify(${JSON.stringify(schema.const)})!==JSON.stringify(val)){${report}}`
+          // NG:      `const key=JSON.stringify(item);if(seen.has(key)){${report}}`
+          // OK:      `if(${JSON.stringify(canonicalJson(schema.const))}!==JSON.stringify(val,${CANONICAL_JSON_REPLACER})){${report}}`
+          // OK:      `const key=JSON.stringify(item,${EXACT_JSON_REPLACER});if(seen.has(key)){${report}}`
+          'custom/canonical-json': 'error',
+        },
+      },
+      {
         // `as OpenAPI` is the single sanctioned cast in `src`.
         files: ['src/openapi/index.ts'],
         rules: {

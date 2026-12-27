@@ -336,7 +336,7 @@ describe('helper/zod', () => {
 
     it('emits typeless array constraints (minItems/maxItems/uniqueItems)', () => {
       expect(emitTypelessRefine({ minItems: 1, maxItems: 5, uniqueItems: true }, recurse)).toBe(
-        `z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){if(val.length<1){ctx.addIssue({code:'custom'})};if(val.length>5){ctx.addIssue({code:'custom'})};{const seen=new Set();for(const item of val){const key=JSON.stringify(item);if(seen.has(key)){ctx.addIssue({code:'custom'});break}seen.add(key)}}}})`,
+        `z.unknown().superRefine((val,ctx)=>{if(Array.isArray(val)){if(val.length<1){ctx.addIssue({code:'custom'})};if(val.length>5){ctx.addIssue({code:'custom'})};{const seen=new Set();for(const item of val){const key=JSON.stringify(item,(_,val)=>typeof val==='bigint'?(Number.isSafeInteger(Number(val))?Number(val):String(val)):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val);if(seen.has(key)){ctx.addIssue({code:'custom'});break}seen.add(key)}}}})`,
       )
     })
 
@@ -364,13 +364,26 @@ describe('helper/zod', () => {
 
     it('emits typeless const check (any-type)', () => {
       expect(emitTypelessRefine({ const: 'fixed' }, recurse)).toBe(
-        `z.unknown().superRefine((val,ctx)=>{if(JSON.stringify("fixed")!==JSON.stringify(val)){ctx.addIssue({code:'custom'})}})`,
+        `z.unknown().superRefine((val,ctx)=>{if("\\"fixed\\""!==JSON.stringify(val,(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val)){ctx.addIssue({code:'custom'})}})`,
       )
     })
 
     it('emits typeless enum check (any-type)', () => {
       expect(emitTypelessRefine({ enum: ['a', 'b', 'c'] }, recurse)).toBe(
-        `z.unknown().superRefine((val,ctx)=>{if(!["a","b","c"].some((e)=>JSON.stringify(e)===JSON.stringify(val))){ctx.addIssue({code:'custom'})}})`,
+        `z.unknown().superRefine((val,ctx)=>{if(!["\\"a\\"","\\"b\\"","\\"c\\""].includes(JSON.stringify(val,(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val))){ctx.addIssue({code:'custom'})}})`,
+      )
+    })
+
+    it('writes a const and the members of an enum with their keys in one order (#750)', () => {
+      const canonical =
+        "(_,val)=>typeof val==='bigint'?Number(val):typeof val==='object'&&val!==null&&!Array.isArray(val)?Object.fromEntries(Object.entries(val).sort(([a],[b])=>a<b?-1:a>b?1:0)):val"
+      expect(emitTypelessRefine({ const: { b: 1, a: [{ d: 2, c: 3 }] } }, recurse)).toBe(
+        String.raw`z.unknown().superRefine((val,ctx)=>{if("{\"a\":[{\"c\":3,\"d\":2}],\"b\":1}"!==JSON.stringify(val,${canonical})){ctx.addIssue({code:'custom'})}})`,
+      )
+      expect(
+        emitTypelessRefine({ enum: [{ b: 1, a: 2 }, [2, 1]] } as unknown as Schema, recurse),
+      ).toBe(
+        String.raw`z.unknown().superRefine((val,ctx)=>{if(!["{\"a\":2,\"b\":1}","[2,1]"].includes(JSON.stringify(val,${canonical}))){ctx.addIssue({code:'custom'})}})`,
       )
     })
 
