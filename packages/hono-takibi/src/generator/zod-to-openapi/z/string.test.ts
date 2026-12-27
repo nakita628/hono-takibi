@@ -271,7 +271,7 @@ describe('string', () => {
       // format + pattern
       [
         { type: 'string', format: 'email', pattern: '^.+@example\\.com$' },
-        'z.email().regex(/^.+@example\\.com$/)',
+        'z.email().regex(/^.+@example\\.com$/u)',
       ],
       // format + minLength
       [{ type: 'string', format: 'uuid', minLength: 36 }, 'z.uuid().min(36)'],
@@ -963,6 +963,73 @@ describe('string', () => {
       [{ type: 'string', pattern: '' }, 'z.string().regex(/(?:)/)'],
     ])('string(%o) → %s', (input, expected) => {
       expect(string(input)).toBe(expected)
+    })
+  })
+
+  // #749: a pattern has the flag `u` where the flag changes what it matches. Without it a
+  // character above U+FFFF is two to `.`, a negated class and a quantifier on them.
+  describe('pattern with the flag u (#749)', () => {
+    it.concurrent.each<[Schema, string]>([
+      [{ type: 'string', pattern: '^[𠮷吉]田$' }, 'z.string().regex(/^[𠮷吉]田$/u)'],
+      [{ type: 'string', pattern: '^.田$' }, 'z.string().regex(/^.田$/u)'],
+      [
+        { type: 'string', pattern: '^.{1,3}$', maxLength: 3 },
+        'z.string().regex(/^.{1,3}$/u).max(3)',
+      ],
+      [{ type: 'string', pattern: '^[^/]+$' }, 'z.string().regex(/^[^\\/]+$/u)'],
+      // a range above U+FFFF compiles only with `u`: the schema had no `.regex()` at all
+      [{ type: 'string', pattern: '^[一-龠𠀀-𪛟]+$' }, 'z.string().regex(/^[一-龠𠀀-𪛟]+$/u)'],
+      // beside the flag, an escape `u` refuses is written as the character it stands for
+      [{ type: 'string', pattern: '^[^\\-\\_]$' }, 'z.string().regex(/^[^\\-_]$/u)'],
+      [{ type: 'string', pattern: '^.+\\@.+$' }, 'z.string().regex(/^.+@.+$/u)'],
+      // what `u` refuses and no rewrite mends keeps the literal without it
+      [{ type: 'string', pattern: '^.{[a-z]+}$' }, 'z.string().regex(/^.{[a-z]+}$/)'],
+      // a pattern that names UTF-16 halves is written for a reading without the flag
+      [
+        { type: 'string', pattern: '^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])+$' },
+        'z.string().regex(/^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])+$/)',
+      ],
+      [
+        { type: 'string', pattern: '^.田$', 'x-pattern-message': '姓は 2 文字' },
+        'z.string().regex(/^.田$/u,{error:"姓は 2 文字"})',
+      ],
+    ])('string(%o) → %s', (input, expected) => {
+      expect(string(input)).toBe(expected)
+    })
+
+    // A pattern that names characters below U+D800 one by one matches the same strings
+    // with the flag and without: it is written as it was, escapes and all.
+    it.concurrent.each<[Schema, string]>([
+      [{ type: 'string', pattern: '^[a-z0-9-]+$' }, 'z.string().regex(/^[a-z0-9-]+$/)'],
+      [{ type: 'string', pattern: '^[a-zA-Z0-9._-]+$' }, 'z.string().regex(/^[a-zA-Z0-9._-]+$/)'],
+      [{ type: 'string', pattern: '^v\\d+\\.\\d+$' }, 'z.string().regex(/^v\\d+\\.\\d+$/)'],
+      [{ type: 'string', pattern: '^\\d{3}\\-\\d{4}$' }, 'z.string().regex(/^\\d{3}\\-\\d{4}$/)'],
+      [{ type: 'string', pattern: '^\\w+\\@\\w+$' }, 'z.string().regex(/^\\w+\\@\\w+$/)'],
+    ])('string(%o) → %s', (input, expected) => {
+      expect(string(input)).toBe(expected)
+    })
+
+    // The literal is one the formatter reads: a character above U+FFFF inside a class, a
+    // range of two, and an escape written as its character.
+    it.concurrent.each<[Schema, string]>([
+      [
+        { type: 'string', pattern: '^[𠮷吉]田$' },
+        'export const X = z.string().regex(/^[𠮷吉]田$/u)\n',
+      ],
+      [
+        { type: 'string', pattern: '^[一-龠𠀀-𪛟]+$' },
+        'export const X = z.string().regex(/^[一-龠𠀀-𪛟]+$/u)\n',
+      ],
+      [
+        { type: 'string', pattern: '^[^\\-\\_]$' },
+        'export const X = z.string().regex(/^[^\\-_]$/u)\n',
+      ],
+    ])('fmt(string(%o)) is ok', async (input, expected) => {
+      await expect(
+        Effect.runPromise(
+          Effect.provide(fmt(`export const X = ${string(input)}`), NodeFileSystem.layer),
+        ),
+      ).resolves.toBe(expected)
     })
   })
 

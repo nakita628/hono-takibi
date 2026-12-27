@@ -1854,3 +1854,36 @@ describe('helper/zod: a pattern is written as a regex literal (#748)', () => {
     )
   })
 })
+
+// A pattern a helper writes has the flag `u` where the flag changes what it matches (#749):
+// a key or a value with a character above U+FFFF is read as the one character it is.
+describe('helper/zod: a pattern has the flag u where it changes the reading (#749)', () => {
+  // A range above U+FFFF compiles only with `u`: it had no literal, and was left out.
+  it('makePatternKeyTest lists a pattern that only u compiles', () => {
+    expect(makePatternKeyTest({ patternProperties: { '^.$': {}, '^[😀-🙏]+$': {} } })).toBe(
+      '[/^.$/u,/^[😀-🙏]+$/u].some((p)=>p.test(k))',
+    )
+  })
+
+  // Beside the flag an escape `u` refuses is the character it stands for; what `u` refuses
+  // otherwise, and what the flag changes nothing in, keep the literal without it.
+  it('makePatternKeyTest writes each pattern as regexLiteral reads it', () => {
+    expect(
+      makePatternKeyTest({
+        patternProperties: { '^[^\\-\\_]+$': {}, '^.{[a-z]+}$': {}, '^x\\-': {} },
+      }),
+    ).toBe('[/^[^\\-_]+$/u,/^.{[a-z]+}$/,/^x\\-/].some((p)=>p.test(k))')
+  })
+
+  it('emitTypelessRefine reads a value one character at a time', () => {
+    expect(emitTypelessRefine({ pattern: '^.$' }, recurse)).toBe(
+      `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^.$/u.test(val)){ctx.addIssue({code:'custom'})}}})`,
+    )
+  })
+
+  it('emitTypelessRefine reads a key one character at a time', () => {
+    expect(emitTypelessRefine({ propertyNames: { pattern: '^.$' } }, recurse)).toBe(
+      `z.unknown().superRefine((val,ctx)=>{if(typeof val==='object'&&val!==null&&!Array.isArray(val)){for(const k of Object.keys(val)){if(!/^.$/u.test(k)){ctx.addIssue({code:'custom'})}}}})`,
+    )
+  })
+})
