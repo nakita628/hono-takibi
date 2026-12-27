@@ -7802,7 +7802,7 @@ describe('zodToOpenAPI', () => {
             'x-error-message': 'fooにはbarが必要',
           })
           expect(generated).toBe(
-            `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'custom',message:"fooにはbarが必要",path:["bar"]})}})`,
+            `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["bar"],message:"fooにはbarが必要"})}})`,
           )
           // skip runtime: z.looseObject({}) strips unknown keys (foo/bar) before superRefine
         })
@@ -11354,7 +11354,9 @@ describe('zodToOpenAPI', () => {
         if (Object.hasOwn(o, 'creditCard')) {
           if (!Object.hasOwn(o, 'cvv')) {
             ctx.addIssue({
-              code: 'custom',
+              code: 'invalid_type',
+              expected: 'nonoptional',
+              input: undefined,
               path: ['cvv'],
               message: 'creditCardを使う場合はcvvが必須です',
             })
@@ -11374,7 +11376,7 @@ describe('zodToOpenAPI', () => {
           'x-dependentRequired-message': 'creditCardを使う場合はcvvが必須です',
         }),
       ).toBe(
-        'z.object({creditCard:z.string().exactOptional(),cvv:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"creditCard")){return}if(!Object.hasOwn(o,"cvv")){ctx.addIssue({code:\'custom\',message:"creditCardを使う場合はcvvが必須です",path:["cvv"]})}}).openapi({"required":[]})',
+        'z.object({creditCard:z.string().exactOptional(),cvv:z.string().exactOptional()}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"creditCard")){return}if(!Object.hasOwn(o,"cvv")){ctx.addIssue({code:\'invalid_type\',expected:\'nonoptional\',input:undefined,path:["cvv"],message:"creditCardを使う場合はcvvが必須です"})}}).openapi({"required":[]})',
       )
     })
     it.concurrent('runtime: {} PASSES (no creditCard)', () => {
@@ -11389,7 +11391,8 @@ describe('zodToOpenAPI', () => {
       if (!valid.success) {
         expect(valid.error.issues).toStrictEqual([
           {
-            code: 'custom',
+            code: 'invalid_type',
+            expected: 'nonoptional',
             path: ['cvv'],
             message: 'creditCardを使う場合はcvvが必須です',
           },
@@ -17061,7 +17064,9 @@ type Parsed = {
   }
 }
 type Evaluated = {
-  readonly safeParse: (value: unknown) => Parsed
+  // `error` is the error map of one parse: how a test words the issues in a locale without
+  // setting the config every other test reads.
+  readonly safeParse: (value: unknown, params?: { readonly error: z.core.$ZodErrorMap }) => Parsed
   readonly safeParseAsync: (value: unknown) => Promise<Parsed>
 }
 
@@ -19705,6 +19710,125 @@ describe('x-normalize is written for the four forms alone (#754)', () => {
         inclusive: true,
         path: [],
         message: 'Too small: expected string to have >=2 characters',
+      },
+    ])
+  })
+})
+
+// The issue of a key that is required and absent, as Zod reports it.
+const absent = (path: readonly PropertyKey[], message: string) => ({
+  code: 'invalid_type',
+  expected: 'nonoptional',
+  path,
+  message,
+})
+
+// #755: a key that another key requires and that is absent is reported as Zod reports a
+// required key that is absent, so the locale words it. The generator wrote an English
+// sentence of its own before, `requires "billing" when "card" present`, which no locale
+// changed.
+describe('dependentRequired reports the issue Zod has for a required key (#755)', () => {
+  // The schema of the issue.
+  const Deps: Schema = {
+    type: 'object',
+    properties: { card: { type: 'string' }, billing: { type: 'string' } },
+    dependentRequired: { card: ['billing'] },
+  }
+  it.concurrent('runtime: the issue is invalid_type at the key, in the words of Zod', () => {
+    expect(issuesOf(Deps, { card: '4111' })).toStrictEqual([
+      absent(['billing'], 'Invalid input: expected nonoptional, received undefined'),
+    ])
+  })
+
+  // The issue this is: what Zod itself reports for a required key that takes any value.
+  it.concurrent('runtime: it is the issue of a required key that is absent', () => {
+    expect(
+      issuesOf({ type: 'object', properties: { billing: {} }, required: ['billing'] }, {}),
+    ).toStrictEqual(issuesOf(Deps, { card: '4111' }))
+  })
+
+  it.concurrent.each<[string, z.core.$ZodErrorMap, string]>([
+    ['en', z.locales.en().localeError, 'Invalid input: expected nonoptional, received undefined'],
+    [
+      'ja',
+      z.locales.ja().localeError,
+      '無効な入力: nonoptionalが期待されましたが、undefinedが入力されました',
+    ],
+    ['fr', z.locales.fr().localeError, 'Entrée invalide : non optionnel attendu, indéfini reçu'],
+  ])('runtime: the locale %s words it', (_, error, message) => {
+    expect(
+      evaluated(zodToOpenAPI(Deps)).safeParse({ card: '4111' }, { error }).error?.issues,
+    ).toStrictEqual([absent(['billing'], message)])
+  })
+
+  it.concurrent('runtime: a message of the document is reported in every locale', () => {
+    const error = z.locales.ja().localeError
+    expect(
+      evaluated(
+        zodToOpenAPI({ ...Deps, 'x-dependentRequired-message': 'billing goes with card' }),
+      ).safeParse({ card: '4111' }, { error }).error?.issues,
+    ).toStrictEqual([absent(['billing'], 'billing goes with card')])
+    expect(
+      evaluated(zodToOpenAPI({ ...Deps, 'x-error-message': 'payment is invalid' })).safeParse(
+        { card: '4111' },
+        { error },
+      ).error?.issues,
+    ).toStrictEqual([absent(['billing'], 'payment is invalid')])
+  })
+
+  it.concurrent('runtime: a function is called with the issue', () => {
+    expect(
+      issuesOf(
+        {
+          ...Deps,
+          'x-dependentRequired-message':
+            '(issue) => `${issue.code}/${issue.expected}/${String(issue.input)}/${issue.path.join(".")}`',
+        },
+        { card: '4111' },
+      ),
+    ).toStrictEqual([absent(['billing'], 'invalid_type/nonoptional/undefined/billing')])
+  })
+
+  it.concurrent('runtime: every dependency that is absent is reported, each at its key', () => {
+    const Several: Schema = { type: 'object', dependentRequired: { a: ['b', 'c'], d: ['e'] } }
+    const message = 'Invalid input: expected nonoptional, received undefined'
+    expect(issuesOf(Several, { a: 1, d: 1 })).toStrictEqual([
+      absent(['b'], message),
+      absent(['c'], message),
+      absent(['e'], message),
+    ])
+    expect(issuesOf(Several, { a: 1, c: 1 })).toStrictEqual([absent(['b'], message)])
+    expect(
+      evaluated(zodToOpenAPI(Several)).safeParse({ a: 1, b: 1, c: 1, d: 1, e: 1 }),
+    ).toStrictEqual({ success: true, data: { a: 1, b: 1, c: 1, d: 1, e: 1 } })
+  })
+
+  it.concurrent('runtime: the path of an object inside another starts at the outer one', () => {
+    expect(
+      issuesOf({ type: 'object', properties: { payment: Deps } }, { payment: { card: '4111' } }),
+    ).toStrictEqual([
+      absent(['payment', 'billing'], 'Invalid input: expected nonoptional, received undefined'),
+    ])
+  })
+
+  it.concurrent.each<[unknown]>([[{}], [{ billing: 'x' }], [{ card: '4111', billing: 'x' }]])(
+    'runtime: %j is accepted',
+    (value) => {
+      expect(evaluated(zodToOpenAPI(Deps)).safeParse(value)).toStrictEqual({
+        success: true,
+        data: value,
+      })
+    },
+  )
+
+  // The property refuses the absent key first, and no refinement runs after that.
+  it.concurrent('runtime: a key that is required as well is reported once', () => {
+    expect(issuesOf({ ...Deps, required: ['billing'] }, { card: '4111' })).toStrictEqual([
+      {
+        expected: 'string',
+        code: 'invalid_type',
+        path: ['billing'],
+        message: 'Invalid input: expected string, received undefined',
       },
     ])
   })

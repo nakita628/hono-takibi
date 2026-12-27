@@ -1,0 +1,204 @@
+openapi: 3.1.0
+info:
+  title: dependentRequired
+  version: 1.0.0
+  description: |
+    A key that another key requires and that is absent is reported as Zod reports a required
+    key that is absent, so the locale words it (#755).
+
+paths:
+  /payment:
+    post:
+      operationId: postPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payment'
+      responses:
+        '200':
+          description: OK
+
+  /message:
+    post:
+      operationId: postMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Message'
+      responses:
+        '200':
+          description: OK
+
+  /fallback:
+    post:
+      operationId: postFallback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Fallback'
+      responses:
+        '200':
+          description: OK
+
+  /function:
+    post:
+      operationId: postFunction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Function'
+      responses:
+        '200':
+          description: OK
+
+  /several:
+    post:
+      operationId: postSeveral
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Several'
+      responses:
+        '200':
+          description: OK
+
+  /nested:
+    post:
+      operationId: postNested
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Nested'
+      responses:
+        '200':
+          description: OK
+
+  /required:
+    post:
+      operationId: postRequired
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Required'
+      responses:
+        '200':
+          description: OK
+
+  /undeclared:
+    post:
+      operationId: postUndeclared
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Undeclared'
+      responses:
+        '200':
+          description: OK
+
+components:
+  schemas:
+    # The schema of the issue: `card` requires `billing`, and the document has no message.
+    Payment:
+      type: object
+      properties:
+        card:
+          type: string
+        billing:
+          type: string
+      dependentRequired:
+        card: [billing]
+
+    # The document has a message for the keyword.
+    Message:
+      type: object
+      properties:
+        card:
+          type: string
+        billing:
+          type: string
+      dependentRequired:
+        card: [billing]
+      x-dependentRequired-message: billing goes with card
+
+    # The document has a message for the object alone.
+    Fallback:
+      type: object
+      properties:
+        card:
+          type: string
+        billing:
+          type: string
+      dependentRequired:
+        card: [billing]
+      x-error-message: payment is invalid
+
+    # The message is a function of the issue.
+    Function:
+      type: object
+      properties:
+        card:
+          type: string
+        billing:
+          type: string
+      dependentRequired:
+        card: [billing]
+      x-dependentRequired-message: '(issue) => `${issue.path.join(".")} is required: ${issue.code}`'
+
+    # Two keys require others: `card` two of them, `coupon` one.
+    Several:
+      type: object
+      properties:
+        card:
+          type: string
+        billing:
+          type: string
+        cvv:
+          type: string
+        coupon:
+          type: string
+        campaign:
+          type: string
+      dependentRequired:
+        card: [billing, cvv]
+        coupon: [campaign]
+
+    # The object stands inside another one.
+    Nested:
+      type: object
+      properties:
+        payment:
+          $ref: '#/components/schemas/Payment'
+
+    # `billing` is required whatever the other keys are, and required by `card` as well.
+    Required:
+      type: object
+      required: [billing]
+      properties:
+        card:
+          type: string
+        billing:
+          type: string
+      dependentRequired:
+        card: [billing]
+
+    # No key is declared: `a` requires `b`, and both take any value.
+    Undeclared:
+      type: object
+      dependentRequired:
+        a: [b]

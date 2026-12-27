@@ -104,7 +104,7 @@ describe('object', () => {
           'x-error-message': 'オブジェクト必須',
           'x-dependentRequired-message': 'fooにはbarが必要',
         },
-        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'custom',message:"fooにはbarが必要",path:["bar"]})}})`,
+        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["bar"],message:"fooにはbarが必要"})}})`,
       ],
       // x-dependentRequired-message alone (no x-error-message)
       [
@@ -113,7 +113,7 @@ describe('object', () => {
           dependentRequired: { foo: ['bar'] },
           'x-dependentRequired-message': 'fooにはbarが必要',
         },
-        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'custom',message:"fooにはbarが必要",path:["bar"]})}})`,
+        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["bar"],message:"fooにはbarが必要"})}})`,
       ],
       // fallback: no x-dependentRequired-message → x-error-message used
       [
@@ -122,15 +122,16 @@ describe('object', () => {
           dependentRequired: { foo: ['bar'] },
           'x-error-message': 'エラー',
         },
-        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'custom',message:"エラー",path:["bar"]})}})`,
+        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["bar"],message:"エラー"})}})`,
       ],
-      // no message at all → default 'requires "<dep>" when "<key>" present'
+      // no message at all → the issue Zod has for a required key that is absent,
+      // which the locale words (#755)
       [
         {
           type: 'object',
           dependentRequired: { foo: ['bar'] },
         },
-        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'custom',message:"requires \\"bar\\" when \\"foo\\" present",path:["bar"]})}})`,
+        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["bar"]})}})`,
       ],
       // multiple deps per key (foo requires both bar and baz)
       // each missing dep emits its own issue at path:[d]
@@ -140,7 +141,7 @@ describe('object', () => {
           dependentRequired: { foo: ['bar', 'baz'] },
           'x-dependentRequired-message': '依存エラー',
         },
-        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'custom',message:"依存エラー",path:["bar"]})};if(!Object.hasOwn(o,"baz")){ctx.addIssue({code:'custom',message:"依存エラー",path:["baz"]})}})`,
+        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["bar"],message:"依存エラー"})};if(!Object.hasOwn(o,"baz")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["baz"],message:"依存エラー"})}})`,
       ],
       // multiple dependentRequired entries
       [
@@ -149,7 +150,7 @@ describe('object', () => {
           dependentRequired: { foo: ['bar'], baz: ['qux'] },
           'x-dependentRequired-message': '依存エラー',
         },
-        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'custom',message:"依存エラー",path:["bar"]})}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"baz")){return}if(!Object.hasOwn(o,"qux")){ctx.addIssue({code:'custom',message:"依存エラー",path:["qux"]})}})`,
+        `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"foo")){return}if(!Object.hasOwn(o,"bar")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["bar"],message:"依存エラー"})}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"baz")){return}if(!Object.hasOwn(o,"qux")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["qux"],message:"依存エラー"})}})`,
       ],
     ])('object(%o) → %s', (input, expected) => {
       expect(object(input)).toBe(expected)
@@ -893,7 +894,7 @@ describe('object', () => {
           'x-propertyNames-message': 'キー名は小文字',
           'x-dependentRequired-message': 'emailにはnameが必要',
         },
-        `z.looseObject({}).refine((val)=>Object.keys(val).length>=1,{error:"最低1つ"}).refine((val)=>Object.keys(val).length<=10,{error:"最大10"}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字"})}}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"email")){return}if(!Object.hasOwn(o,"name")){ctx.addIssue({code:'custom',message:"emailにはnameが必要",path:["name"]})}})`,
+        `z.looseObject({}).refine((val)=>Object.keys(val).length>=1,{error:"最低1つ"}).refine((val)=>Object.keys(val).length<=10,{error:"最大10"}).superRefine((o,ctx)=>{const regex=/^[a-z]+$/;for(const k of Object.keys(o)){if(!regex.test(k)){ctx.addIssue({code:"custom",path:[k],message:"キー名は小文字"})}}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"email")){return}if(!Object.hasOwn(o,"name")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["name"],message:"emailにはnameが必要"})}})`,
       ],
       // x-error-message as fallback for dependentRequired, independent minProperties
       [
@@ -904,7 +905,7 @@ describe('object', () => {
           'x-error-message': 'オブジェクトエラー',
           'x-minProperties-message': '最低2つ必要',
         },
-        `z.looseObject({}).refine((val)=>Object.keys(val).length>=2,{error:"最低2つ必要"}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a")){return}if(!Object.hasOwn(o,"b")){ctx.addIssue({code:'custom',message:"オブジェクトエラー",path:["b"]})}})`,
+        `z.looseObject({}).refine((val)=>Object.keys(val).length>=2,{error:"最低2つ必要"}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a")){return}if(!Object.hasOwn(o,"b")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["b"],message:"オブジェクトエラー"})}})`,
       ],
     ])('object(%o) → %s', (input, expected) => {
       expect(object(input)).toBe(expected)
@@ -1083,7 +1084,7 @@ describe('x-properties-message (#752)', () => {
         'x-properties-message': 'M',
       }),
     ).toBe(
-      `z.object({id:z.string().exactOptional()})${override(['id'], '"M"')}.refine((val)=>Object.keys(val).length>=1).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"id")){return}if(!Object.hasOwn(o,"name")){ctx.addIssue({code:'custom',message:"requires \\"name\\" when \\"id\\" present",path:["name"]})}})`,
+      `z.object({id:z.string().exactOptional()})${override(['id'], '"M"')}.refine((val)=>Object.keys(val).length>=1).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"id")){return}if(!Object.hasOwn(o,"name")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["name"]})}})`,
     )
     expect(
       object({
@@ -1142,5 +1143,92 @@ describe('x-properties-message (#752)', () => {
         'x-properties-message': '',
       }),
     ).toBe('z.object({id:z.string().exactOptional()})')
+  })
+})
+
+// What the check of one dependency is written as: `message` is the last key, where the
+// document has a message.
+const dependency = (key: string, message = '') =>
+  `if(!Object.hasOwn(o,${JSON.stringify(key)})){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:[${JSON.stringify(key)}]${message === '' ? '' : `,message:${message}`}})}`
+
+// #755: a key that another key requires and that is absent is reported as Zod reports a
+// required key that is absent, so the locale words it. The generator wrote an English
+// sentence of its own before, `requires "billing" when "card" present`, which no locale
+// changed.
+describe('dependentRequired reports the issue Zod has for a required key (#755)', () => {
+  // The schema of the issue.
+  const Deps: Schema = {
+    type: 'object',
+    properties: { card: { type: 'string' }, billing: { type: 'string' } },
+    dependentRequired: { card: ['billing'] },
+  }
+  const base = 'z.object({card:z.string().exactOptional(),billing:z.string().exactOptional()})'
+
+  it.concurrent('codegen: with no message of the document, the issue has no message', () => {
+    expect(object(Deps)).toBe(
+      `${base}.superRefine((o,ctx)=>{if(!Object.hasOwn(o,"card")){return}${dependency('billing')}})`,
+    )
+  })
+
+  // `input: undefined` is written out: `ctx.addIssue` gives an issue with no `input` the
+  // whole object, and the locale would say `received object`.
+  it.concurrent('codegen: the issue is written in full', () => {
+    expect(dependency('billing')).toBe(
+      `if(!Object.hasOwn(o,"billing")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["billing"]})}`,
+    )
+  })
+
+  it.concurrent('codegen: x-dependentRequired-message is the message of the issue', () => {
+    expect(object({ ...Deps, 'x-dependentRequired-message': 'billing goes with card' })).toBe(
+      `${base}.superRefine((o,ctx)=>{if(!Object.hasOwn(o,"card")){return}${dependency('billing', '"billing goes with card"')}})`,
+    )
+  })
+
+  it.concurrent('codegen: x-error-message is the message where there is no other', () => {
+    expect(object({ ...Deps, 'x-error-message': 'payment is invalid' })).toBe(
+      `z.object({card:z.string().exactOptional(),billing:z.string().exactOptional()},{error:(issue)=>issue.code==='unrecognized_keys'?undefined:"payment is invalid"}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"card")){return}${dependency('billing', '"payment is invalid"')}})`,
+    )
+    expect(
+      object({
+        ...Deps,
+        'x-error-message': 'payment is invalid',
+        'x-dependentRequired-message': 'billing goes with card',
+      }),
+    ).toBe(
+      `z.object({card:z.string().exactOptional(),billing:z.string().exactOptional()},{error:(issue)=>issue.code==='unrecognized_keys'?undefined:"payment is invalid"}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"card")){return}${dependency('billing', '"billing goes with card"')}})`,
+    )
+  })
+
+  // A message that is a function is called with the issue it words.
+  it.concurrent('codegen: a function is called with the issue', () => {
+    expect(
+      object({
+        ...Deps,
+        'x-dependentRequired-message': '(issue) => `${issue.code} at ${issue.path.join(".")}`',
+      }),
+    ).toBe(
+      `${base}.superRefine((o,ctx)=>{if(!Object.hasOwn(o,"card")){return}${dependency('billing', '((issue) => `${issue.code} at ${issue.path.join(".")}`)({code:\'invalid_type\',expected:\'nonoptional\',input:undefined,path:["billing"]})')}})`,
+    )
+  })
+
+  it.concurrent.each<[unknown]>([[''], [null]])(
+    'codegen: x-dependentRequired-message: %o is no message',
+    (message) => {
+      expect(object({ ...Deps, 'x-dependentRequired-message': message } as unknown as Schema)).toBe(
+        `${base}.superRefine((o,ctx)=>{if(!Object.hasOwn(o,"card")){return}${dependency('billing')}})`,
+      )
+    },
+  )
+
+  it.concurrent('codegen: each key has a refinement, each dependency a check', () => {
+    expect(object({ type: 'object', dependentRequired: { a: ['b', 'c'], d: ['e'] } })).toBe(
+      `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a")){return}${dependency('b')};${dependency('c')}}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"d")){return}${dependency('e')}})`,
+    )
+  })
+
+  it.concurrent('codegen: a key is written as a string of JavaScript', () => {
+    expect(object({ type: 'object', dependentRequired: { 'a"b': ["c'd", 'e\\f'] } })).toBe(
+      `z.looseObject({}).superRefine((o,ctx)=>{if(!Object.hasOwn(o,"a\\"b")){return}if(!Object.hasOwn(o,"c'd")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["c'd"]})};if(!Object.hasOwn(o,"e\\\\f")){ctx.addIssue({code:'invalid_type',expected:'nonoptional',input:undefined,path:["e\\\\f"]})}})`,
+    )
   })
 })

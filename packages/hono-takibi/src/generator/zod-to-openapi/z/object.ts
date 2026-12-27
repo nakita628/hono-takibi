@@ -302,22 +302,26 @@ export function object(
     additionalSchema !== undefined && isAdditionalKey !== undefined
       ? `.superRefine(${objectRefinement((parse) => `const Schema=${additionalSchema};for(const [k,val] of Object.entries(o)){if(${isAdditionalKey}){const result=${parse('Schema', 'val')};if(!result.success){for(const issue of result.error.issues){ctx.addIssue({...issue,path:[k,...issue.path]})}}}}`)})`
       : ''
-  // Emits an issue per missing dependent key with path:[d] so the JSON pointer
-  // locates it; x-dependentRequired-message (or x-error-message) overrides the
-  // default `requires "<dep>" when "<key>" present` message.
+  // A key that another key requires and that is absent is reported as Zod reports a
+  // required key that is absent: `invalid_type` with `expected: 'nonoptional'`, at the path
+  // of the key. The locale words that issue (#755); the generator wrote an English sentence
+  // of its own before, which no locale changed. `x-dependentRequired-message` (or
+  // `x-error-message`) is the message of the issue where one is set.
+  // `input: undefined` is written out: `ctx.addIssue` gives an issue with no `input` key
+  // the whole object, and the locale would say `received object`.
   const dependentRequired =
     schema.dependentRequired !== undefined && schema.dependentRequired !== null
       ? Object.entries(schema.dependentRequired)
           .map(([key, deps]) => {
             const stmts = deps
               .map((dependency) => {
-                const fallback = dependentRequiredMessage ?? errorMessage
-                const msg = fallback ?? `requires "${dependency}" when "${key}" present`
-                const msgExpr = issueMessage(
-                  msg,
-                  `{code:'custom',path:[${JSON.stringify(dependency)}],input:o}`,
-                )
-                return `if(!Object.hasOwn(o,${JSON.stringify(dependency)})){ctx.addIssue({code:'custom',message:${msgExpr},path:[${JSON.stringify(dependency)}]})}`
+                const issue = `code:'invalid_type',expected:'nonoptional',input:undefined,path:[${JSON.stringify(dependency)}]`
+                const message = dependentRequiredMessage ?? errorMessage
+                const messageProp =
+                  message === undefined || message === null || message === ''
+                    ? ''
+                    : `,message:${issueMessage(message, `{${issue}}`)}`
+                return `if(!Object.hasOwn(o,${JSON.stringify(dependency)})){ctx.addIssue({${issue}${messageProp}})}`
               })
               .join(';')
             return `.superRefine((o,ctx)=>{if(!Object.hasOwn(o,${JSON.stringify(key)})){return}${stmts}})`

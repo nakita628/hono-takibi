@@ -86,6 +86,8 @@ z.string({ error: 'Name must be a string' })
 
 `x-properties-message` replaces the message of every issue a declared property raises, at any depth. The issue keeps its path and its code. The object itself keeps `x-error-message`, and a key that is absent keeps `x-required-message`. Zod runs nothing after a fraction for an integer, so the issues of such a value keep the messages they have.
 
+`dependentRequired` reports a key that is absent as a required key is reported: `invalid_type` at the path of the key. With no `x-dependentRequired-message` and no `x-error-message`, the sentence is Zod's, in the locale that is set.
+
 ### Combinators
 
 | Extension               | Applies to                                                                                                       |

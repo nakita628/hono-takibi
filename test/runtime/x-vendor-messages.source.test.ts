@@ -101,9 +101,11 @@ const FORM = `const FormSchema = z
     }
     if (!Object.hasOwn(o, 'tokenLabel')) {
       ctx.addIssue({
-        code: 'custom',
-        message: 'tokenLabel is required when token is provided',
+        code: 'invalid_type',
+        expected: 'nonoptional',
+        input: undefined,
         path: ['tokenLabel'],
+        message: 'tokenLabel is required when token is provided',
       })
     }
   })

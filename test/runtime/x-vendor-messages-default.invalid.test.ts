@@ -1045,7 +1045,8 @@ describe('form: x-dependentRequired-message', () => {
     expect(body.error.name).toBe('ZodError')
     expect(JSON.parse(body.error.message)).toStrictEqual([
       {
-        code: 'custom',
+        code: 'invalid_type',
+        expected: 'nonoptional',
         message: 'tokenLabel is required when token is provided',
         path: ['tokenLabel'],
       },
@@ -1622,7 +1623,8 @@ describe('payment: x-dependentRequired-message and x-dependentSchemas-message', 
     expect(body.error.name).toBe('ZodError')
     expect(JSON.parse(body.error.message)).toStrictEqual([
       {
-        code: 'custom',
+        code: 'invalid_type',
+        expected: 'nonoptional',
         message: 'billing_zip is required when credit_card is provided',
         path: ['billing_zip'],
       },
@@ -1669,7 +1671,8 @@ describe('payment: x-dependentRequired-message and x-dependentSchemas-message', 
     expect(body.error.name).toBe('ZodError')
     expect(JSON.parse(body.error.message)).toStrictEqual([
       {
-        code: 'custom',
+        code: 'invalid_type',
+        expected: 'nonoptional',
         message: 'billing_zip is required when credit_card is provided',
         path: ['billing_zip'],
       },
