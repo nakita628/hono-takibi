@@ -2818,7 +2818,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: uuidv4 → z.uuidv4() (accepts a v4 uuid / rejects "not-uuid")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'uuidv4' })).toBe('z.uuidv4()')
+        expect(zodToOpenAPI({ type: 'string', format: 'uuidv4' })).toBe(
+          'z.uuidv4().openapi({format:"uuidv4"})',
+        )
         const runtime = z.uuidv4()
         expect(runtime.safeParse('550e8400-e29b-41d4-a716-446655440000').success).toBe(true)
         const result = runtime.safeParse('not-uuid')
@@ -2839,7 +2841,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: uuidv7 → z.uuidv7() (accepts a v7 uuid / rejects "not-uuid")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'uuidv7' })).toBe('z.uuidv7()')
+        expect(zodToOpenAPI({ type: 'string', format: 'uuidv7' })).toBe(
+          'z.uuidv7().openapi({format:"uuidv7"})',
+        )
         const runtime = z.uuidv7()
         expect(runtime.safeParse('018f4d1b-3b8c-7000-8000-000000000000').success).toBe(true)
         const result = runtime.safeParse('not-uuid')
@@ -2899,7 +2903,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: base64 → z.base64() (accepts "aGVsbG8=" / rejects "!!!not-base64!!!")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'base64' })).toBe('z.base64()')
+        expect(zodToOpenAPI({ type: 'string', format: 'base64' })).toBe(
+          'z.base64().openapi({format:"base64"})',
+        )
         const runtime = z.base64()
         expect(runtime.safeParse('aGVsbG8=').success).toBe(true)
         const result = runtime.safeParse('!!!not-base64!!!')
@@ -2917,7 +2923,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: nanoid → z.nanoid() (accepts 21-char nanoid / rejects "short")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'nanoid' })).toBe('z.nanoid()')
+        expect(zodToOpenAPI({ type: 'string', format: 'nanoid' })).toBe(
+          'z.nanoid().openapi({format:"nanoid"})',
+        )
         const runtime = z.nanoid()
         expect(runtime.safeParse('V1StGXR8_Z5jdHi6B-myT').success).toBe(true)
         const result = runtime.safeParse('short')
@@ -2998,7 +3006,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: ipv4 → z.ipv4() (accepts "127.0.0.1" / rejects "999.999.999.999")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'ipv4' })).toBe('z.ipv4()')
+        expect(zodToOpenAPI({ type: 'string', format: 'ipv4' })).toBe(
+          'z.ipv4().openapi({format:"ipv4"})',
+        )
         const runtime = z.ipv4()
         expect(runtime.safeParse('127.0.0.1').success).toBe(true)
         const result = runtime.safeParse('999.999.999.999')
@@ -3019,7 +3029,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: ipv6 → z.ipv6() (accepts "::1" / rejects "not-ipv6")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'ipv6' })).toBe('z.ipv6()')
+        expect(zodToOpenAPI({ type: 'string', format: 'ipv6' })).toBe(
+          'z.ipv6().openapi({format:"ipv6"})',
+        )
         const runtime = z.ipv6()
         expect(runtime.safeParse('::1').success).toBe(true)
         const result = runtime.safeParse('not-ipv6')
@@ -3037,7 +3049,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: cidrv4 → z.cidrv4() (accepts "10.0.0.0/8" / rejects "not-cidr")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'cidrv4' })).toBe('z.cidrv4()')
+        expect(zodToOpenAPI({ type: 'string', format: 'cidrv4' })).toBe(
+          'z.cidrv4().openapi({format:"cidrv4"})',
+        )
         const runtime = z.cidrv4()
         expect(runtime.safeParse('10.0.0.0/8').success).toBe(true)
         const result = runtime.safeParse('not-cidr')
@@ -3058,7 +3072,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: cidrv6 → z.cidrv6() (accepts "::/0" / rejects "not-cidr")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'cidrv6' })).toBe('z.cidrv6()')
+        expect(zodToOpenAPI({ type: 'string', format: 'cidrv6' })).toBe(
+          'z.cidrv6().openapi({format:"cidrv6"})',
+        )
         const runtime = z.cidrv6()
         expect(runtime.safeParse('::/0').success).toBe(true)
         const result = runtime.safeParse('not-cidr')
@@ -3232,7 +3248,9 @@ describe('zodToOpenAPI', () => {
       })
 
       it.concurrent('string format: jwt → z.jwt() (accepts a sample HS256 JWT / rejects "not-jwt")', () => {
-        expect(zodToOpenAPI({ type: 'string', format: 'jwt' })).toBe('z.jwt()')
+        expect(zodToOpenAPI({ type: 'string', format: 'jwt' })).toBe(
+          'z.jwt().openapi({format:"jwt"})',
+        )
         const runtime = z.jwt()
         expect(
           runtime.safeParse(
@@ -3534,7 +3552,9 @@ describe('zodToOpenAPI', () => {
             }
           })
           it.concurrent('number: multipleOf(2)', () => {
-            expect(zodToOpenAPI({ type: 'number', multipleOf: 2 })).toBe('z.number().multipleOf(2)')
+            expect(zodToOpenAPI({ type: 'number', multipleOf: 2 })).toBe(
+              'z.number().multipleOf(2).openapi({multipleOf:2})',
+            )
             const runtime = z.number().multipleOf(2)
             expect(runtime.safeParse(4).success).toBe(true)
             const result = runtime.safeParse(3)
@@ -3617,7 +3637,9 @@ describe('zodToOpenAPI', () => {
 
         describe('type: number, format: float', () => {
           it.concurrent('number: format=float → z.float32()', () => {
-            expect(zodToOpenAPI({ type: 'number', format: 'float' })).toBe('z.float32()')
+            expect(zodToOpenAPI({ type: 'number', format: 'float' })).toBe(
+              'z.float32().openapi({format:"float"})',
+            )
             const runtime = z.float32()
             expect(runtime.safeParse(1.5).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -3640,7 +3662,7 @@ describe('zodToOpenAPI', () => {
                 format: 'float',
                 nullable: true,
               }),
-            ).toBe('z.float32().nullable()')
+            ).toBe('z.float32().nullable().openapi({format:"float"})')
             const runtime = z.float32().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -3663,7 +3685,7 @@ describe('zodToOpenAPI', () => {
                 format: 'float',
                 nullable: true,
               }),
-            ).toBe('z.float32().nullable()')
+            ).toBe('z.float32().nullable().openapi({format:"float"})')
             const runtime = z.float32().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -3680,7 +3702,9 @@ describe('zodToOpenAPI', () => {
             }
           })
           it.concurrent('number: format=float64 → z.float64()', () => {
-            expect(zodToOpenAPI({ type: 'number', format: 'float64' })).toBe('z.float64()')
+            expect(zodToOpenAPI({ type: 'number', format: 'float64' })).toBe(
+              'z.float64().openapi({format:"float64"})',
+            )
             const runtime = z.float64()
             expect(runtime.safeParse(1.5).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -3703,7 +3727,7 @@ describe('zodToOpenAPI', () => {
                 format: 'float64',
                 nullable: true,
               }),
-            ).toBe('z.float64().nullable()')
+            ).toBe('z.float64().nullable().openapi({format:"float64"})')
             const runtime = z.float64().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -3726,7 +3750,7 @@ describe('zodToOpenAPI', () => {
                 format: 'float64',
                 nullable: true,
               }),
-            ).toBe('z.float64().nullable()')
+            ).toBe('z.float64().nullable().openapi({format:"float64"})')
             const runtime = z.float64().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -4046,7 +4070,9 @@ describe('zodToOpenAPI', () => {
             }
           })
           it.concurrent('integer: multipleOf(2)', () => {
-            expect(zodToOpenAPI({ type: 'integer', multipleOf: 2 })).toBe('z.int().multipleOf(2)')
+            expect(zodToOpenAPI({ type: 'integer', multipleOf: 2 })).toBe(
+              'z.int().multipleOf(2).openapi({multipleOf:2})',
+            )
             const runtime = z.int().multipleOf(2)
             expect(runtime.safeParse(4).success).toBe(true)
             const result = runtime.safeParse(3)
@@ -4129,7 +4155,9 @@ describe('zodToOpenAPI', () => {
 
         describe('type: integer, format: int32', () => {
           it.concurrent('int32: bare → z.int32()', () => {
-            expect(zodToOpenAPI({ type: 'integer', format: 'int32' })).toBe('z.int32()')
+            expect(zodToOpenAPI({ type: 'integer', format: 'int32' })).toBe(
+              'z.int32().openapi({type:"integer",format:"int32"})',
+            )
             const runtime = z.int32()
             expect(runtime.safeParse(1).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -4152,7 +4180,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 nullable: true,
               }),
-            ).toBe('z.int32().nullable()')
+            ).toBe('z.int32().nullable().openapi({type:["integer","null"],format:"int32"})')
             const runtime = z.int32().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -4174,7 +4202,7 @@ describe('zodToOpenAPI', () => {
                 type: ['integer', 'null'],
                 format: 'int32',
               }),
-            ).toBe('z.int32().nullable()')
+            ).toBe('z.int32().nullable().openapi({type:["integer","null"],format:"int32"})')
             const runtime = z.int32().nullable()
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -4198,7 +4226,9 @@ describe('zodToOpenAPI', () => {
                 minimum: 0,
                 exclusiveMinimum: true,
               }),
-            ).toBe('z.int32().positive()')
+            ).toBe(
+              'z.int32().positive().openapi({type:"integer",format:"int32",minimum:0,exclusiveMinimum:true})',
+            )
             const runtime = z.int32().positive()
             expect(runtime.safeParse(1).success).toBe(true)
             const result = runtime.safeParse(0)
@@ -4224,7 +4254,9 @@ describe('zodToOpenAPI', () => {
                 minimum: 0,
                 exclusiveMinimum: false,
               }),
-            ).toBe('z.int32().nonnegative()')
+            ).toBe(
+              'z.int32().nonnegative().openapi({type:"integer",format:"int32",minimum:0,exclusiveMinimum:false})',
+            )
             const runtime = z.int32().nonnegative()
             expect(runtime.safeParse(0).success).toBe(true)
             const result = runtime.safeParse(-1)
@@ -4250,7 +4282,9 @@ describe('zodToOpenAPI', () => {
                 maximum: 0,
                 exclusiveMaximum: true,
               }),
-            ).toBe('z.int32().negative()')
+            ).toBe(
+              'z.int32().negative().openapi({type:"integer",format:"int32",maximum:0,exclusiveMaximum:true})',
+            )
             const runtime = z.int32().negative()
             expect(runtime.safeParse(-1).success).toBe(true)
             const result = runtime.safeParse(0)
@@ -4276,7 +4310,9 @@ describe('zodToOpenAPI', () => {
                 maximum: 0,
                 exclusiveMaximum: false,
               }),
-            ).toBe('z.int32().nonpositive()')
+            ).toBe(
+              'z.int32().nonpositive().openapi({type:"integer",format:"int32",maximum:0,exclusiveMaximum:false})',
+            )
             const runtime = z.int32().nonpositive()
             expect(runtime.safeParse(0).success).toBe(true)
             const result = runtime.safeParse(1)
@@ -4301,7 +4337,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 minimum: 100,
               }),
-            ).toBe('z.int32().min(100)')
+            ).toBe('z.int32().min(100).openapi({type:"integer",format:"int32",minimum:100})')
             const runtime = z.int32().min(100)
             expect(runtime.safeParse(200).success).toBe(true)
             const result = runtime.safeParse(99)
@@ -4326,7 +4362,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 minimum: 0,
               }),
-            ).toBe('z.int32().min(0)')
+            ).toBe('z.int32().min(0).openapi({type:"integer",format:"int32",minimum:0})')
             const runtime = z.int32().min(0)
             expect(runtime.safeParse(0).success).toBe(true)
             const result = runtime.safeParse(-1)
@@ -4352,7 +4388,9 @@ describe('zodToOpenAPI', () => {
                 minimum: 100,
                 exclusiveMinimum: true,
               }),
-            ).toBe('z.int32().gt(100)')
+            ).toBe(
+              'z.int32().gt(100).openapi({type:"integer",format:"int32",minimum:100,exclusiveMinimum:true})',
+            )
             const runtime = z.int32().gt(100)
             expect(runtime.safeParse(101).success).toBe(true)
             const result = runtime.safeParse(100)
@@ -4377,7 +4415,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 maximum: 100,
               }),
-            ).toBe('z.int32().max(100)')
+            ).toBe('z.int32().max(100).openapi({type:"integer",format:"int32",maximum:100})')
             const runtime = z.int32().max(100)
             expect(runtime.safeParse(50).success).toBe(true)
             const result = runtime.safeParse(101)
@@ -4402,7 +4440,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 maximum: 0,
               }),
-            ).toBe('z.int32().max(0)')
+            ).toBe('z.int32().max(0).openapi({type:"integer",format:"int32",maximum:0})')
             const runtime = z.int32().max(0)
             expect(runtime.safeParse(0).success).toBe(true)
             const result = runtime.safeParse(1)
@@ -4428,7 +4466,9 @@ describe('zodToOpenAPI', () => {
                 maximum: 100,
                 exclusiveMaximum: true,
               }),
-            ).toBe('z.int32().lt(100)')
+            ).toBe(
+              'z.int32().lt(100).openapi({type:"integer",format:"int32",maximum:100,exclusiveMaximum:true})',
+            )
             const runtime = z.int32().lt(100)
             expect(runtime.safeParse(99).success).toBe(true)
             const result = runtime.safeParse(100)
@@ -4453,7 +4493,9 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 exclusiveMaximum: 100,
               }),
-            ).toBe('z.int32().lt(100)')
+            ).toBe(
+              'z.int32().lt(100).openapi({type:"integer",format:"int32",exclusiveMaximum:100})',
+            )
             const runtime = z.int32().lt(100)
             expect(runtime.safeParse(99).success).toBe(true)
             const result = runtime.safeParse(100)
@@ -4478,7 +4520,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 multipleOf: 2,
               }),
-            ).toBe('z.int32().multipleOf(2)')
+            ).toBe('z.int32().multipleOf(2).openapi({type:"integer",format:"int32",multipleOf:2})')
             const runtime = z.int32().multipleOf(2)
             expect(runtime.safeParse(4).success).toBe(true)
             const result = runtime.safeParse(3)
@@ -4502,7 +4544,7 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 default: 100,
               }),
-            ).toBe('z.int32().default(100)')
+            ).toBe('z.int32().default(100).openapi({type:"integer",format:"int32",default:100})')
             const runtime = z.int32().default(100)
             expect(runtime.safeParse(1).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -4526,7 +4568,9 @@ describe('zodToOpenAPI', () => {
                 default: 100,
                 nullable: true,
               }),
-            ).toBe('z.int32().nullable().default(100)')
+            ).toBe(
+              'z.int32().nullable().default(100).openapi({type:["integer","null"],format:"int32",default:100})',
+            )
             const runtime = z.int32().nullable().default(100)
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -4549,7 +4593,9 @@ describe('zodToOpenAPI', () => {
                 format: 'int32',
                 default: 100,
               }),
-            ).toBe('z.int32().nullable().default(100)')
+            ).toBe(
+              'z.int32().nullable().default(100).openapi({type:["integer","null"],format:"int32",default:100})',
+            )
             const runtime = z.int32().nullable().default(100)
             expect(runtime.safeParse(null).success).toBe(true)
             const result = runtime.safeParse('a')
@@ -7041,7 +7087,7 @@ describe('zodToOpenAPI', () => {
               format: 'float',
               'x-error-message': 'float必須',
             }),
-          ).toBe('z.float32({error:"float必須"})')
+          ).toBe('z.float32({error:"float必須"}).openapi({format:"float"})')
           const runtime = z.float32({ error: 'float必須' })
           expect(runtime.safeParse(1.5).success).toBe(true)
           const result = runtime.safeParse('x')
@@ -7927,7 +7973,9 @@ describe('zodToOpenAPI', () => {
               multipleOf: 2,
               'x-error-message': '偶数のみ',
             }),
-          ).toBe('z.number({error:"偶数のみ"}).multipleOf(2,{error:"偶数のみ"})')
+          ).toBe(
+            'z.number({error:"偶数のみ"}).multipleOf(2,{error:"偶数のみ"}).openapi({multipleOf:2})',
+          )
           const runtime = z.number({ error: '偶数のみ' }).multipleOf(2, { error: '偶数のみ' })
           expect(runtime.safeParse(4).success).toBe(true)
           const result = runtime.safeParse(3)
@@ -7951,7 +7999,7 @@ describe('zodToOpenAPI', () => {
               multipleOf: 3,
               'x-error-message': '3の倍数',
             }),
-          ).toBe('z.int({error:"3の倍数"}).multipleOf(3,{error:"3の倍数"})')
+          ).toBe('z.int({error:"3の倍数"}).multipleOf(3,{error:"3の倍数"}).openapi({multipleOf:3})')
           const runtime = z.int({ error: '3の倍数' }).multipleOf(3, { error: '3の倍数' })
           expect(runtime.safeParse(9).success).toBe(true)
           const result = runtime.safeParse(4)
@@ -9251,7 +9299,9 @@ describe('zodToOpenAPI', () => {
 
   describe('v3.2 string format: ipv4', () => {
     it.concurrent('codegen: z.ipv4()', () => {
-      expect(zodToOpenAPI({ type: 'string', format: 'ipv4' })).toBe('z.ipv4()')
+      expect(zodToOpenAPI({ type: 'string', format: 'ipv4' })).toBe(
+        'z.ipv4().openapi({format:"ipv4"})',
+      )
     })
     it.concurrent('runtime: "192.168.0.1" PASSES', () => {
       expect(z.ipv4().safeParse('192.168.0.1').success).toBe(true)
@@ -9277,7 +9327,9 @@ describe('zodToOpenAPI', () => {
 
   describe('v3.2 string format: url', () => {
     it.concurrent('codegen: z.url()', () => {
-      expect(zodToOpenAPI({ type: 'string', format: 'url' })).toBe('z.url()')
+      expect(zodToOpenAPI({ type: 'string', format: 'url' })).toBe(
+        'z.url().openapi({format:"url"})',
+      )
     })
     it.concurrent('runtime: "https://example.com" PASSES', () => {
       expect(z.url().safeParse('https://example.com').success).toBe(true)
@@ -9472,7 +9524,9 @@ describe('zodToOpenAPI', () => {
 
   describe('v3.2 number: multipleOf', () => {
     it.concurrent('codegen: z.number().multipleOf(0.5)', () => {
-      expect(zodToOpenAPI({ type: 'number', multipleOf: 0.5 })).toBe('z.number().multipleOf(0.5)')
+      expect(zodToOpenAPI({ type: 'number', multipleOf: 0.5 })).toBe(
+        'z.number().multipleOf(0.5).openapi({multipleOf:0.5})',
+      )
     })
     it.concurrent('runtime: 1.5 PASSES', () => {
       expect(z.number().multipleOf(0.5).safeParse(1.5).success).toBe(true)
@@ -11020,7 +11074,9 @@ describe('zodToOpenAPI', () => {
           multipleOf: 0.5,
           'x-multipleOf-message': '0.5の倍数で入力してください',
         }),
-      ).toBe('z.number().multipleOf(0.5,{error:"0.5の倍数で入力してください"})')
+      ).toBe(
+        'z.number().multipleOf(0.5,{error:"0.5の倍数で入力してください"}).openapi({multipleOf:0.5})',
+      )
     })
     it.concurrent('runtime: 1.5 PASSES', () => {
       expect(JpMultipleOf.safeParse(1.5).success).toBe(true)
@@ -11665,7 +11721,7 @@ describe('zodToOpenAPI', () => {
     const UrlHttps = z.url({ protocol: /^https$/u })
     it.concurrent('codegen: z.url({protocol:/^https$/})', () => {
       expect(zodToOpenAPI({ type: 'string', format: 'url', 'x-urlProtocol': '^https$' })).toBe(
-        'z.url({protocol:/^https$/})',
+        'z.url({protocol:/^https$/}).openapi({format:"url"})',
       )
     })
     it.concurrent('runtime: "https://example.com" PASSES', () => {
@@ -11698,7 +11754,7 @@ describe('zodToOpenAPI', () => {
           format: 'url',
           'x-urlHostname': '^example\\.com$',
         }),
-      ).toBe('z.url({hostname:/^example\\.com$/})')
+      ).toBe('z.url({hostname:/^example\\.com$/}).openapi({format:"url"})')
     })
     it.concurrent('runtime: "https://example.com/x" PASSES', () => {
       expect(UrlHost.safeParse('https://example.com/x').success).toBe(true)
@@ -11725,7 +11781,7 @@ describe('zodToOpenAPI', () => {
     const MacColon = z.mac({ delimiter: ':' })
     it.concurrent('codegen: z.mac({delimiter:":"})', () => {
       expect(zodToOpenAPI({ type: 'string', format: 'mac', 'x-macDelimiter': ':' })).toBe(
-        'z.mac({delimiter:":"})',
+        'z.mac({delimiter:":"}).openapi({format:"mac"})',
       )
     })
     it.concurrent('runtime: "00:11:22:33:44:55" PASSES', () => {
@@ -11753,7 +11809,7 @@ describe('zodToOpenAPI', () => {
     const MacDash = z.mac({ delimiter: '-' })
     it.concurrent('codegen: z.mac({delimiter:"-"})', () => {
       expect(zodToOpenAPI({ type: 'string', format: 'mac', 'x-macDelimiter': '-' })).toBe(
-        'z.mac({delimiter:"-"})',
+        'z.mac({delimiter:"-"}).openapi({format:"mac"})',
       )
     })
     it.concurrent('runtime: "00-11-22-33-44-55" PASSES', () => {
@@ -11781,7 +11837,7 @@ describe('zodToOpenAPI', () => {
     const Jwt = z.jwt({ alg: 'HS256' })
     it.concurrent('codegen: z.jwt({alg:"HS256"})', () => {
       expect(zodToOpenAPI({ type: 'string', format: 'jwt', 'x-jwtAlg': 'HS256' })).toBe(
-        'z.jwt({alg:"HS256"})',
+        'z.jwt({alg:"HS256"}).openapi({format:"jwt"})',
       )
     })
     it.concurrent('runtime: "not.a.jwt" FAILS', () => {
@@ -11810,7 +11866,7 @@ describe('zodToOpenAPI', () => {
           'x-hashAlg': 'sha256',
           'x-hashEnc': 'hex',
         }),
-      ).toBe('z.hash("sha256",{enc:"hex"})')
+      ).toBe('z.hash("sha256",{enc:"hex"}).openapi({format:"hash"})')
     })
     it.concurrent('runtime: 64-char hex PASSES', () => {
       expect(HashHex.safeParse('a'.repeat(64)).success).toBe(true)
@@ -11835,7 +11891,7 @@ describe('zodToOpenAPI', () => {
     const HashSha1 = z.hash('sha1')
     it.concurrent('codegen: z.hash("sha1")', () => {
       expect(zodToOpenAPI({ type: 'string', format: 'hash', 'x-hashAlg': 'sha1' })).toBe(
-        'z.hash("sha1")',
+        'z.hash("sha1").openapi({format:"hash"})',
       )
     })
     it.concurrent('runtime: 40-char hex PASSES', () => {
@@ -12545,7 +12601,7 @@ describe('zodToOpenAPI', () => {
     const CD = z.coerce.date()
     it.concurrent('codegen: z.coerce.date()', () => {
       expect(zodToOpenAPI({ type: 'string', format: 'date', 'x-coerce': true })).toBe(
-        'z.coerce.date()',
+        'z.coerce.date().openapi({format:"date"})',
       )
     })
     it.concurrent('runtime: "2024-01-02" → Date PASSES', () => {
@@ -12663,7 +12719,7 @@ describe('zodToOpenAPI', () => {
           'x-trim': true,
           'x-toLowerCase': true,
         }),
-      ).toBe('z.string().trim().toLowerCase().pipe(z.email())')
+      ).toBe('z.string().trim().toLowerCase().pipe(z.email()).openapi({format:"email"})')
     })
     it.concurrent('runtime: "  Foo@Example.com  " → "foo@example.com"', () => {
       const valid = Pipe.safeParse('  Foo@Example.com  ')
@@ -12847,7 +12903,9 @@ describe('zodToOpenAPI', () => {
   describe('v3.2 number format: float32', () => {
     const F32 = z.float32()
     it.concurrent('codegen: z.float32()', () => {
-      expect(zodToOpenAPI({ type: 'number', format: 'float32' })).toBe('z.float32()')
+      expect(zodToOpenAPI({ type: 'number', format: 'float32' })).toBe(
+        'z.float32().openapi({format:"float32"})',
+      )
     })
     it.concurrent('runtime: 1.5 PASSES', () => {
       expect(F32.safeParse(1.5).success).toBe(true)
@@ -12871,7 +12929,9 @@ describe('zodToOpenAPI', () => {
   describe('v3.2 number format: float64', () => {
     const F64 = z.float64()
     it.concurrent('codegen: z.float64()', () => {
-      expect(zodToOpenAPI({ type: 'number', format: 'float64' })).toBe('z.float64()')
+      expect(zodToOpenAPI({ type: 'number', format: 'float64' })).toBe(
+        'z.float64().openapi({format:"float64"})',
+      )
     })
     it.concurrent('runtime: 1.5 PASSES', () => {
       expect(F64.safeParse(1.5).success).toBe(true)
@@ -16074,7 +16134,9 @@ describe('an int64 inside an object / array default is a bigint (#491)', () => {
         properties: { n: { type: 'number', format: 'int64' } },
         default: { n: 1 },
       }),
-    ).toBe('z.object({n:z.number().exactOptional()}).default({"n":1}).openapi({"required":[]})')
+    ).toBe(
+      'z.object({n:z.number().exactOptional().openapi({format:"int64"})}).default({"n":1}).openapi({"required":[]})',
+    )
   })
 
   it.concurrent('runtime: the substituted default has the type the schema infers', () => {
@@ -18730,5 +18792,212 @@ describe('a pattern whose literal has a flag is stated in the document (#749)', 
     expect(zodToOpenAPI({ pattern: '^.$' })).toBe(
       `z.unknown().superRefine((val,ctx)=>{if(typeof val==='string'){if(!/^.$/u.test(val)){ctx.addIssue({code:'custom'})}}})`,
     )
+  })
+})
+
+// #751: the served document said less than the source of a number, an integer and a string.
+// It reads `type: integer` off `z.int()` alone, so `z.int32()` was a number. It reads
+// `multipleOf` off no chain, a format off a few calls only (`ip` off `z.ipv4()`, none off
+// `z.hostname()` or `z.float32()`), and nothing behind a pipe. What it does not read is
+// stated in `.openapi()`, as the source has it. test/served-document serves the document.
+describe('the document is told what it does not read off a number, an integer or a string (#751)', () => {
+  it.concurrent.each<[Schema, string]>([
+    [{ type: 'integer', format: 'int32' }, 'z.int32().openapi({type:"integer",format:"int32"})'],
+    [{ type: 'integer', format: 'uint32' }, 'z.uint32().openapi({type:"integer",format:"uint32"})'],
+    [
+      { type: 'integer', format: 'int32', minimum: 1 },
+      'z.int32().min(1).openapi({type:"integer",format:"int32",minimum:1})',
+    ],
+    [{ type: 'number', multipleOf: 0.5 }, 'z.number().multipleOf(0.5).openapi({multipleOf:0.5})'],
+    [{ type: 'integer', multipleOf: 5 }, 'z.int().multipleOf(5).openapi({multipleOf:5})'],
+    [{ type: 'number', format: 'float' }, 'z.float32().openapi({format:"float"})'],
+    [{ type: 'number', format: 'double' }, 'z.float64().openapi({format:"double"})'],
+    [
+      { type: 'string', format: 'email', maxLength: 50, 'x-toLowerCase': true },
+      'z.string().toLowerCase().pipe(z.email().max(50)).openapi({format:"email",maxLength:50})',
+    ],
+    [{ type: 'string', format: 'hostname' }, 'z.hostname().openapi({format:"hostname"})'],
+    [{ type: 'string', format: 'ipv4' }, 'z.ipv4().openapi({format:"ipv4"})'],
+    [{ type: 'string', format: 'ipv6' }, 'z.ipv6().openapi({format:"ipv6"})'],
+  ])('codegen: a row of the issue, zodToOpenAPI(%o) → %s', (input, expected) => {
+    expect(zodToOpenAPI(input)).toBe(expected)
+  })
+
+  it.concurrent('codegen: the schema of the issue', () => {
+    expect(
+      zodToOpenAPI({
+        type: 'object',
+        properties: {
+          count: { type: 'integer', format: 'int32' },
+          step: { type: 'number', multipleOf: 0.5 },
+          email: { type: 'string', format: 'email', maxLength: 50, 'x-toLowerCase': true },
+        },
+      }),
+    ).toBe(
+      'z.object({count:z.int32().exactOptional().openapi({type:"integer",format:"int32"}),step:z.number().multipleOf(0.5).exactOptional().openapi({multipleOf:0.5}),email:z.string().toLowerCase().pipe(z.email().max(50)).exactOptional().openapi({format:"email",maxLength:50})}).openapi({"required":[]})',
+    )
+  })
+
+  // What the document reads off the chain as the source has it is not stated a second time.
+  it.concurrent('codegen: what was right already is written as it was', () => {
+    expect(
+      zodToOpenAPI({
+        type: 'object',
+        properties: {
+          n: { type: 'integer' },
+          mail: { type: 'string', format: 'email', maxLength: 50 },
+          uuid: { type: 'string', format: 'uuid' },
+          on: { type: 'string', format: 'date' },
+          at: { type: 'string', format: 'date-time' },
+          link: { type: 'string', format: 'uri' },
+          name: { type: 'string', minLength: 1, maxLength: 9 },
+          size: { type: 'number', minimum: 0, maximum: 9 },
+        },
+      }),
+    ).toBe(
+      'z.object({n:z.int().exactOptional(),mail:z.email().max(50).exactOptional(),uuid:z.uuid().exactOptional(),on:z.iso.date().exactOptional(),at:z.iso.datetime({offset:true}).exactOptional(),link:z.url().exactOptional(),name:z.string().min(1).max(9).exactOptional(),size:z.number().min(0).max(9).exactOptional()}).openapi({"required":[]})',
+    )
+  })
+
+  // Each schema states its own: a member of a combinator, the items of an array, the values
+  // of a record, and each type of a list of types, which is a union.
+  it.concurrent.each<[Schema, string]>([
+    [
+      { allOf: [{ type: 'integer', format: 'int32' }], description: 'd' },
+      'z.int32().openapi({type:"integer",format:"int32"}).openapi({"description":"d"})',
+    ],
+    [
+      {
+        anyOf: [
+          { type: 'integer', format: 'int32' },
+          { type: 'string', format: 'hostname' },
+        ],
+      },
+      'z.union([z.int32().openapi({type:"integer",format:"int32"}),z.hostname().openapi({format:"hostname"})])',
+    ],
+    [
+      {
+        oneOf: [
+          { type: 'number', format: 'float' },
+          { type: 'string', format: 'ipv4' },
+        ],
+      },
+      'z.xor([z.float32().openapi({format:"float"}),z.ipv4().openapi({format:"ipv4"})])',
+    ],
+    [
+      { type: 'array', items: { type: 'integer', format: 'int32' } },
+      'z.array(z.int32().openapi({type:"integer",format:"int32"}))',
+    ],
+    [
+      { type: 'object', additionalProperties: { type: 'number', multipleOf: 0.5 } },
+      'z.record(z.string(),z.number().multipleOf(0.5).openapi({multipleOf:0.5}))',
+    ],
+    [
+      { type: ['number', 'boolean'], format: 'float', multipleOf: 0.5 },
+      'z.union([z.float32().multipleOf(0.5).openapi({format:"float",multipleOf:0.5}),z.boolean()])',
+    ],
+    [
+      { type: ['integer', 'null'], format: 'int32' },
+      'z.int32().nullable().openapi({type:["integer","null"],format:"int32"})',
+    ],
+  ])(
+    'codegen: a schema inside another states its own, zodToOpenAPI(%o) → %s',
+    (input, expected) => {
+      expect(zodToOpenAPI(input)).toBe(expected)
+    },
+  )
+
+  // `x-coerce` reads the text first, and the document reads that `z.coerce.number()`.
+  it.concurrent.each<[Schema, string]>([
+    [
+      { type: 'integer', format: 'uint32', minimum: 1, 'x-coerce': true },
+      'z.coerce.number().pipe(z.uint32().min(1)).openapi({type:"integer",format:"uint32",minimum:1})',
+    ],
+    [
+      { type: 'number', format: 'float', minimum: 1, 'x-coerce': true },
+      'z.coerce.number().pipe(z.float32().min(1)).openapi({format:"float",minimum:1})',
+    ],
+    // `z.coerce.date()` is read as `date-time`, which a `date` is not
+    [
+      { type: 'string', format: 'date', 'x-coerce': true },
+      'z.coerce.date().openapi({format:"date"})',
+    ],
+    [{ type: 'string', format: 'date-time', 'x-coerce': true }, 'z.coerce.date()'],
+  ])('codegen: beside x-coerce, zodToOpenAPI(%o) → %s', (input, expected) => {
+    expect(zodToOpenAPI(input)).toBe(expected)
+  })
+
+  it.concurrent('codegen: the lengths and the pattern behind the pipe of a transform', () => {
+    expect(
+      zodToOpenAPI({
+        type: 'string',
+        format: 'email',
+        minLength: 3,
+        pattern: '^[a-z@.]+$',
+        'x-normalize': 'NFC',
+      }),
+    ).toBe(
+      'z.string().normalize("NFC").pipe(z.email().regex(/^[a-z@.]+$/).min(3)).openapi({format:"email",minLength:3,"pattern":"^[a-z@.]+$"})',
+    )
+  })
+
+  // A time that takes no offset is `z.iso.time()`, which the document reads as `time`.
+  it.concurrent('codegen: a time states its format where it is matched against a pattern', () => {
+    expect(zodToOpenAPI({ type: 'string', format: 'time', 'x-isoOffset': false })).toBe(
+      'z.iso.time()',
+    )
+    expect(zodToOpenAPI({ type: 'string', format: 'time' })).toBe(
+      String.raw`z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/).openapi({format:"time"})`,
+    )
+  })
+
+  it.concurrent('codegen: a const and an enum of an int32 are stated as an enum', () => {
+    expect(zodToOpenAPI({ type: 'integer', format: 'int32', const: 5 })).toBe(
+      'z.literal(5).openapi({type:"integer",format:"int32",enum:[5]})',
+    )
+    expect(zodToOpenAPI({ type: 'integer', format: 'int32', enum: [1, 2] })).toBe(
+      'z.union([z.literal(1),z.literal(2)]).openapi({type:"integer",format:"int32",enum:[1,2]})',
+    )
+  })
+
+  // The statement is for the document alone: the schema takes what it took.
+  it.concurrent('runtime: an int32 still takes an integer of 32 bits within its bounds', () => {
+    const Schema = evaluated(zodToOpenAPI({ type: 'integer', format: 'int32', minimum: 1 }))
+    expect(Schema.safeParse(1).success).toBe(true)
+    expect(Schema.safeParse(2_147_483_647).success).toBe(true)
+    expect(Schema.safeParse(0).success).toBe(false)
+    expect(Schema.safeParse(1.5).success).toBe(false)
+    expect(Schema.safeParse(2_147_483_648).success).toBe(false)
+    expect(Schema.safeParse('1').success).toBe(false)
+  })
+
+  it.concurrent('runtime: a multipleOf and a float still check the number', () => {
+    const Step = evaluated(zodToOpenAPI({ type: 'number', multipleOf: 0.5 }))
+    expect(Step.safeParse(1.5).success).toBe(true)
+    expect(Step.safeParse(1.2).success).toBe(false)
+    const Ratio = evaluated(zodToOpenAPI({ type: 'number', format: 'float' }))
+    expect(Ratio.safeParse(1.5).success).toBe(true)
+    expect(Ratio.safeParse(1e39).success).toBe(false)
+  })
+
+  it.concurrent('runtime: an email is still lowered before it is checked', () => {
+    const Email = evaluated(
+      zodToOpenAPI({ type: 'string', format: 'email', maxLength: 50, 'x-toLowerCase': true }),
+    )
+    expect(Email.safeParse('A@Example.COM')).toStrictEqual({
+      success: true,
+      data: 'a@example.com',
+    })
+    expect(Email.safeParse('not an email').success).toBe(false)
+    expect(Email.safeParse(`${'a'.repeat(50)}@example.com`).success).toBe(false)
+  })
+
+  it.concurrent('runtime: a hostname and an ipv4 still check the text', () => {
+    const Host = evaluated(zodToOpenAPI({ type: 'string', format: 'hostname' }))
+    expect(Host.safeParse('example.com').success).toBe(true)
+    expect(Host.safeParse('exa mple').success).toBe(false)
+    const Address = evaluated(zodToOpenAPI({ type: 'string', format: 'ipv4' }))
+    expect(Address.safeParse('192.168.0.1').success).toBe(true)
+    expect(Address.safeParse('::1').success).toBe(false)
   })
 })

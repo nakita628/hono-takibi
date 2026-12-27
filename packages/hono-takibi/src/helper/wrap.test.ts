@@ -121,7 +121,7 @@ describe('conformDefault', () => {
   // #412: a `type: number` with `format: int64` is `z.number()`, and its default a number
   it.concurrent('writes the default of a number with format int64 as a number', () => {
     expect(wrap('z.number()', { type: 'number', format: 'int64', default: 0 })).toBe(
-      'z.number().default(0)',
+      'z.number().default(0).openapi({format:"int64"})',
     )
     expect(
       wrap('z.int64()', { type: 'integer', format: 'int64', default: 0 }, undefined, {
@@ -564,7 +564,9 @@ describe('wrap', () => {
           default: 0,
           nullable: true,
         }),
-      ).toBe('z.int32().nullable().default(0)')
+      ).toBe(
+        'z.int32().nullable().default(0).openapi({type:["integer","null"],format:"int32",default:0})',
+      )
     })
 
     it.concurrent('marks schema as nullable and adds default for z.int32() when type includes null', () => {
@@ -574,7 +576,9 @@ describe('wrap', () => {
           format: 'int32',
           default: 0,
         }),
-      ).toBe('z.int32().nullable().default(0)')
+      ).toBe(
+        'z.int32().nullable().default(0).openapi({type:["integer","null"],format:"int32",default:0})',
+      )
     })
   })
 
@@ -1530,6 +1534,516 @@ describe('wrap', () => {
     })
   })
 
+  // #751: the document reads `type: integer` off `z.int()` alone, `multipleOf` off no chain,
+  // a format off a few calls only, and nothing that stands behind a pipe. What it does not
+  // read is stated, as the source has it.
+  describe('what the document does not read off the chain is stated (#751)', () => {
+    describe('an integer of a 32-bit format', () => {
+      it.concurrent('states its type and its format', () => {
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32' })).toBe(
+          'z.int32().openapi({type:"integer",format:"int32"})',
+        )
+        expect(wrap('z.uint32()', { type: 'integer', format: 'uint32' })).toBe(
+          'z.uint32().openapi({type:"integer",format:"uint32"})',
+        )
+      })
+
+      // A stated `type` is all the document reads, so what the chain says is stated too.
+      it.concurrent('states the bounds, the multipleOf, the default and the enum beside them', () => {
+        expect(
+          wrap('z.int32().min(1).max(9).multipleOf(2)', {
+            type: 'integer',
+            format: 'int32',
+            minimum: 1,
+            maximum: 9,
+            multipleOf: 2,
+            default: 4,
+          }),
+        ).toBe(
+          'z.int32().min(1).max(9).multipleOf(2).default(4).openapi({type:"integer",format:"int32",minimum:1,maximum:9,multipleOf:2,default:4})',
+        )
+        expect(
+          wrap('z.union([z.literal(1),z.literal(2)])', {
+            type: 'integer',
+            format: 'int32',
+            enum: [1, 2],
+          }),
+        ).toBe(
+          'z.union([z.literal(1),z.literal(2)]).openapi({type:"integer",format:"int32",enum:[1,2]})',
+        )
+      })
+
+      it.concurrent('states an exclusive bound in the form the source has', () => {
+        expect(
+          wrap('z.int32().gt(1).lt(9)', {
+            type: 'integer',
+            format: 'int32',
+            minimum: 1,
+            exclusiveMinimum: true,
+            maximum: 9,
+            exclusiveMaximum: true,
+          }),
+        ).toBe(
+          'z.int32().gt(1).lt(9).openapi({type:"integer",format:"int32",minimum:1,maximum:9,exclusiveMinimum:true,exclusiveMaximum:true})',
+        )
+        expect(
+          wrap('z.int32().gt(1).lt(9)', {
+            type: 'integer',
+            format: 'int32',
+            exclusiveMinimum: 1,
+            exclusiveMaximum: 9,
+          }),
+        ).toBe(
+          'z.int32().gt(1).lt(9).openapi({type:"integer",format:"int32",exclusiveMinimum:1,exclusiveMaximum:9})',
+        )
+      })
+
+      it.concurrent('states null among its types where it takes null', () => {
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32', nullable: true })).toBe(
+          'z.int32().nullable().openapi({type:["integer","null"],format:"int32"})',
+        )
+        expect(wrap('z.int32()', { type: ['integer', 'null'], format: 'int32' })).toBe(
+          'z.int32().nullable().openapi({type:["integer","null"],format:"int32"})',
+        )
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32', default: null })).toBe(
+          'z.int32().nullable().default(null).openapi({type:["integer","null"],format:"int32",default:null})',
+        )
+      })
+
+      // The document read the default off `.default()`, and off `.prefault()` where there
+      // was no `.default()`. A string that spells a number is the number it was read as.
+      it.concurrent('states the default the document read off the chain', () => {
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32', default: '5' })).toBe(
+          'z.int32().default(5).openapi({type:"integer",format:"int32",default:5})',
+        )
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32', 'x-prefault': 5 })).toBe(
+          'z.int32().prefault(5).openapi({type:"integer",format:"int32",default:5})',
+        )
+        expect(
+          wrap('z.int32()', { type: 'integer', format: 'int32', default: 5, 'x-prefault': 7 }),
+        ).toBe(
+          'z.int32().default(5).prefault(7).openapi({type:"integer",format:"int32",default:5})',
+        )
+      })
+
+      it.concurrent('states a default that could not be written, once', () => {
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32', default: 'abc' })).toBe(
+          'z.int32().openapi({type:"integer",format:"int32",default:"abc"})',
+        )
+      })
+
+      it.concurrent('states a const as an enum of one member', () => {
+        expect(wrap('z.literal(5)', { type: 'integer', format: 'int32', const: 5 })).toBe(
+          'z.literal(5).openapi({type:"integer",format:"int32",enum:[5]})',
+        )
+      })
+
+      // #419: a bound written as text is left out of the chain, and of the document. So is
+      // a keyword that is `null`. An int64 leaves them out the same way.
+      it.concurrent('leaves out a bound that is no number', () => {
+        const textBound = {
+          type: 'integer',
+          format: 'int32',
+          minimum: "'created_at' - 21 days",
+        } as unknown as Schema
+        expect(wrap('z.int32()', textBound)).toBe(
+          'z.int32().openapi({type:"integer",format:"int32"})',
+        )
+        expect(
+          wrap('z.int32()', {
+            type: 'integer',
+            format: 'int32',
+            minimum: null,
+            maximum: null,
+            enum: null,
+          }),
+        ).toBe('z.int32().openapi({type:"integer",format:"int32"})')
+        expect(wrap('z.int64()', { type: 'integer', format: 'int64', minimum: null })).toBe(
+          'z.int64().openapi({type:"integer",format:"int64"})',
+        )
+      })
+
+      // The document reads the `z.coerce.number()` in front of the pipe, a number.
+      it.concurrent('states what stands behind the pipe of x-coerce', () => {
+        expect(
+          wrap('z.coerce.number().pipe(z.int32().min(1))', {
+            type: 'integer',
+            format: 'int32',
+            minimum: 1,
+            'x-coerce': true,
+          }),
+        ).toBe(
+          'z.coerce.number().pipe(z.int32().min(1)).openapi({type:"integer",format:"int32",minimum:1})',
+        )
+      })
+
+      it.concurrent('states them before what the chain does not express', () => {
+        expect(
+          wrap('z.int32()', {
+            type: 'integer',
+            format: 'int32',
+            description: 'a count',
+            example: 3,
+          }),
+        ).toBe(
+          'z.int32().openapi({type:"integer",format:"int32","description":"a count","example":3})',
+        )
+        expect(
+          wrap('z.int32()', { type: 'integer', format: 'int32' }, undefined, { isOptional: true }),
+        ).toBe('z.int32().exactOptional().openapi({type:"integer",format:"int32"})')
+      })
+
+      it.concurrent('states them for a response header', () => {
+        const headers: Header = {
+          schema: { type: 'integer', format: 'int32' },
+          description: 'total',
+        }
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32' }, { headers })).toBe(
+          'z.int32().exactOptional().openapi({description:"total",param:{required:false},type:"integer",format:"int32"})',
+        )
+      })
+
+      it.concurrent('states nothing for a parameter, which states its schema', () => {
+        const parameters: Parameter = {
+          name: 'n',
+          in: 'query',
+          schema: { type: 'integer', format: 'int32' },
+        }
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32' }, { parameters })).toBe(
+          'z.int32().exactOptional().openapi({param:{"name":"n","in":"query","schema":{"type":"integer","format":"int32"},"required":false}})',
+        )
+      })
+
+      // A list of types is a union: each member states its own, the union none.
+      it.concurrent('states nothing for a list of types', () => {
+        expect(
+          wrap('z.union([z.int32(),z.string()])', { type: ['integer', 'string'], format: 'int32' }),
+        ).toBe('z.union([z.int32(),z.string()])')
+      })
+
+      it.concurrent('states the schema as the source has it where it has a catch', () => {
+        expect(wrap('z.int32()', { type: 'integer', format: 'int32', 'x-catch': 0 })).toBe(
+          'z.int32().catch(0).openapi({"type":"integer","format":"int32"})',
+        )
+      })
+
+      it.concurrent('is the format alone on a number', () => {
+        expect(wrap('z.number()', { type: 'number', format: 'int32' })).toBe(
+          'z.number().openapi({format:"int32"})',
+        )
+      })
+    })
+
+    describe('a format', () => {
+      // The call the chain begins with, and the format the document reads off it.
+      it.concurrent.each([
+        ['z.email()', 'email'],
+        ['z.uuid()', 'uuid'],
+        ['z.url()', 'uri'],
+        ['z.emoji()', 'emoji'],
+        ['z.base64url()', 'base64url'],
+        ['z.cuid()', 'cuid'],
+        ['z.cuid2()', 'cuid2'],
+        ['z.ulid()', 'ulid'],
+        ['z.iso.date()', 'date'],
+        ['z.iso.datetime({offset:true})', 'date-time'],
+        ['z.coerce.date()', 'date-time'],
+        ['z.iso.duration()', 'duration'],
+      ] as const)('is not stated where the document reads it off %s', (zod, format) => {
+        expect(wrap(zod, { type: 'string', format })).toBe(zod)
+      })
+
+      it.concurrent('is not stated for a time that takes no offset', () => {
+        expect(wrap('z.iso.time()', { type: 'string', format: 'time', 'x-isoOffset': false })).toBe(
+          'z.iso.time()',
+        )
+      })
+
+      it.concurrent('is not stated where the call has options', () => {
+        expect(
+          wrap('z.email({error:"bad"})', {
+            type: 'string',
+            format: 'email',
+            'x-error-message': 'bad',
+          }),
+        ).toBe('z.email({error:"bad"})')
+        expect(
+          wrap('z.uuid({version:"v4"})', { type: 'string', format: 'uuid', 'x-uuidVersion': 'v4' }),
+        ).toBe('z.uuid({version:"v4"})')
+      })
+
+      // `uri` off `z.url()` and `z.httpUrl()`, `uuid` off every uuid and `z.guid()`, `ip`
+      // off both versions, `ipv4-cidr` and `ipv6-cidr`, `date-time` off `z.coerce.date()`.
+      it.concurrent.each([
+        ['z.url()', 'url'],
+        ['z.httpUrl()', 'httpUrl'],
+        ['z.uuidv4()', 'uuidv4'],
+        ['z.uuidv6()', 'uuidv6'],
+        ['z.uuidv7()', 'uuidv7'],
+        ['z.guid()', 'guid'],
+        ['z.ipv4()', 'ipv4'],
+        ['z.ipv6()', 'ipv6'],
+        ['z.cidrv4()', 'cidrv4'],
+        ['z.cidrv6()', 'cidrv6'],
+        ['z.coerce.date()', 'date'],
+      ] as const)('is stated where the document reads another word off %s', (zod, format) => {
+        expect(wrap(zod, { type: 'string', format })).toBe(
+          `${zod}.openapi({format:${JSON.stringify(format)}})`,
+        )
+      })
+
+      it.concurrent.each([
+        ['z.hostname()', 'hostname'],
+        ['z.base64()', 'base64'],
+        ['z.hex()', 'hex'],
+        ['z.jwt()', 'jwt'],
+        ['z.nanoid()', 'nanoid'],
+        ['z.mac()', 'mac'],
+        ['z.e164()', 'e164'],
+        ['z.creditCard()', 'creditCard'],
+        ['z.iban()', 'iban'],
+        ['z.currencyCode()', 'currencyCode'],
+        ['z.ksuid()', 'ksuid'],
+        ['z.xid()', 'xid'],
+        ['z.hash("sha256")', 'hash'],
+        ['z.string().trim()', 'trim'],
+      ] as const)('is stated where the document reads none off %s', (zod, format) => {
+        expect(wrap(zod, { type: 'string', format })).toBe(
+          `${zod}.openapi({format:${JSON.stringify(format)}})`,
+        )
+      })
+
+      // A format the emitter does not know is a plain string, number or integer.
+      it.concurrent('is stated where the emitter does not know it', () => {
+        expect(
+          wrap('z.string()', { type: 'string', format: 'password' } as unknown as Schema),
+        ).toBe('z.string().openapi({format:"password"})')
+        expect(wrap('z.number()', { type: 'number', format: 'decimal' } as unknown as Schema)).toBe(
+          'z.number().openapi({format:"decimal"})',
+        )
+        expect(wrap('z.int()', { type: 'integer', format: 'unix-time' } as unknown as Schema)).toBe(
+          'z.int().openapi({format:"unix-time"})',
+        )
+      })
+
+      it.concurrent.each([
+        ['z.float32()', 'float'],
+        ['z.float64()', 'double'],
+        ['z.float32()', 'float32'],
+        ['z.float64()', 'float64'],
+      ] as const)('is stated for a number: %s as %s', (zod, format) => {
+        expect(wrap(zod, { type: 'number', format })).toBe(
+          `${zod}.openapi({format:${JSON.stringify(format)}})`,
+        )
+      })
+
+      // No `type` is stated, so the document still derives `null` and the default.
+      it.concurrent('is stated beside what the document derives', () => {
+        expect(wrap('z.hostname()', { type: ['string', 'null'], format: 'hostname' })).toBe(
+          'z.hostname().nullable().openapi({format:"hostname"})',
+        )
+        expect(
+          wrap('z.hostname()', {
+            type: 'string',
+            format: 'hostname',
+            default: 'a.example',
+            description: 'd',
+          }),
+        ).toBe('z.hostname().default("a.example").openapi({format:"hostname","description":"d"})')
+      })
+
+      // An enum is `z.enum()`, which is no call a format is read off.
+      it.concurrent('is stated where the chain does not begin with the call of the format', () => {
+        expect(
+          wrap('z.enum(["a","b"])', { type: 'string', format: 'uuid', enum: ['a', 'b'] }),
+        ).toBe('z.enum(["a","b"]).openapi({format:"uuid"})')
+      })
+
+      it.concurrent('is stated once for a time that may carry an offset', () => {
+        expect(wrap('z.string().regex(/^t$/)', { type: 'string', format: 'time' })).toBe(
+          'z.string().regex(/^t$/).openapi({format:"time"})',
+        )
+      })
+
+      // A file states `format: binary` with its type. A string with content keywords is
+      // the text they describe, and its chain reads no format.
+      it.concurrent('is left to a file and to a string with content keywords', () => {
+        expect(wrap('z.file()', { type: 'string', format: 'binary' })).toBe(
+          'z.file().openapi({type:"string",format:"binary"})',
+        )
+        expect(
+          wrap('z.base64()', {
+            type: 'string',
+            format: 'byte',
+            contentEncoding: 'base64',
+          } as unknown as Schema),
+        ).toBe('z.base64()')
+      })
+
+      it.concurrent('is not stated for a parameter, which states its schema', () => {
+        const parameters: Parameter = {
+          name: 'h',
+          in: 'query',
+          schema: { type: 'string', format: 'hostname' },
+        }
+        expect(wrap('z.hostname()', { type: 'string', format: 'hostname' }, { parameters })).toBe(
+          'z.hostname().exactOptional().openapi({param:{"name":"h","in":"query","schema":{"type":"string","format":"hostname"},"required":false}})',
+        )
+      })
+
+      it.concurrent('is not stated for a list of types, nor for a schema of no type', () => {
+        expect(
+          wrap('z.union([z.hostname(),z.number()])', {
+            type: ['string', 'number'],
+            format: 'hostname',
+          }),
+        ).toBe('z.union([z.hostname(),z.number()])')
+        expect(wrap('z.any()', { format: 'hostname' })).toBe('z.any()')
+      })
+    })
+
+    describe('multipleOf', () => {
+      it.concurrent('is stated for a number and for an integer', () => {
+        expect(wrap('z.number().multipleOf(0.5)', { type: 'number', multipleOf: 0.5 })).toBe(
+          'z.number().multipleOf(0.5).openapi({multipleOf:0.5})',
+        )
+        expect(wrap('z.int().multipleOf(5)', { type: 'integer', multipleOf: 5 })).toBe(
+          'z.int().multipleOf(5).openapi({multipleOf:5})',
+        )
+        expect(
+          wrap('z.number().multipleOf(0.5)', { type: ['number', 'null'], multipleOf: 0.5 }),
+        ).toBe('z.number().multipleOf(0.5).nullable().openapi({multipleOf:0.5})')
+      })
+
+      it.concurrent('is stated after the format', () => {
+        expect(
+          wrap('z.float32().multipleOf(0.5)', { type: 'number', format: 'float', multipleOf: 0.5 }),
+        ).toBe('z.float32().multipleOf(0.5).openapi({format:"float",multipleOf:0.5})')
+      })
+
+      it.concurrent('is not stated for a string, nor where it is no number', () => {
+        expect(wrap('z.string()', { type: 'string', multipleOf: 2 })).toBe('z.string()')
+        expect(wrap('z.number()', { type: 'number', multipleOf: 'two' } as unknown as Schema)).toBe(
+          'z.number()',
+        )
+      })
+
+      it.concurrent('is not stated for a parameter, which states its schema', () => {
+        const parameters: Parameter = {
+          name: 'n',
+          in: 'query',
+          schema: { type: 'number', multipleOf: 0.5 },
+        }
+        expect(
+          wrap('z.number().multipleOf(0.5)', { type: 'number', multipleOf: 0.5 }, { parameters }),
+        ).toBe(
+          'z.number().multipleOf(0.5).exactOptional().openapi({param:{"name":"n","in":"query","schema":{"type":"number","multipleOf":0.5},"required":false}})',
+        )
+      })
+    })
+
+    describe('what stands behind a pipe', () => {
+      // The document reads the `z.string()` in front, which has no format and no length.
+      it.concurrent('states the format and the lengths of a string a transform is read before', () => {
+        expect(
+          wrap('z.string().toLowerCase().pipe(z.email().max(50))', {
+            type: 'string',
+            format: 'email',
+            maxLength: 50,
+            'x-toLowerCase': true,
+          }),
+        ).toBe(
+          'z.string().toLowerCase().pipe(z.email().max(50)).openapi({format:"email",maxLength:50})',
+        )
+        expect(
+          wrap('z.string().trim().pipe(z.hostname().min(1).max(50))', {
+            type: 'string',
+            format: 'hostname',
+            minLength: 1,
+            maxLength: 50,
+            'x-trim': true,
+          }),
+        ).toBe(
+          'z.string().trim().pipe(z.hostname().min(1).max(50)).openapi({format:"hostname",minLength:1,maxLength:50})',
+        )
+      })
+
+      it.concurrent('states the pattern of such a string', () => {
+        expect(
+          wrap('z.string().toLowerCase().pipe(z.email().regex(/^[a-z@.]+$/))', {
+            type: 'string',
+            format: 'email',
+            pattern: '^[a-z@.]+$',
+            'x-toLowerCase': true,
+          }),
+        ).toBe(
+          'z.string().toLowerCase().pipe(z.email().regex(/^[a-z@.]+$/)).openapi({format:"email","pattern":"^[a-z@.]+$"})',
+        )
+      })
+
+      it.concurrent('leaves null to the document, which derives it', () => {
+        expect(
+          wrap('z.string().trim().pipe(z.email())', {
+            type: ['string', 'null'],
+            format: 'email',
+            'x-trim': true,
+          }),
+        ).toBe('z.string().trim().pipe(z.email()).nullable().openapi({format:"email"})')
+      })
+
+      it.concurrent('states the bounds of a number read from text first', () => {
+        expect(
+          wrap('z.coerce.number().pipe(z.float32().min(1).max(9))', {
+            type: 'number',
+            format: 'float',
+            minimum: 1,
+            maximum: 9,
+            'x-coerce': true,
+          }),
+        ).toBe(
+          'z.coerce.number().pipe(z.float32().min(1).max(9)).openapi({format:"float",minimum:1,maximum:9})',
+        )
+        expect(
+          wrap('z.coerce.number().pipe(z.float64().gt(0).lt(1))', {
+            type: 'number',
+            format: 'double',
+            exclusiveMinimum: 0,
+            exclusiveMaximum: 1,
+            'x-coerce': true,
+          }),
+        ).toBe(
+          'z.coerce.number().pipe(z.float64().gt(0).lt(1)).openapi({format:"double",exclusiveMinimum:0,exclusiveMaximum:1})',
+        )
+      })
+
+      // Without a pipe the document reads the lengths off the chain.
+      it.concurrent('states no length where no pipe stands', () => {
+        expect(wrap('z.email().max(50)', { type: 'string', format: 'email', maxLength: 50 })).toBe(
+          'z.email().max(50)',
+        )
+        expect(
+          wrap('z.string().toLowerCase().max(50)', {
+            type: 'string',
+            maxLength: 50,
+            'x-toLowerCase': true,
+          }),
+        ).toBe('z.string().toLowerCase().max(50)')
+      })
+
+      // The pipe of a `contentSchema` reads the text the keywords describe.
+      it.concurrent('states nothing for the pipe of a contentSchema', () => {
+        expect(
+          wrap('z.string().pipe(z.object({}))', {
+            type: 'string',
+            maxLength: 50,
+            contentMediaType: 'text/plain',
+            contentSchema: { type: 'object' },
+          }),
+        ).toBe('z.string().pipe(z.object({}))')
+      })
+    })
+  })
+
   describe('combined nullable + default + isOptional', () => {
     it.concurrent('should handle nullable + default + isOptional combined', () => {
       expect(
@@ -1624,7 +2138,7 @@ describe('wrap', () => {
     it.concurrent('adds .brand<"X">() for string with format and x-brand', () => {
       expect(
         wrap('z.string().uuid()', { type: 'string', format: 'uuid', 'x-brand': 'UserId' }),
-      ).toBe('z.string().uuid().brand<"UserId">()')
+      ).toBe('z.string().uuid().brand<"UserId">().openapi({format:"uuid"})')
     })
 
     it.concurrent('adds .brand<"X">() after .nullable()', () => {

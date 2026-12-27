@@ -1,0 +1,437 @@
+# The document an app serves from the generated routes says of a number, an integer and a
+# string what this document says of them. It is derived from the Zod schemas, and the
+# derivation reads less than the schemas check: `type: integer` off `z.int()` alone, so
+# `z.int32()` was served as a number; `multipleOf` off no schema; a format off a few calls
+# only, `ip` off `z.ipv4()` and none off `z.hostname()` or `z.float32()`; and nothing behind
+# a pipe, where a format stands when a transform is read before it. What the derivation does
+# not read, the generated routes state in `.openapi()` (#751).
+#
+# `/integers`     `int32` and `uint32`, with the keywords that stand beside them
+# `/numbers`      `multipleOf`, and the formats of a number
+# `/formats`      every format of a string
+# `/transformed`  a format a transform is read before
+# `/inside`       the same schemas inside another one
+# `/items/{id}`   parameters, response headers and a response body
+#
+# アプリが生成されたルートから配信するドキュメントは、数値、整数、文字列について、この
+# ドキュメントと同じことを示す。配信されるドキュメントは Zod スキーマから導出されるが、
+# 導出で読み取られる内容は、スキーマが検証する内容より少ない。`type: integer` は `z.int()`
+# からしか読み取られないので、`z.int32()` は number として配信されていた。`multipleOf` は
+# どのスキーマからも読み取られない。フォーマットは一部の呼び出しからしか読み取られず、
+# `z.ipv4()` からは `ip` が読み取られ、`z.hostname()` や `z.float32()` からは何も読み取られ
+# ない。パイプの後ろは一切読み取られないが、フォーマットの前に変換がある場合、フォーマットは
+# そこに置かれる。導出で読み取られない内容は、生成されたルートが `.openapi()` に記述する
+# (#751)。
+#
+# `/integers`     `int32` と `uint32`、およびその横に置かれるキーワード
+# `/numbers`      `multipleOf` と、number のフォーマット
+# `/formats`      文字列のすべてのフォーマット
+# `/transformed`  前に変換が置かれるフォーマット
+# `/inside`       別のスキーマの内側にある、同じスキーマ
+# `/items/{id}`   パラメータ、レスポンスヘッダー、レスポンスボディ
+openapi: 3.1.0
+info:
+  title: Served Document Matrix
+  version: 0.0.0
+paths:
+  /integers:
+    post:
+      operationId: integers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                count:
+                  type: integer
+                  format: int32
+                index:
+                  type: integer
+                  format: uint32
+                page:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  maximum: 100
+                above:
+                  type: integer
+                  format: int32
+                  exclusiveMinimum: 0
+                  exclusiveMaximum: 10
+                even:
+                  type: integer
+                  format: int32
+                  multipleOf: 2
+                size:
+                  type: integer
+                  format: int32
+                  default: 20
+                maybe:
+                  type: [integer, 'null']
+                  format: int32
+                level:
+                  type: integer
+                  format: int32
+                  enum: [1, 2, 3]
+                version:
+                  type: integer
+                  format: int32
+                  const: 2
+                coerced:
+                  type: integer
+                  format: uint32
+                  minimum: 1
+                  x-coerce: true
+                described:
+                  type: integer
+                  format: int32
+                  description: A number of items.
+                  example: 3
+                plain:
+                  type: integer
+                  minimum: 0
+                big:
+                  type: integer
+                  format: int64
+                  minimum: 1
+      responses:
+        '200':
+          description: OK
+  /numbers:
+    post:
+      operationId: numbers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                step:
+                  type: number
+                  multipleOf: 0.5
+                fives:
+                  type: integer
+                  multipleOf: 5
+                ratio:
+                  type: number
+                  format: float
+                price:
+                  type: number
+                  format: double
+                  minimum: 0
+                single:
+                  type: number
+                  format: float32
+                wide:
+                  type: number
+                  format: float64
+                maybe:
+                  type: [number, 'null']
+                  format: float
+                  multipleOf: 0.25
+                coerced:
+                  type: number
+                  format: float
+                  minimum: 1
+                  maximum: 10
+                  x-coerce: true
+                preset:
+                  type: number
+                  format: double
+                  default: 1.5
+                plain:
+                  type: number
+                  minimum: 0
+                  maximum: 1
+      responses:
+        '200':
+          description: OK
+  /formats:
+    post:
+      operationId: formats
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                uuid:
+                  type: string
+                  format: uuid
+                uri:
+                  type: string
+                  format: uri
+                emoji:
+                  type: string
+                  format: emoji
+                base64url:
+                  type: string
+                  format: base64url
+                cuid:
+                  type: string
+                  format: cuid
+                cuid2:
+                  type: string
+                  format: cuid2
+                ulid:
+                  type: string
+                  format: ulid
+                date:
+                  type: string
+                  format: date
+                time:
+                  type: string
+                  format: time
+                  x-isoOffset: false
+                dateTime:
+                  type: string
+                  format: date-time
+                duration:
+                  type: string
+                  format: duration
+                uuidv4:
+                  type: string
+                  format: uuidv4
+                uuidv6:
+                  type: string
+                  format: uuidv6
+                uuidv7:
+                  type: string
+                  format: uuidv7
+                guid:
+                  type: string
+                  format: guid
+                url:
+                  type: string
+                  format: url
+                httpUrl:
+                  type: string
+                  format: httpUrl
+                ipv4:
+                  type: string
+                  format: ipv4
+                ipv6:
+                  type: string
+                  format: ipv6
+                cidrv4:
+                  type: string
+                  format: cidrv4
+                cidrv6:
+                  type: string
+                  format: cidrv6
+                hostname:
+                  type: string
+                  format: hostname
+                base64:
+                  type: string
+                  format: base64
+                hex:
+                  type: string
+                  format: hex
+                jwt:
+                  type: string
+                  format: jwt
+                nanoid:
+                  type: string
+                  format: nanoid
+                mac:
+                  type: string
+                  format: mac
+                e164:
+                  type: string
+                  format: e164
+                creditCard:
+                  type: string
+                  format: creditCard
+                iban:
+                  type: string
+                  format: iban
+                currencyCode:
+                  type: string
+                  format: currencyCode
+                ksuid:
+                  type: string
+                  format: ksuid
+                xid:
+                  type: string
+                  format: xid
+                hash:
+                  type: string
+                  format: hash
+                  x-hashAlg: sha256
+                lower:
+                  type: string
+                  format: toLowerCase
+                upper:
+                  type: string
+                  format: toUpperCase
+                trimmed:
+                  type: string
+                  format: trim
+                slug:
+                  type: string
+                  format: slugify
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                day:
+                  type: string
+                  format: date
+                  x-coerce: true
+                maybe:
+                  type: [string, 'null']
+                  format: hostname
+                preset:
+                  type: string
+                  format: ipv4
+                  default: 127.0.0.1
+      responses:
+        '200':
+          description: OK
+  /transformed:
+    post:
+      operationId: transformed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 50
+                  x-toLowerCase: true
+                host:
+                  type: string
+                  format: hostname
+                  minLength: 1
+                  maxLength: 63
+                  x-trim: true
+                handle:
+                  type: string
+                  format: email
+                  minLength: 3
+                  pattern: '^[a-z@.]+$'
+                  x-normalize: NFC
+                maybe:
+                  type: [string, 'null']
+                  format: email
+                  x-trim: true
+                plain:
+                  type: string
+                  maxLength: 5
+                  x-toLowerCase: true
+      responses:
+        '200':
+          description: OK
+  /inside:
+    post:
+      operationId: inside
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                list:
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                map:
+                  type: object
+                  additionalProperties:
+                    type: number
+                    multipleOf: 0.5
+                all:
+                  allOf:
+                    - type: integer
+                      format: int32
+                  description: A count.
+                any:
+                  anyOf:
+                    - type: integer
+                      format: int32
+                    - type: string
+                      format: hostname
+                either:
+                  type: [number, boolean]
+                  format: double
+                  multipleOf: 0.5
+                item:
+                  $ref: '#/components/schemas/Item'
+      responses:
+        '200':
+          description: OK
+  /items/{id}:
+    get:
+      operationId: item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+        - name: host
+          in: query
+          schema:
+            type: string
+            format: hostname
+        - name: X-Ratio
+          in: header
+          schema:
+            type: number
+            format: float
+            multipleOf: 0.5
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Total:
+              description: The number of items.
+              schema:
+                type: integer
+                format: int32
+            X-Ratio:
+              schema:
+                type: number
+                format: float
+                multipleOf: 0.5
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+components:
+  schemas:
+    Item:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        step:
+          type: number
+          multipleOf: 0.5
+        email:
+          type: string
+          format: email
+          maxLength: 50
+          x-toLowerCase: true

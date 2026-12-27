@@ -42,7 +42,7 @@ const expected = `import { createRoute, z } from '@hono/zod-openapi'
 
 const TodoSchema = z
   .object({
-    id: z.int32(),
+    id: z.int32().openapi({ type: 'integer', format: 'int32' }),
     title: z.string().min(1),
     description: z.string().exactOptional(),
     completed: z.boolean(),
@@ -53,7 +53,10 @@ const TodoSchema = z
   .openapi('Todo')
 
 const TodoListSchema = z
-  .object({ total: z.int32(), items: z.array(TodoSchema) })
+  .object({
+    total: z.int32().openapi({ type: 'integer', format: 'int32' }),
+    items: z.array(TodoSchema),
+  })
   .openapi({ required: ['total', 'items'] })
   .openapi('TodoList')
 
