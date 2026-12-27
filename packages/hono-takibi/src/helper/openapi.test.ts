@@ -654,7 +654,7 @@ describe('openapi helper', () => {
         },
       ])
       expect(result.query?.ratios).toBe(
-        String.raw`z.preprocess((val)=>(val===undefined||Array.isArray(val)?val:[val]),z.array(z.preprocess((val)=>(typeof val==='string'&&/^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(val)&&(!/^-?\d+$/.test(val)||Number.isSafeInteger(Number(val)))?Number(val):val),z.float64()))).exactOptional().openapi({param:{"name":"ratios","in":"query","schema":{"type":"array","items":{"type":"number","format":"double"}},"required":false}})`,
+        String.raw`z.preprocess((val)=>(val===undefined||Array.isArray(val)?val:[val]),z.array(z.preprocess((val)=>(typeof val==='string'&&/^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(val)&&(!/^-?\d+$/.test(val)||Number.isSafeInteger(Number(val)))?Number(val):val),z.float64()).openapi({format:"double"}))).exactOptional().openapi({param:{"name":"ratios","in":"query","schema":{"type":"array","items":{"type":"number","format":"double"}},"required":false}})`,
       )
     })
     it.concurrent('keeps array-of-int32 query items on the number path', () => {
@@ -666,7 +666,7 @@ describe('openapi helper', () => {
         },
       ])
       expect(result.query?.ids).toBe(
-        String.raw`z.preprocess((val)=>(val===undefined||Array.isArray(val)?val:[val]),z.array(z.preprocess((val)=>(typeof val==='string'&&/^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(val)&&(!/^-?\d+$/.test(val)||Number.isSafeInteger(Number(val)))?Number(val):val),z.int32()))).exactOptional().openapi({param:{"name":"ids","in":"query","schema":{"type":"array","items":{"type":"integer","format":"int32"}},"required":false}})`,
+        String.raw`z.preprocess((val)=>(val===undefined||Array.isArray(val)?val:[val]),z.array(z.preprocess((val)=>(typeof val==='string'&&/^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(val)&&(!/^-?\d+$/.test(val)||Number.isSafeInteger(Number(val)))?Number(val):val),z.int32()).openapi({type:"integer",format:"int32"}))).exactOptional().openapi({param:{"name":"ids","in":"query","schema":{"type":"array","items":{"type":"integer","format":"int32"}},"required":false}})`,
       )
     })
     it.concurrent('applies coercion for path int64 parameters', () => {

@@ -190,7 +190,7 @@ const OrderSchema = z
       )
       .exactOptional()
       .openapi({ type: 'integer', format: 'int64', example: 198772 }),
-    quantity: z.int32().exactOptional().openapi({ example: 7 }),
+    quantity: z.int32().exactOptional().openapi({ type: 'integer', format: 'int32', example: 7 }),
     shipDate: z.iso.datetime({ offset: true }).exactOptional(),
     status: z.enum(['placed', 'approved', 'delivered']).exactOptional(),
     complete: z.boolean().exactOptional(),
@@ -237,7 +237,7 @@ const UserSchema = z
     email: z.string().exactOptional().openapi({ example: 'john@email.com' }),
     password: z.string().exactOptional().openapi({ example: '12345' }),
     phone: z.string().exactOptional().openapi({ example: '12345' }),
-    userStatus: z.int32().exactOptional().openapi({ example: 1 }),
+    userStatus: z.int32().exactOptional().openapi({ type: 'integer', format: 'int32', example: 1 }),
   })
   .openapi({ required: [] })
   .openapi('User')
@@ -286,7 +286,7 @@ const PetSchema = z
 
 const ApiResponseSchema = z
   .object({
-    code: z.int32().exactOptional(),
+    code: z.int32().exactOptional().openapi({ type: 'integer', format: 'int32' }),
     type: z.string().exactOptional(),
     message: z.string().exactOptional(),
   })
@@ -463,7 +463,11 @@ export const getStoreInventoryRoute = createRoute({
   responses: {
     200: {
       description: 'successful operation',
-      content: { 'application/json': { schema: z.record(z.string(), z.int32()) } },
+      content: {
+        'application/json': {
+          schema: z.record(z.string(), z.int32().openapi({ type: 'integer', format: 'int32' })),
+        },
+      },
     },
   },
   security: [{ api_key: [] }],

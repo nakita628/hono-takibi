@@ -386,6 +386,28 @@ function examplesList(examples: unknown): readonly unknown[] | undefined {
   return values.length > 0 ? values : undefined
 }
 
+/**
+ * The formats the document reads off a schema in the word the source writes, each with the
+ * call that makes that schema: `z.email()` is read as `format: email`. Any other format is
+ * read as another word (`z.ipv4()` as `ip`, `z.url()` as `uri` where the source writes
+ * `url`) or as none (`z.hostname()`, `z.float32()`), and has to be stated (#751).
+ */
+const DERIVED_FORMATS: readonly (readonly [call: string, format: string])[] = [
+  ['z.email(', 'email'],
+  ['z.uuid(', 'uuid'],
+  ['z.url(', 'uri'],
+  ['z.emoji(', 'emoji'],
+  ['z.base64url(', 'base64url'],
+  ['z.cuid(', 'cuid'],
+  ['z.cuid2(', 'cuid2'],
+  ['z.ulid(', 'ulid'],
+  ['z.iso.date(', 'date'],
+  ['z.iso.time(', 'time'],
+  ['z.iso.datetime(', 'date-time'],
+  ['z.coerce.date(', 'date-time'],
+  ['z.iso.duration(', 'duration'],
+]
+
 // Drop-list: keys already expressed in the zod method chain.
 const zodExpressedProps = new Set([
   'type',
@@ -1166,12 +1188,45 @@ export function wrap(
     typeList.includes('integer') &&
     (schema.format === 'int64' || schema.format === 'uint64' || schema.format === 'bigint') &&
     hasNoUserChain(schema)
+  // The one type the schema has beside `null`, where it has one. A list of types is a
+  // union, whose members each state what follows of themselves.
+  const ownTypes = typeList.filter((type) => type !== 'null')
+  const scalar = ownTypes.length === 1 ? ownTypes[0] : undefined
+  // `z.int32()` and `z.uint32()` are numbers to the document, which reads `type: integer`
+  // off `z.int()` alone (#751). Such an integer states its `type` as an int64 does, and
+  // with it the rest of what its chain says: a stated `type` is all the document reads.
+  const isInt32 =
+    meta?.parameters === undefined &&
+    scalar === 'integer' &&
+    (schema.format === 'int32' || schema.format === 'uint32') &&
+    hasNoUserChain(schema)
+  const statesInteger = isBigintInteger || isInt32
   // `z.file()` (OpenAPI `format: binary`) is opaque to @hono/zod-openapi's
   // schema derivation: emitting it without an explicit `type`/`format` makes
   // `getOpenAPIDocument()` throw `UnknownZodTypeError`. `type`/`format` are
   // dropped as `zodExpressedProps` above, so re-surface them in `.openapi()`
   // for the binary-file case only (other formats are derived from the chain).
   const isFile = isBinaryFile(schema)
+  // The text of the schema is encoded, of a media type, or described by a schema of its own.
+  const hasContent =
+    (schema.contentEncoding !== undefined && schema.contentEncoding !== null) ||
+    (schema.contentMediaType !== undefined && schema.contentMediaType !== null) ||
+    (schema.contentSchema !== undefined && schema.contentSchema !== null)
+  // What the document does not read off the chain of a string, a number or an integer
+  // (#751) is stated as the source has it. A parameter states its schema already, and an
+  // integer of a format states all of itself (`integerMetaProps`). A string with content
+  // keywords is the text they describe: its chain reads no format and checks no length.
+  const statesKeywords =
+    meta?.parameters === undefined &&
+    (scalar === 'string' || scalar === 'number' || scalar === 'integer') &&
+    !statesInteger &&
+    !isFile &&
+    !hasContent &&
+    hasNoUserChain(schema)
+  // What stands behind a pipe is not read at all: the checks of a format a transform is
+  // read in front of (`z.string().toLowerCase().pipe(z.email().max(50))`), and those of a
+  // number read from text first (`z.coerce.number().pipe(z.float32().min(1))`).
+  const isPiped = statesKeywords && zod.includes('.pipe(')
   const patternLiteral =
     typeof schema.pattern === 'string' ? regexLiteral(schema.pattern) : undefined
   // The chain of a string carries the literal in `.regex()`: `string` is the one type
@@ -1201,13 +1256,13 @@ export function wrap(
     // text of a file (#413). An int64 states its default below, once (#403).
     // A pattern `.regex()` carries with a flag is stated too (#749): from `.regex(/^.$/u)`
     // the document derives `^.$/u`, the source followed by `/` and the flags. Each branch
-    // of a list of types states its own.
-    ...(droppedDefault && !isBigintInteger ? [['default', schema.default] as const] : []),
-    ...(statedDefault !== undefined && !isBigintInteger && !droppedDefault
+    // of a list of types states its own. So is a pattern behind a pipe (#751).
+    ...(droppedDefault && !statesInteger ? [['default', schema.default] as const] : []),
+    ...(statedDefault !== undefined && !statesInteger && !droppedDefault
       ? [['default', statedDefault] as const]
       : []),
     ...(typeof schema.pattern === 'string' &&
-    (isFile || patternLiteral === undefined || hasFlaggedRegex)
+    (isFile || patternLiteral === undefined || hasFlaggedRegex || (isPiped && scalar === 'string'))
       ? [['pattern', schema.pattern] as const]
       : []),
     // `not` is checked in a refinement, or on the raw input beside a combinator (#469), and
@@ -1285,33 +1340,65 @@ export function wrap(
     schema.format === 'time' &&
     schema['x-isoOffset'] !== false &&
     typeList.includes('string') &&
-    (schema.contentEncoding === undefined || schema.contentEncoding === null) &&
-    (schema.contentMediaType === undefined || schema.contentMediaType === null) &&
-    (schema.contentSchema === undefined || schema.contentSchema === null) &&
+    !hasContent &&
     hasNoUserChain(schema)
   const timeMetaProps = isOffsetTime ? ['format:"time"'] : []
-  const bigintMetaProps = isBigintInteger
+  // The keywords of the schema that are numbers, as the source has them. A bound written as
+  // text is none: it is left out of the chain, and stays out of the document too (#419).
+  const numbersOf = (
+    keys: readonly (
+      | 'minimum'
+      | 'maximum'
+      | 'exclusiveMinimum'
+      | 'exclusiveMaximum'
+      | 'multipleOf'
+      | 'minLength'
+      | 'maxLength'
+    )[],
+  ) =>
+    keys.flatMap((key) => {
+      const value = schema[key]
+      return typeof value === 'number' || typeof value === 'boolean'
+        ? [`${key}:${JSON.stringify(value)}`]
+        : []
+    })
+  // The default the document reads off `.default()` or `.prefault()`, or is told where
+  // neither could be written. An int64 states the one the source has (#403).
+  const integerDefault = isBigintInteger || droppedDefault ? schema.default : documentedDefault
+  const integerMetaProps = statesInteger
     ? [
         isNullable ? 'type:["integer","null"]' : 'type:"integer"',
         `format:${JSON.stringify(schema.format)}`,
-        ...(
-          [
-            'minimum',
-            'maximum',
-            'exclusiveMinimum',
-            'exclusiveMaximum',
-            'multipleOf',
-            'default',
-            'enum',
-          ] as const
-        ).flatMap((key) =>
-          schema[key] === undefined ? [] : [`${key}:${JSON.stringify(schema[key])}`],
-        ),
+        ...numbersOf(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf']),
+        ...(integerDefault === undefined ? [] : [`default:${JSON.stringify(integerDefault)}`]),
+        ...(schema.enum === undefined || schema.enum === null
+          ? []
+          : [`enum:${JSON.stringify(schema.enum)}`]),
         // `const` is typed by what the schema hands out, a bigint, which no document can
-        // hold. An enum of one member says the same.
+        // hold. An enum of one member says the same, and is what the document reads off
+        // the literal an int32 is emitted as.
         ...(schema.const === undefined || (schema.enum !== undefined && schema.enum !== null)
           ? []
           : [`enum:${JSON.stringify([schema.const])}`]),
+      ]
+    : []
+  // The format, unless the document reads the same word off the chain: it reads it off
+  // the call the chain begins with (`DERIVED_FORMATS`), so not off the `z.string()` in
+  // front of a pipe. An offset `time` has stated its own above.
+  const isDerivedFormat = DERIVED_FORMATS.some(
+    ([call, format]) => format === schema.format && zod.startsWith(call),
+  )
+  const scalarMetaProps = statesKeywords
+    ? [
+        ...(typeof schema.format === 'string' && !isOffsetTime && !isDerivedFormat
+          ? [`format:${JSON.stringify(schema.format)}`]
+          : []),
+        ...(isPiped && scalar === 'string' ? numbersOf(['minLength', 'maxLength']) : []),
+        ...(isPiped && scalar !== 'string'
+          ? numbersOf(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'])
+          : []),
+        // `multipleOf`, which the document reads off no chain.
+        ...(scalar === 'string' ? [] : numbersOf(['multipleOf'])),
       ]
     : []
   // `patternProperties` is checked in a refinement, which the document derives nothing
@@ -1386,7 +1473,7 @@ export function wrap(
   }
   // A schema with a catch states the whole of itself (see `catchDocument`): the document
   // reads nothing off a `ZodCatch`, so what the chain would have said is said here, as the
-  // source has it. A bigint's `const` is an enum of one member (see `bigintMetaProps`).
+  // source has it. A bigint's `const` is an enum of one member (see `integerMetaProps`).
   const catchMetaProps = (() => {
     if (catchDocument === undefined) return undefined
     const stated = Object.fromEntries(
@@ -1410,7 +1497,8 @@ export function wrap(
       ? [
           ...fileMetaProps,
           ...timeMetaProps,
-          ...bigintMetaProps,
+          ...integerMetaProps,
+          ...scalarMetaProps,
           ...patternMetaProps,
           openapiSchemaBody !== undefined &&
           openapiSchemaBody !== '' &&

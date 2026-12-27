@@ -67,8 +67,12 @@ const FORM = `const FormSchema = z
       .max(120, { error: 'age must be <= 120' }),
     score: z
       .number({ error: 'score must be a number' })
-      .multipleOf(0.5, { error: 'score must be a multiple of 0.5' }),
-    count: z.int().multipleOf(5, { error: 'count must be a multiple of 5' }),
+      .multipleOf(0.5, { error: 'score must be a multiple of 0.5' })
+      .openapi({ multipleOf: 0.5 }),
+    count: z
+      .int()
+      .multipleOf(5, { error: 'count must be a multiple of 5' })
+      .openapi({ multipleOf: 5 }),
     active: z.boolean({ error: 'active must be a boolean' }),
     tags: z
       .array(z.string(), { error: 'tags must be an array' })
