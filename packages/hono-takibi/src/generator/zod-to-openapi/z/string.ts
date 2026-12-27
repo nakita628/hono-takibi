@@ -190,9 +190,18 @@ export function string(
   const trimX = schema['x-trim'] === true
   const lowerX = schema['x-toLowerCase'] === true
   const upperX = schema['x-toUpperCase'] === true
-  const normalizeX = schema['x-normalize']
-  const hasPreTransform =
-    trimX || lowerX || upperX || (normalizeX !== undefined && normalizeX !== null)
+  // `String.prototype.normalize` takes these four forms and throws a `RangeError` for any
+  // other, at every request (#754). A document is not checked against the type the
+  // extension has, so a value that is none of the four is not written.
+  const normalizeForm = schema['x-normalize']
+  const normalizeX =
+    normalizeForm === 'NFC' ||
+    normalizeForm === 'NFD' ||
+    normalizeForm === 'NFKC' ||
+    normalizeForm === 'NFKD'
+      ? normalizeForm
+      : undefined
+  const hasPreTransform = trimX || lowerX || upperX || normalizeX !== undefined
   // For validation formats (e.g. `email`), transforms must wrap via `.pipe()`
   // so they apply before the format's own check. For plain `z.string()` chains
   // (no format), transforms are inserted before refinements in the method
@@ -329,7 +338,7 @@ export function string(
   const postTrim = trimX && !baseHasTrim ? '.trim()' : ''
   const postLower = lowerX && !baseHasLower ? '.toLowerCase()' : ''
   const postUpper = upperX && !baseHasUpper ? '.toUpperCase()' : ''
-  const postNormalize = normalizeX ? `.normalize(${JSON.stringify(normalizeX)})` : ''
+  const postNormalize = normalizeX === undefined ? '' : `.normalize(${JSON.stringify(normalizeX)})`
 
   // Per-keyword precedence: `x-<keyword>-message` > `x-error-message` > Zod default.
   // The `x-error-message` already flows into the `z.string({error})` constructor via

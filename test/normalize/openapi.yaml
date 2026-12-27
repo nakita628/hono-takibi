@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: The forms of x-normalize
+  version: 1.0.0
+  description: |
+    `x-normalize` is written for `NFC`, `NFD`, `NFKC` and `NFKD` alone (#754). Any other
+    value is left out: `String.prototype.normalize` throws a `RangeError` for a form it
+    does not know, and the route answered 500 for every request that held the field.
+
+paths:
+  /forms:
+    post:
+      operationId: postForms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Forms'
+      responses:
+        '200':
+          description: OK
+
+  /unknown:
+    post:
+      operationId: postUnknown
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Unknown'
+      responses:
+        '200':
+          description: OK
+
+  /beside:
+    post:
+      operationId: postBeside
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Beside'
+      responses:
+        '200':
+          description: OK
+
+  /search:
+    get:
+      operationId: getSearch
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            x-normalize: nfkc
+        - name: x-label
+          in: header
+          schema:
+            type: string
+            x-normalize: NFKC
+      responses:
+        '200':
+          description: OK
+
+components:
+  schemas:
+    # The four forms.
+    Forms:
+      type: object
+      properties:
+        nfc:
+          type: string
+          x-normalize: NFC
+        nfd:
+          type: string
+          x-normalize: NFD
+        nfkc:
+          type: string
+          x-normalize: NFKC
+        nfkd:
+          type: string
+          x-normalize: NFKD
+
+    # Values that are none of the four.
+    Unknown:
+      type: object
+      properties:
+        lower:
+          type: string
+          x-normalize: nfkc
+        misspelt:
+          type: string
+          x-normalize: NFKX
+        flag:
+          type: string
+          x-normalize: true
+        number:
+          type: string
+          x-normalize: 1
+        empty:
+          type: string
+          x-normalize: ''
+
+    # What stands beside a value that is none of the four is written as it was.
+    Beside:
+      type: object
+      properties:
+        short:
+          type: string
+          minLength: 2
+          x-normalize: nfkc
+        trimmed:
+          type: string
+          x-trim: true
+          x-normalize: nfkc
+        email:
+          type: string
+          format: email
+          x-normalize: nfkc
+        code:
+          type: string
+          format: uuid
+          x-normalize: NFKC
