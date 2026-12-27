@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.38.0](https://github.com/nakita628/hono-takibi/compare/v0.37.0...v0.38.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* **zod:** an int64 out of a JSON document is handed out as a number, so a response that has one is typed and `c.json()` takes it ([#769](https://github.com/nakita628/hono-takibi/issues/769))
+
+### Bug Fixes
+
+* **openapi:** an operation and a response keep their x-* extensions, so the served document has x-internal and x-codeSamples ([#768](https://github.com/nakita628/hono-takibi/issues/768)) ([72f1035](https://github.com/nakita628/hono-takibi/commit/72f10355a93d4e6521d33c60dff6c08a23b46807))
+* **openapi:** the served document says type: integer for int32 and uint32, and keeps multipleOf and every format ([#763](https://github.com/nakita628/hono-takibi/issues/763)) ([29919b9](https://github.com/nakita628/hono-takibi/commit/29919b9468abc81e164cc1c20882c28630e2297a))
+* **zod:** a pattern gets the `u` flag where it changes the match, so `𠮷` and an emoji count as one character ([#760](https://github.com/nakita628/hono-takibi/issues/760)) ([1408dac](https://github.com/nakita628/hono-takibi/commit/1408dacfded6efb3b4fed5c2dbe8403e58fd056f))
+* **zod:** a pattern outside `type: string` is written as a regex literal, so `(?i)` no longer answers 500 ([#759](https://github.com/nakita628/hono-takibi/issues/759)) ([bacf2a3](https://github.com/nakita628/hono-takibi/commit/bacf2a35f40f6c8c73ba4f2eed669455e29dab9f))
+* **zod:** an int64 out of a JSON document is handed out as a number, so a response that has one is typed and `c.json()` takes it ([#769](https://github.com/nakita628/hono-takibi/issues/769)) ([769bd9e](https://github.com/nakita628/hono-takibi/commit/769bd9e75c269a4dfc7b6a30049971dd792fa224))
+* **zod:** const, enum and uniqueItems compare a value by its content, so the order of the keys no longer changes the answer ([#761](https://github.com/nakita628/hono-takibi/issues/761)) ([6100997](https://github.com/nakita628/hono-takibi/commit/61009979c012d37402a60116d0b5e2a8c65693f9))
+* **zod:** x-error-message on a list of types is reported for a value that is of none of them ([#765](https://github.com/nakita628/hono-takibi/issues/765)) ([106f5ef](https://github.com/nakita628/hono-takibi/commit/106f5ef4c5ba7b6017d757e0b94c96538ebda9e2))
+* **zod:** x-normalize is written for the four forms alone, so another value no longer answers 500 ([#766](https://github.com/nakita628/hono-takibi/issues/766)) ([819dca5](https://github.com/nakita628/hono-takibi/commit/819dca572bce16f20dc7869581917f1c4486f2a4))
+* **zod:** x-properties-message is reported for a property that fails, not for a value that is no object ([#764](https://github.com/nakita628/hono-takibi/issues/764)) ([ef47c30](https://github.com/nakita628/hono-takibi/commit/ef47c309e8d845bc16ac8ef2641e66997f3fc219))
+
 ## [0.37.0](https://github.com/nakita628/hono-takibi/compare/v0.36.0...v0.37.0) (2026-12-21)
 
 
