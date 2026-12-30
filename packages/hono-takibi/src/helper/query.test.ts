@@ -1,9 +1,12 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import path from 'node:path'
 
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
+import { generate } from '../generate/index.js'
 import type { OpenAPI } from '../openapi/index.js'
 import { makeQueryHooks } from './query.js'
 
@@ -367,5 +370,639 @@ describe('Query Hook Generation Shared Module', () => {
         'useInfiniteGetUsersInfinite2',
       ])
     })
+  })
+})
+
+describe('204/205 No Content query responses', () => {
+  const testDir = 'tmp-test-no-content-query'
+  const noContentOpenAPI = {
+    openapi: '3.1.0' as const,
+    info: { title: 'Stars', version: '1.0.0' },
+    paths: {
+      '/starred/{repo}': {
+        get: {
+          operationId: 'checkStarred',
+          parameters: [{ name: 'repo', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: {
+            '204': { description: 'Starred' },
+            '404': { description: 'Not starred' },
+          },
+        },
+        delete: {
+          operationId: 'unstar',
+          parameters: [{ name: 'repo', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '204': { description: 'Unstarred' } },
+        },
+      },
+      '/reset': {
+        get: {
+          operationId: 'getReset',
+          responses: { '205': { description: 'Reset Content' } },
+        },
+      },
+    },
+  } as OpenAPI
+
+  beforeEach(() => {
+    fs.mkdirSync(testDir, { recursive: true })
+  })
+
+  afterEach(() => {
+    fs.rmSync(testDir, { recursive: true, force: true })
+  })
+
+  it('coalesces parseResponse to null and excludes undefined in TanStack Query hooks', async () => {
+    const output = `${testDir}/tanstack.ts`
+    await Effect.runPromise(
+      Effect.provide(
+        makeQueryHooks(noContentOpenAPI, output, './client', {
+          ...defaultConfig,
+          hasQueryOptionsHelper: true,
+          hasMutationOptionsHelper: true,
+        }),
+        NodeFileSystem.layer,
+      ),
+    )
+    expect(fs.readFileSync(output, 'utf8'))
+      .toBe(`import { useQuery, useMutation, queryOptions, mutationOptions } from '@tanstack/react-query'
+import type { UseQueryOptions, UseMutationOptions } from '@tanstack/react-query'
+import type { ClientRequestOptions, InferRequestType } from 'hono/client'
+import { parseResponse } from 'hono/client'
+import { client } from './client'
+
+export function getResetKey() {
+  return ['reset'] as const
+}
+
+export function getStarredKey() {
+  return ['starred'] as const
+}
+
+export function getStarredRepoQueryKey(
+  args: InferRequestType<(typeof client.starred)[':repo']['$get']>,
+) {
+  return ['starred', '/starred/:repo', args] as const
+}
+
+export function getStarredRepoQueryOptions<
+  TData = Exclude<
+    Awaited<
+      ReturnType<
+        typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+      >
+    >,
+    undefined
+  > | null,
+  TError = unknown,
+>(
+  args: InferRequestType<(typeof client.starred)[':repo']['$get']>,
+  options?: ClientRequestOptions,
+) {
+  return queryOptions<
+    Exclude<
+      Awaited<
+        ReturnType<
+          typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+        >
+      >,
+      undefined
+    > | null,
+    TError,
+    TData,
+    ReturnType<typeof getStarredRepoQueryKey>
+  >({
+    queryKey: getStarredRepoQueryKey(args),
+    async queryFn({ signal }) {
+      return (
+        (await parseResponse(
+          client.starred[':repo'].$get(args, { ...options, init: { ...options?.init, signal } }),
+        )) ?? null
+      )
+    },
+  })
+}
+
+export function useStarredRepo<
+  TData = Exclude<
+    Awaited<
+      ReturnType<
+        typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+      >
+    >,
+    undefined
+  > | null,
+  TError = unknown,
+>(
+  args: InferRequestType<(typeof client.starred)[':repo']['$get']>,
+  options?: {
+    query?: Omit<
+      UseQueryOptions<
+        Exclude<
+          Awaited<
+            ReturnType<
+              typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+            >
+          >,
+          undefined
+        > | null,
+        TError,
+        TData,
+        ReturnType<typeof getStarredRepoQueryKey>
+      >,
+      'queryKey' | 'queryFn'
+    >
+    options?: ClientRequestOptions
+  },
+) {
+  const { query: queryOptions, options: clientOptions } = options ?? {}
+  return useQuery({
+    ...getStarredRepoQueryOptions<TData, TError>(args, clientOptions),
+    ...queryOptions,
+  })
+}
+
+export function getDeleteStarredRepoMutationKey() {
+  return ['starred', '/starred/:repo', 'DELETE'] as const
+}
+
+export function getDeleteStarredRepoMutationOptions<TError = unknown, TOnMutateResult = unknown>(
+  options?: ClientRequestOptions,
+) {
+  return mutationOptions<
+    | Awaited<
+        ReturnType<
+          typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$delete']>>>
+        >
+      >
+    | undefined,
+    TError,
+    InferRequestType<(typeof client.starred)[':repo']['$delete']>,
+    TOnMutateResult
+  >({
+    mutationKey: getDeleteStarredRepoMutationKey(),
+    async mutationFn(args: InferRequestType<(typeof client.starred)[':repo']['$delete']>) {
+      return parseResponse(client.starred[':repo'].$delete(args, options))
+    },
+  })
+}
+
+export function useDeleteStarredRepo<TError = unknown, TOnMutateResult = unknown>(options?: {
+  mutation?: Omit<
+    UseMutationOptions<
+      | Awaited<
+          ReturnType<
+            typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$delete']>>>
+          >
+        >
+      | undefined,
+      TError,
+      InferRequestType<(typeof client.starred)[':repo']['$delete']>,
+      TOnMutateResult
+    >,
+    'mutationFn'
+  >
+  options?: ClientRequestOptions
+}) {
+  const { mutation: mutationOptions, options: clientOptions } = options ?? {}
+  const mutationDefaults = getDeleteStarredRepoMutationOptions<TError, TOnMutateResult>(
+    clientOptions,
+  )
+  return useMutation({
+    ...mutationOptions,
+    ...mutationDefaults,
+    mutationKey: mutationOptions?.mutationKey ?? mutationDefaults.mutationKey,
+  })
+}
+
+export function getResetQueryKey() {
+  return ['reset', '/reset'] as const
+}
+
+export function getResetQueryOptions<
+  TData = Exclude<
+    Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+    undefined
+  > | null,
+  TError = unknown,
+>(options?: ClientRequestOptions) {
+  return queryOptions<
+    Exclude<
+      Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+      undefined
+    > | null,
+    TError,
+    TData,
+    ReturnType<typeof getResetQueryKey>
+  >({
+    queryKey: getResetQueryKey(),
+    async queryFn({ signal }) {
+      return (
+        (await parseResponse(
+          client.reset.$get(undefined, { ...options, init: { ...options?.init, signal } }),
+        )) ?? null
+      )
+    },
+  })
+}
+
+export function useReset<
+  TData = Exclude<
+    Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+    undefined
+  > | null,
+  TError = unknown,
+>(options?: {
+  query?: Omit<
+    UseQueryOptions<
+      Exclude<
+        Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+        undefined
+      > | null,
+      TError,
+      TData,
+      ReturnType<typeof getResetQueryKey>
+    >,
+    'queryKey' | 'queryFn'
+  >
+  options?: ClientRequestOptions
+}) {
+  const { query: queryOptions, options: clientOptions } = options ?? {}
+  return useQuery({ ...getResetQueryOptions<TData, TError>(clientOptions), ...queryOptions })
+}
+`)
+  })
+
+  it('coalesces parseResponse to null for Vue Query (reactive args + inline hook)', async () => {
+    const output = `${testDir}/vue.ts`
+    await Effect.runPromise(
+      Effect.provide(
+        makeQueryHooks(noContentOpenAPI, output, './client', {
+          packageName: '@tanstack/vue-query',
+          frameworkName: 'Vue Query',
+          hookPrefix: 'use',
+          queryFn: 'useQuery',
+          mutationFn: 'useMutation',
+          useQueryOptionsType: 'UseQueryOptions',
+          useMutationOptionsType: 'UseMutationOptions',
+          isVueQuery: true,
+          hasQueryOptionsHelper: true,
+        }),
+        NodeFileSystem.layer,
+      ),
+    )
+    expect(fs.readFileSync(output, 'utf8'))
+      .toBe(`import { useQuery, useMutation, queryOptions } from '@tanstack/vue-query'
+import type { UseQueryOptions, UseMutationOptions } from '@tanstack/vue-query'
+import { computed, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
+import type { ClientRequestOptions, InferRequestType } from 'hono/client'
+import { parseResponse } from 'hono/client'
+import { client } from './client'
+
+export function getResetKey() {
+  return ['reset'] as const
+}
+
+export function getStarredKey() {
+  return ['starred'] as const
+}
+
+export function getStarredRepoQueryKey(
+  args: MaybeRefOrGetter<InferRequestType<(typeof client.starred)[':repo']['$get']>>,
+) {
+  return ['starred', '/starred/:repo', toValue(args)] as const
+}
+
+export function getStarredRepoQueryOptions(
+  args: MaybeRefOrGetter<InferRequestType<(typeof client.starred)[':repo']['$get']>>,
+  options?: ClientRequestOptions,
+) {
+  return queryOptions({
+    queryKey: computed(() => getStarredRepoQueryKey(args)),
+    async queryFn({ signal }) {
+      return (
+        (await parseResponse(
+          client.starred[':repo'].$get(toValue(args), {
+            ...options,
+            init: { ...options?.init, signal },
+          }),
+        )) ?? null
+      )
+    },
+  })
+}
+
+export function useStarredRepo<
+  TData = Exclude<
+    Awaited<
+      ReturnType<
+        typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+      >
+    >,
+    undefined
+  > | null,
+  TError = unknown,
+>(
+  args: MaybeRefOrGetter<InferRequestType<(typeof client.starred)[':repo']['$get']>>,
+  options?: {
+    query?: Omit<
+      Extract<
+        UseQueryOptions<
+          Exclude<
+            Awaited<
+              ReturnType<
+                typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+              >
+            >,
+            undefined
+          > | null,
+          TError,
+          TData,
+          Exclude<
+            Awaited<
+              ReturnType<
+                typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+              >
+            >,
+            undefined
+          > | null,
+          ReturnType<typeof getStarredRepoQueryKey>
+        >,
+        { queryKey: unknown }
+      >,
+      'queryKey' | 'queryFn'
+    >
+    options?: ClientRequestOptions
+  },
+) {
+  const { query: queryOptions, options: clientOptions } = options ?? {}
+  return useQuery<
+    Exclude<
+      Awaited<
+        ReturnType<
+          typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$get']>>>
+        >
+      >,
+      undefined
+    > | null,
+    TError,
+    TData,
+    ReturnType<typeof getStarredRepoQueryKey>
+  >({
+    ...queryOptions,
+    queryKey: computed(() => getStarredRepoQueryKey(args)),
+    async queryFn({ signal }) {
+      return (
+        (await parseResponse(
+          client.starred[':repo'].$get(toValue(args), {
+            ...clientOptions,
+            init: { ...clientOptions?.init, signal },
+          }),
+        )) ?? null
+      )
+    },
+  })
+}
+
+export function getDeleteStarredRepoMutationKey() {
+  return ['starred', '/starred/:repo', 'DELETE'] as const
+}
+
+export function getDeleteStarredRepoMutationOptions(options?: ClientRequestOptions) {
+  return {
+    mutationKey: getDeleteStarredRepoMutationKey(),
+    async mutationFn(args: InferRequestType<(typeof client.starred)[':repo']['$delete']>) {
+      return parseResponse(client.starred[':repo'].$delete(args, options))
+    },
+  }
+}
+
+export function useDeleteStarredRepo<TError = unknown, TOnMutateResult = unknown>(options?: {
+  mutation?: Omit<
+    Extract<
+      UseMutationOptions<
+        | Awaited<
+            ReturnType<
+              typeof parseResponse<Awaited<ReturnType<(typeof client.starred)[':repo']['$delete']>>>
+            >
+          >
+        | undefined,
+        TError,
+        InferRequestType<(typeof client.starred)[':repo']['$delete']>,
+        TOnMutateResult
+      >,
+      { mutationFn?: unknown }
+    >,
+    'mutationFn'
+  >
+  options?: ClientRequestOptions
+}) {
+  const { mutation: mutationOptions, options: clientOptions } = options ?? {}
+  const mutationDefaults = getDeleteStarredRepoMutationOptions(clientOptions)
+  return useMutation({
+    ...mutationOptions,
+    ...mutationDefaults,
+    mutationKey: mutationOptions?.mutationKey ?? mutationDefaults.mutationKey,
+  })
+}
+
+export function getResetQueryKey() {
+  return ['reset', '/reset'] as const
+}
+
+export function getResetQueryOptions(options?: ClientRequestOptions) {
+  return queryOptions({
+    queryKey: getResetQueryKey(),
+    async queryFn({ signal }) {
+      return (
+        (await parseResponse(
+          client.reset.$get(undefined, { ...options, init: { ...options?.init, signal } }),
+        )) ?? null
+      )
+    },
+  })
+}
+
+export function useReset<
+  TData = Exclude<
+    Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+    undefined
+  > | null,
+  TError = unknown,
+>(options?: {
+  query?: Omit<
+    Extract<
+      UseQueryOptions<
+        Exclude<
+          Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+          undefined
+        > | null,
+        TError,
+        TData,
+        Exclude<
+          Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+          undefined
+        > | null,
+        ReturnType<typeof getResetQueryKey>
+      >,
+      { queryKey: unknown }
+    >,
+    'queryKey' | 'queryFn'
+  >
+  options?: ClientRequestOptions
+}) {
+  const { query: queryOptions, options: clientOptions } = options ?? {}
+  return useQuery<
+    Exclude<
+      Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
+      undefined
+    > | null,
+    TError,
+    TData,
+    ReturnType<typeof getResetQueryKey>
+  >({
+    ...queryOptions,
+    queryKey: getResetQueryKey(),
+    async queryFn({ signal }) {
+      return (
+        (await parseResponse(
+          client.reset.$get(undefined, {
+            ...clientOptions,
+            init: { ...clientOptions?.init, signal },
+          }),
+        )) ?? null
+      )
+    },
+  })
+}
+`)
+  })
+})
+
+describe('204 alongside a 200 JSON body on a paginated GET', () => {
+  const testDir = path.resolve('tmp-test-no-content-pagination')
+  // The generated hooks import '@tanstack/react-query', which the integration suite installs.
+  const testPackageNodeModules = path.resolve(import.meta.dirname, '../../../../test/node_modules')
+  const tsc = path.join(testPackageNodeModules, 'typescript', 'lib', 'tsc.js')
+
+  const paginatedOpenAPI = {
+    openapi: '3.1.0',
+    info: { title: 'Pages', version: '1.0.0' },
+    paths: {
+      '/pages': {
+        get: {
+          operationId: 'listPages',
+          'x-pagination': true,
+          parameters: [{ name: 'page', in: 'query', required: true, schema: { type: 'integer' } }],
+          responses: {
+            '200': {
+              description: 'OK',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: { id: { type: 'string' } },
+                    required: ['id'],
+                  },
+                },
+              },
+            },
+            '204': { description: 'No Content' },
+          },
+        },
+      },
+    },
+  }
+
+  // Calls both infinite hooks the way a caller does: `allPages` is the array of pages
+  // TanStack passes, `({ id: string } | null)[]` once a 204 page resolves to null.
+  const consumer = `import { useInfinitePages, useSuspenseInfinitePages } from './query'
+
+export function regular() {
+  return useInfinitePages(
+    { query: { page: 0 } },
+    {
+      initialPageParam: 0,
+      getNextPageParam: (_lastPage, allPages, lastPageParam) => {
+        const pages: ({ id: string } | null)[] = allPages
+        return pages.length > 2 ? undefined : lastPageParam + 1
+      },
+      getRequestArgs: (args, pageParam) => ({ ...args, query: { ...args.query, page: pageParam } }),
+    },
+  )
+}
+
+export function suspense() {
+  return useSuspenseInfinitePages(
+    { query: { page: 0 } },
+    {
+      initialPageParam: 0,
+      getNextPageParam: (_lastPage, allPages, lastPageParam) => {
+        const pages: ({ id: string } | null)[] = allPages
+        return pages.length > 2 ? undefined : lastPageParam + 1
+      },
+      getRequestArgs: (args, pageParam) => ({ ...args, query: { ...args.query, page: pageParam } }),
+    },
+  )
+}
+`
+
+  const tsconfig = {
+    compilerOptions: {
+      target: 'ES2022',
+      module: 'ESNext',
+      moduleResolution: 'bundler',
+      strict: true,
+      noUncheckedIndexedAccess: true,
+      skipLibCheck: true,
+      noEmit: true,
+      lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+      types: [],
+    },
+    include: ['**/*.ts'],
+  }
+
+  beforeEach(() => {
+    fs.rmSync(testDir, { recursive: true, force: true })
+    fs.mkdirSync(testDir, { recursive: true })
+  })
+
+  afterEach(() => {
+    fs.rmSync(testDir, { recursive: true, force: true })
+  })
+
+  it('types allPages as ({ id: string } | null)[] in the regular and suspense infinite hooks', async () => {
+    fs.writeFileSync(path.join(testDir, 'openapi.json'), JSON.stringify(paginatedOpenAPI))
+    await generate({
+      input: path.join(testDir, 'openapi.json'),
+      output: path.join(testDir, 'src', 'routes.ts'),
+      template: { routeHandler: true },
+      client: { output: path.join(testDir, 'src', 'client.ts') },
+      'tanstack-query': { output: path.join(testDir, 'query.ts') },
+    })
+
+    // The scaffold leaves handler stubs empty, which tsc rejects.
+    const handlersDir = path.join(testDir, 'src', 'handlers')
+    for (const name of fs.readdirSync(handlersDir)) {
+      const file = path.join(handlersDir, name)
+      const source = fs.readFileSync(file, 'utf8')
+      fs.writeFileSync(
+        file,
+        source.replaceAll(
+          /(async )?\(\s*c,?\s*\) => \{\}/gu,
+          (_match, asyncKeyword: string | undefined) =>
+            `${asyncKeyword ?? ''}(c) => c.notFound() as never`,
+        ),
+      )
+    }
+
+    fs.symlinkSync(testPackageNodeModules, path.join(testDir, 'node_modules'), 'dir')
+    fs.writeFileSync(path.join(testDir, 'consumer.ts'), consumer)
+    fs.writeFileSync(path.join(testDir, 'tsconfig.json'), JSON.stringify(tsconfig))
+
+    const result = spawnSync(process.execPath, [tsc, '-p', testDir, '--strict'], {
+      encoding: 'utf8',
+    })
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0)
   })
 })

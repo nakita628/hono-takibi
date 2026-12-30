@@ -241,6 +241,14 @@ function makeInfiniteQueryKeyGetterCode(
  *
  * @see https://tanstack.com/query/latest/docs/framework/react/guides/query-options
  */
+// TanStack Query treats a queryFn that resolves undefined as failed ("data is undefined").
+// For operations declaring 204/205 No Content, coerce undefined to null.
+function makeQueryFnCode(queryFnSig: string, fetcherCall: string, hasNoContent: boolean) {
+  return hasNoContent
+    ? (`async queryFn(${queryFnSig}){return(await ${fetcherCall})??null}` as const)
+    : (`queryFn(${queryFnSig}){return ${fetcherCall}}` as const)
+}
+
 function makeQueryOptionsGetterCode(
   optionsGetterName: string,
   keyGetterName: string,
@@ -253,6 +261,7 @@ function makeQueryOptionsGetterCode(
     readonly isVueQuery?: boolean
     readonly errorType?: string
   },
+  hasNoContent: boolean,
 ) {
   const queryKeyCall = hasArgs
     ? (`${keyGetterName}(args)` as const)
@@ -266,7 +275,7 @@ function makeQueryOptionsGetterCode(
     const fetcherCall =
       `parseResponse(${runtimeAccess}(toValue(args),{...options,init:{...options?.init,signal}}))` as const
     const bodyContent =
-      `queryKey:${makeVueReactiveKey(queryKeyCall)},queryFn(${queryFnSig}){return ${fetcherCall}}` as const
+      `queryKey:${makeVueReactiveKey(queryKeyCall)},${makeQueryFnCode(queryFnSig, fetcherCall, hasNoContent)}` as const
     const returnExpr =
       config.hasQueryOptionsHelper === true
         ? (`queryOptions({${bodyContent}})` as const)
@@ -277,7 +286,7 @@ function makeQueryOptionsGetterCode(
     ? (`parseResponse(${runtimeAccess}(args,{...options,init:{...options?.init,signal}}))` as const)
     : (`parseResponse(${runtimeAccess}(undefined,{...options,init:{...options?.init,signal}}))` as const)
   const bodyContent =
-    `queryKey:${queryKeyCall},queryFn(${queryFnSig}){return ${fetcherCall}}` as const
+    `queryKey:${queryKeyCall},${makeQueryFnCode(queryFnSig, fetcherCall, hasNoContent)}` as const
   // Vue keeps the plain `queryOptions({...})` form: its hooks do not spread the factory
   // (see `makeQueryHookCode`), so the generics would be dead weight there.
   const carriesHookGenerics = config.hasQueryOptionsHelper === true && config.isVueQuery !== true
@@ -318,7 +327,7 @@ function makeRequestArgsCall(hasArgs: boolean) {
 // `getNextPageParam` mirrors TanStack's GetNextPageParamFunction arity, `allPageParams` included.
 // @see https://tanstack.com/query/latest/docs/framework/react/reference/useInfiniteQuery
 function makePaginationParam(hasArgs: boolean, argsType: string, responseType: string) {
-  return `pagination:{initialPageParam:TPageParam;getNextPageParam:(lastPage:${responseType},allPages:${responseType}[],lastPageParam:TPageParam,allPageParams:TPageParam[])=>TPageParam|undefined|null;${makeGetRequestArgsField(hasArgs, argsType)}}` as const
+  return `pagination:{initialPageParam:TPageParam;getNextPageParam:(lastPage:${responseType},allPages:(${responseType})[],lastPageParam:TPageParam,allPageParams:TPageParam[])=>TPageParam|undefined|null;${makeGetRequestArgsField(hasArgs, argsType)}}` as const
 }
 
 // With helper: wraps `infiniteQueryOptions({...})` + required `pagination` arg. Like the
@@ -337,6 +346,7 @@ function makeInfiniteQueryOptionsGetterCode(
     readonly hasInfiniteQueryOptionsHelper?: boolean
     readonly errorType?: string
   },
+  hasNoContent: boolean,
 ) {
   const queryKeyCall = hasArgs
     ? `${infiniteKeyGetterName}(args)`
@@ -356,13 +366,13 @@ function makeInfiniteQueryOptionsGetterCode(
       const fetcherCall =
         `parseResponse(${runtimeAccess}(${requestArgsCall('toValue(args)')},{...options,init:{...options?.init,signal}}))` as const
       const body =
-        `queryKey:${makeVueReactiveKey(queryKeyCall)},queryFn(${queryFnSig}){return ${fetcherCall}},initialPageParam:pagination.initialPageParam,getNextPageParam:pagination.getNextPageParam` as const
+        `queryKey:${makeVueReactiveKey(queryKeyCall)},${makeQueryFnCode(queryFnSig, fetcherCall, hasNoContent)},initialPageParam:pagination.initialPageParam,getNextPageParam:pagination.getNextPageParam` as const
       return `export function ${optionsGetterName}<TPageParam=unknown>(args:MaybeRefOrGetter<${argsType}>,${paginationParam},options?:ClientRequestOptions){return infiniteQueryOptions({${body}})}` as const
     }
     const fetcherCall =
       `parseResponse(${runtimeAccess}(${requestArgsCall('args')},{...options,init:{...options?.init,signal}}))` as const
     const body =
-      `queryKey:${queryKeyCall},queryFn(${queryFnSig}){return ${fetcherCall}},initialPageParam:pagination.initialPageParam,getNextPageParam:pagination.getNextPageParam` as const
+      `queryKey:${queryKeyCall},${makeQueryFnCode(queryFnSig, fetcherCall, hasNoContent)},initialPageParam:pagination.initialPageParam,getNextPageParam:pagination.getNextPageParam` as const
     const generics =
       `<TData=InfiniteData<${responseType}>,TError=${config.errorType ?? 'unknown'},TPageParam=unknown>` as const
     const helperCall =
@@ -379,13 +389,13 @@ function makeInfiniteQueryOptionsGetterCode(
     const fetcherCall =
       `parseResponse(${runtimeAccess}(${requestArgsCall('toValue(args)')},{...options,init:{...options?.init,signal}}))` as const
     const bodyContent =
-      `queryKey:${makeVueReactiveKey(queryKeyCall)},queryFn(${queryFnSig}){return ${fetcherCall}}` as const
+      `queryKey:${makeVueReactiveKey(queryKeyCall)},${makeQueryFnCode(queryFnSig, fetcherCall, hasNoContent)}` as const
     return `export function ${optionsGetterName}<TPageParam=unknown>(args:MaybeRefOrGetter<${argsType}>,${vuePaginationParam},options?:ClientRequestOptions){return {${bodyContent}}}` as const
   }
   const fetcherCall =
     `parseResponse(${runtimeAccess}(${requestArgsCall('args')},{...options,init:{...options?.init,signal}}))` as const
   const bodyContent =
-    `queryKey:${queryKeyCall},queryFn(${queryFnSig}){return ${fetcherCall}}` as const
+    `queryKey:${queryKeyCall},${makeQueryFnCode(queryFnSig, fetcherCall, hasNoContent)}` as const
   if (hasArgs) {
     return `export function ${optionsGetterName}<TPageParam=unknown>(args:${argsType},${vuePaginationParam},options?:ClientRequestOptions){return {${bodyContent}}}` as const
   }
@@ -557,6 +567,7 @@ function makeQueryHookCode(
     readonly hookTail?: HookTail
     readonly unwrapOptionsAccessor?: boolean
   },
+  hasNoContent: boolean,
 ) {
   const errorType = config.errorType ?? 'unknown'
   // TData first so callers can override `select`'s output type without naming TError:
@@ -598,7 +609,7 @@ function makeQueryHookCode(
     const fetcherCall = hasArgs
       ? (`parseResponse(${runtimeAccess}(args(),{...clientOptions,init:{...clientOptions?.init,signal}}))` as const)
       : (`parseResponse(${runtimeAccess}(undefined,{...clientOptions,init:{...clientOptions?.init,signal}}))` as const)
-    return `export function ${hookName}${generics}(${argsSig}options?:()=>${optionsType}${tail.sig}){return ${config.queryFn}(()=>{const{query,options:clientOptions}=options?.()??{};return{...query,queryKey:${svelteKeyCall},queryFn({signal}:QueryFunctionContext){return ${fetcherCall}}}}${tail.arg})}` as const
+    return `export function ${hookName}${generics}(${argsSig}options?:()=>${optionsType}${tail.sig}){return ${config.queryFn}(()=>{const{query,options:clientOptions}=options?.()??{};return{...query,queryKey:${svelteKeyCall},${makeQueryFnCode('{signal}:QueryFunctionContext', fetcherCall, hasNoContent)}}}${tail.arg})}` as const
   }
   if (config.isVueQuery === true) {
     const argsSig = hasArgs ? (`args:MaybeRefOrGetter<${argsType}>,` as const) : ('' as const)
@@ -611,7 +622,7 @@ function makeQueryHookCode(
     // on a large response is more instantiation than TypeScript allows (TS2589).
     const queryTypeArgs =
       `${responseType},TError,TData,ReturnType<typeof ${keyGetterName}>` as const
-    return `export function ${hookName}${generics}(${argsSig}options?:${optionsType}${tail.sig}){const{query:queryOptions,options:clientOptions}=options??{};return ${config.queryFn}<${queryTypeArgs}>({...queryOptions,queryKey:${vueKeyCall},queryFn({signal}){return ${fetcherCall}}}${tail.arg})}` as const
+    return `export function ${hookName}${generics}(${argsSig}options?:${optionsType}${tail.sig}){const{query:queryOptions,options:clientOptions}=options??{};return ${config.queryFn}<${queryTypeArgs}>({...queryOptions,queryKey:${vueKeyCall},${makeQueryFnCode('{signal}', fetcherCall, hasNoContent)}}${tail.arg})}` as const
   }
   const argsSig = hasArgs ? (`args:${argsType},` as const) : ('' as const)
   if (useFactory) {
@@ -623,7 +634,7 @@ function makeQueryHookCode(
   const fetcherCall = hasArgs
     ? (`parseResponse(${runtimeAccess}(args,{...clientOptions,init:{...clientOptions?.init,signal}}))` as const)
     : (`parseResponse(${runtimeAccess}(undefined,{...clientOptions,init:{...clientOptions?.init,signal}}))` as const)
-  return `export function ${hookName}${generics}(${argsSig}options?:${optionsType}${tail.sig}){const{query:queryOptions,options:clientOptions}=options??{};return ${config.queryFn}({...queryOptions,queryKey:${keyCall},queryFn({signal}:QueryFunctionContext){return ${fetcherCall}}}${tail.arg})}` as const
+  return `export function ${hookName}${generics}(${argsSig}options?:${optionsType}${tail.sig}){const{query:queryOptions,options:clientOptions}=options??{};return ${config.queryFn}({...queryOptions,queryKey:${keyCall},${makeQueryFnCode('{signal}:QueryFunctionContext', fetcherCall, hasNoContent)}}${tail.arg})}` as const
 }
 
 /**
@@ -641,6 +652,7 @@ function makeInfiniteHookBody(
   fetcherCall: string,
   useHelper: boolean,
   queryKeyType: string,
+  hasNoContent: boolean,
   isVueQuery = false,
 ): string {
   // `pageParam` reaches queryFn as `unknown` (QueryFunctionContext is a deferred conditional, so
@@ -650,7 +662,8 @@ function makeInfiniteHookBody(
   const queryFnSig = isVueQuery
     ? ('{pageParam,signal}' as const)
     : (`{pageParam,signal}:QueryFunctionContext<${queryKeyType},TPageParam>` as const)
-  const base = `queryKey:${keyCall},queryFn(${queryFnSig}){return ${fetcherCall}}` as const
+  const base =
+    `queryKey:${keyCall},${makeQueryFnCode(queryFnSig, fetcherCall, hasNoContent)}` as const
   return useHelper
     ? (`${base},initialPageParam:pagination.initialPageParam,getNextPageParam:pagination.getNextPageParam` as const)
     : base
@@ -674,6 +687,7 @@ function makeInfiniteQueryHookCode(
     readonly hookTail?: HookTail
     readonly unwrapOptionsAccessor?: boolean
   },
+  hasNoContent: boolean,
 ) {
   const errorType = config.errorType ?? ('unknown' as const)
   // TData defaults to `InfiniteData<...>` (v5 semantics) with or without the helper — `data` is
@@ -730,7 +744,7 @@ function makeInfiniteQueryHookCode(
       : (`${infiniteKeyGetterName}()` as const)
     const fetcherCall =
       `parseResponse(${runtimeAccess}(${requestArgsCall('args()')},{...clientOptions,init:{...clientOptions?.init,signal}}))` as const
-    const body = makeInfiniteHookBody(keyCall, fetcherCall, useHelper, queryKeyType)
+    const body = makeInfiniteHookBody(keyCall, fetcherCall, useHelper, queryKeyType, hasNoContent)
     const optionsTypeSig = useHelper
       ? (`options?:()=>${optionsType}` as const)
       : (`options:()=>${optionsType}` as const)
@@ -744,7 +758,14 @@ function makeInfiniteQueryHookCode(
       : (`${infiniteKeyGetterName}()` as const)
     const fetcherCall =
       `parseResponse(${runtimeAccess}(${requestArgsCall('toValue(args)' as const)},{...clientOptions,init:{...clientOptions?.init,signal}}))` as const
-    const body = makeInfiniteHookBody(keyCall, fetcherCall, useHelper, queryKeyType, true)
+    const body = makeInfiniteHookBody(
+      keyCall,
+      fetcherCall,
+      useHelper,
+      queryKeyType,
+      hasNoContent,
+      true,
+    )
     return `export function ${hookName}${generics}(${argsSig}${vuePaginationParam},options:${optionsType}${tail.sig}){const{query:queryOptions,options:clientOptions}=options;return ${config.infiniteQueryFn}({...queryOptions,${body}}${tail.arg})}` as const
   }
   const argsSig = hasArgs ? (`args:${argsType},` as const) : ('' as const)
@@ -759,7 +780,7 @@ function makeInfiniteQueryHookCode(
     : (`${infiniteKeyGetterName}()` as const)
   const fetcherCall =
     `parseResponse(${runtimeAccess}(${requestArgsCall('args')},{...clientOptions,init:{...clientOptions?.init,signal}}))` as const
-  const body = makeInfiniteHookBody(keyCall, fetcherCall, useHelper, queryKeyType)
+  const body = makeInfiniteHookBody(keyCall, fetcherCall, useHelper, queryKeyType, hasNoContent)
   const optionsTypeSig = useHelper
     ? (`options?:${optionsType}` as const)
     : (`options:${optionsType}` as const)
@@ -1130,14 +1151,19 @@ function makeHookCode(
       excludedArgs,
       method,
     )
+    // TanStack Query treats a queryFn resolving undefined as failed; 204/205 queries return null.
+    const queryResponseType = hasNoContent
+      ? (`Exclude<${responseType},undefined>|null` as const)
+      : responseType
     const optionsGetterCode = makeQueryOptionsGetterCode(
       optionsGetterName,
       keyGetterName,
       hasArgs,
       argsType,
       runtimeAccess,
-      responseType,
+      queryResponseType,
       config,
+      hasNoContent,
     )
     const hookCode = makeQueryHookCode(
       queryHookName,
@@ -1146,8 +1172,9 @@ function makeHookCode(
       runtimeAccess,
       hasArgs,
       argsType,
-      responseType,
+      queryResponseType,
       config,
+      hasNoContent,
     )
     // Generate infinite query key getter (only when infinite query hooks are enabled
     // AND endpoint declares `x-pagination: true`)
@@ -1178,7 +1205,7 @@ function makeHookCode(
           hasArgs,
           argsType,
           runtimeAccess,
-          responseType,
+          queryResponseType,
           {
             ...(config.isVueQuery === true ? ({ isVueQuery: true } as const) : ({} as const)),
             ...(config.hasInfiniteQueryOptionsHelper === true
@@ -1188,6 +1215,7 @@ function makeHookCode(
               ? ({ errorType: config.errorType } as const)
               : ({} as const)),
           },
+          hasNoContent,
         )
       : null
     const suspenseHookName = `${config.hookPrefix}Suspense${hookStem}` as const
@@ -1203,7 +1231,7 @@ function makeHookCode(
             runtimeAccess,
             hasArgs,
             argsType,
-            responseType,
+            queryResponseType,
             {
               queryFn: config.suspenseQueryFn,
               useQueryOptionsType: config.useSuspenseQueryOptionsType,
@@ -1222,6 +1250,7 @@ function makeHookCode(
                 ? ({ unwrapOptionsAccessor: true } as const)
                 : ({} as const)),
             },
+            hasNoContent,
           )
         : null
     const infiniteHookName = `${config.hookPrefix}Infinite${hookStem}` as const
@@ -1233,7 +1262,7 @@ function makeHookCode(
           infiniteOptionsGetterName,
           hasArgs,
           argsType,
-          responseType,
+          queryResponseType,
           {
             infiniteQueryFn,
             useInfiniteQueryOptionsType,
@@ -1252,6 +1281,7 @@ function makeHookCode(
               ? ({ unwrapOptionsAccessor: true } as const)
               : ({} as const)),
           } as const,
+          hasNoContent,
         )
       : null
     const suspenseInfiniteHookName = `${config.hookPrefix}SuspenseInfinite${hookStem}` as const
@@ -1268,7 +1298,7 @@ function makeHookCode(
             infiniteOptionsGetterName,
             hasArgs,
             argsType,
-            responseType,
+            queryResponseType,
             {
               infiniteQueryFn: config.suspenseInfiniteQueryFn,
               useInfiniteQueryOptionsType: config.useSuspenseInfiniteQueryOptionsType,
@@ -1287,6 +1317,7 @@ function makeHookCode(
                 ? ({ unwrapOptionsAccessor: true } as const)
                 : ({} as const)),
             } as const,
+            hasNoContent,
           )
         : null
     // Order: key → factory → hook → suspenseHook → infiniteKey → infiniteFactory → infiniteHook → suspenseInfiniteHook
