@@ -677,6 +677,10 @@ components:
         - narrowLast
         - fallback
         - conditional
+        - emptyRange
+        - validAlternative
+        - matrix
+        - refined
       properties:
         either:
           type: array
@@ -753,6 +757,35 @@ components:
           if: { type: array, minItems: 1 }
           then: { type: array, minItems: 1 }
           not: { const: [null] }
+        emptyRange:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: { type: integer, minimum: 10 } }
+            - { type: array, items: { type: integer, maximum: 5 } }
+        validAlternative:
+          type: array
+          items: true
+          anyOf:
+            - type: array
+              minItems: 1
+              allOf:
+                - { type: array, items: { type: integer, minimum: 10 } }
+                - { type: array, items: { type: integer, maximum: 5 } }
+            - { type: array, minItems: 1, maxItems: 1, items: { type: string } }
+        matrix:
+          type: array
+          items: true
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: array, maxItems: 1, items: { type: integer } } }
+            - { type: array, items: { type: array, minItems: 1 } }
+        refined:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: { type: string } }
+            - { type: array, items: { minLength: 1 } }
     Constraints:
       type: object
       required:

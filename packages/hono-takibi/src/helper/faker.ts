@@ -785,14 +785,14 @@ function requiredOf(sub: Schema | boolean | undefined | null) {
   return typeof sub === 'object' && sub !== null ? (sub.required ?? []) : []
 }
 
-// Every member constrains each item. Intersect scalar ranges and enums
-// before drawing a value. Delegate references and objects to allOf.
+// An item refinement can omit the type supplied by the other member.
 function intersectItems(left: Schema, right: Schema): Schema {
+  if (isPresent(left.$ref) || isPresent(right.$ref)) return { allOf: [left, right] }
+  const type = left.type ?? right.type ?? null
+  if (type === 'array') return arrayVariant({ ...left, type }, { ...right, type })
   if (
-    isPresent(left.$ref) ||
-    isPresent(right.$ref) ||
-    !isKnownScalar(left, undefined) ||
-    !isKnownScalar(right, undefined)
+    !isKnownScalar({ ...left, type: left.type ?? type }, undefined) ||
+    !isKnownScalar({ ...right, type: right.type ?? type }, undefined)
   ) {
     return { allOf: [left, right] }
   }
@@ -800,7 +800,7 @@ function intersectItems(left: Schema, right: Schema): Schema {
   return {
     ...left,
     ...right,
-    ...((left.type === 'integer' || right.type === 'integer') && { type: 'integer' }),
+    type: left.type === 'integer' || right.type === 'integer' ? 'integer' : type,
     ...(isPresent(left.minimum) && { minimum: Math.max(left.minimum, right.minimum ?? -Infinity) }),
     ...(isPresent(left.maximum) && { maximum: Math.min(left.maximum, right.maximum ?? Infinity) }),
     ...(isPresent(left.minLength) && { minLength: Math.max(left.minLength, right.minLength ?? 0) }),
@@ -814,6 +814,18 @@ function intersectItems(left: Schema, right: Schema): Schema {
   }
 }
 
+// No item can be drawn. An empty array is still valid unless a minimum
+// rules it out, in which case the union's length check skips the branch.
+function emptyItemRange(item: Schema): boolean {
+  if (item.enum?.length === 0) return true
+  if (item.type === 'array') return (item.minItems ?? 0) > (item.maxItems ?? Infinity)
+  if (item.type === 'string') return (item.minLength ?? 0) > (item.maxLength ?? Infinity)
+  if (item.type !== 'integer' && item.type !== 'number') return false
+  const { min, max } = numericRange(item, item.type === 'integer')
+  if (min === undefined || max === undefined) return false
+  return item.type === 'integer' ? Math.ceil(min) > Math.floor(max) : min > max
+}
+
 function arrayVariant(parent: Schema, variant: Schema): Schema {
   if (parent.type !== 'array' || variant.type !== 'array') return variant
   const items =
@@ -822,6 +834,10 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
       : isSchemaObject(parent.items)
         ? parent.items
         : variant.items
+  const maxItems =
+    isSchemaObject(items) && emptyItemRange(items)
+      ? 0
+      : Math.min(parent.maxItems ?? Infinity, variant.maxItems ?? Infinity)
   return {
     ...variant,
     ...(items !== undefined && { items }),
@@ -831,9 +847,7 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
     ...(isPresent(parent.minItems) && {
       minItems: Math.max(parent.minItems, variant.minItems ?? 0),
     }),
-    ...(isPresent(parent.maxItems) && {
-      maxItems: Math.min(parent.maxItems, variant.maxItems ?? Infinity),
-    }),
+    ...(Number.isFinite(maxItems) && { maxItems }),
     ...(parent.uniqueItems === true && { uniqueItems: true }),
   }
 }
@@ -997,6 +1011,7 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
   if (schema.type === 'array' && isPresent(schema.items) && schema.items !== true) {
     const itemSchema = isSchemaArray(schema.items) ? schema.items[0] : schema.items
     if (!isSchemaObject(itemSchema)) return '[]'
+    if (schema.maxItems === 0 && (schema.minItems ?? 0) === 0) return '[]'
     const itemCall = recursiveCall(itemSchema, options.recursive)
     const itemFaker = itemCall ?? schemaToFaker(itemSchema, undefined, options)
     // A spec `minItems`/`maxItems` wins so the array satisfies the route's own

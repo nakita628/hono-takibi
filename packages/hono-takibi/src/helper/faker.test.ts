@@ -1370,6 +1370,31 @@ describe('schemaToFaker', () => {
       )
     })
 
+    it.concurrent('keeps the scalar type when only one item schema declares it', () => {
+      const typed = { type: 'array', items: { type: 'string' } } as const
+      const length = { type: 'array', items: { minLength: 1 } } as const
+      const expected = schemaToFaker({ type: 'array', items: { type: 'string', minLength: 1 } })
+      for (const allOf of [
+        [typed, length],
+        [length, typed],
+      ]) {
+        expect(schemaToFaker({ type: 'array', items: true, allOf })).toBe(expected)
+      }
+    })
+
+    it.concurrent('keeps only lengths that can satisfy an empty item range', () => {
+      const allOf = [
+        { type: 'array', items: { type: 'integer', minimum: 10 } },
+        { type: 'array', items: { type: 'integer', maximum: 5 } },
+      ] as const
+      const empty = { type: 'array', items: true, allOf } as const
+      const strings = { type: 'array', items: { type: 'string' } } as const
+      expect(schemaToFaker(empty)).toBe('[]')
+      expect(schemaToFaker({ type: 'array', oneOf: [{ ...empty, minItems: 1 }, strings] })).toBe(
+        `faker.helpers.arrayElement([${schemaToFaker(strings)}])`,
+      )
+    })
+
     it.concurrent('intersects item ranges and array bounds without a repeated type', () => {
       const first = { type: 'array', items: { type: 'integer', minimum: 7, maximum: 10 } } as const
       const second = { type: 'array', items: { type: 'integer', minimum: 2, maximum: 8 } } as const

@@ -471,6 +471,10 @@ describe('vendor extensions and JSON Schema keywords', () => {
       expect(body.narrowFirst).toStrictEqual(['ok'])
       expect(body.narrowLast).toStrictEqual(['ok'])
       expect(body.conditional).toStrictEqual([0])
+      expect(body.emptyRange).toStrictEqual([])
+      expect(body.validAlternative).toHaveLength(1)
+      expect(body.matrix.map((row) => row.map(Number.isInteger))).toStrictEqual([[true]])
+      expect(body.refined.length).toBeGreaterThan(0)
     }
   })
 
