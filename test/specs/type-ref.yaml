@@ -84,6 +84,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Derived'
+  /result:
+    get:
+      operationId: getResult
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
   /loop:
     get:
       operationId: getLoop
@@ -119,6 +129,10 @@ paths:
                 $ref: '#/components/schemas/user-profile'
 components:
   schemas:
+    Result:
+      allOf:
+        - { type: string, enum: [a, b] }
+        - { type: string, enum: [b, c] }
     # A cycle made only of allOf: nothing defers the reference, so an alias cannot name
     # the other (#635).
     Alpha:

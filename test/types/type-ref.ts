@@ -54,6 +54,10 @@ export function assertions() {
     Equal<ShapeOut, { kind: 'circle'; radius: number } | { kind: 'square'; side: number }>
   >(true)
 
+  // Only 'b' belongs to both inline enums in the allOf (#782).
+  type ResultOut = InferResponseType<typeof client.result.$get, 200>
+  assertType<Equal<ResultOut, 'b'>>(true)
+
   // A cycle made only of `allOf` still compiles: the reference that would make an alias
   // name itself is left out, and what each schema declares itself stays (#635).
   // `allOf` だけでできた循環でもコンパイルできる。エイリアスが自分自身を指すことになる参照は

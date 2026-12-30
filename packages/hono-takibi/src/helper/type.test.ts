@@ -487,6 +487,29 @@ describe('makeTypeString', () => {
   })
 
   describe('allOf intersection types', () => {
+    it('groups each enum union before joining the members (#782)', () => {
+      const left = { type: 'string', enum: ['a', 'b'] } as const
+      const right = { type: 'string', enum: ['b', 'c'] } as const
+      expect(makeTypeString({ allOf: [left, right] }, 'Test')).toBe("(('a'|'b')&('b'|'c'))")
+      expect(makeTypeString({ allOf: [left] }, 'Test')).toBe("'a'|'b'")
+    })
+
+    it('keeps a union through single-member combinators and groups a type list', () => {
+      const nested = { oneOf: [{ allOf: [{ enum: [1, 2] }] }] }
+      expect(makeTypeString({ allOf: [nested, { type: ['string', 'number'] }] }, 'Test')).toBe(
+        '((1|2)&(string|number))',
+      )
+    })
+
+    it('leaves a nullable union grouped and a pipe in a literal alone', () => {
+      expect(
+        makeTypeString(
+          { allOf: [{ enum: ['a|b'] }, { enum: ['a|b', 'c'], nullable: true }] },
+          'Test',
+        ),
+      ).toBe("('a|b'&('a|b'|'c'|null))")
+    })
+
     it('should generate intersection with two objects', () => {
       const result = makeTypeString(
         {
