@@ -200,4 +200,36 @@ const { mutate } = usePostUsers()
 
 Add `x-pagination: true` to a GET operation to get an infinite query hook.
 
-Every hook has a key factory, `getUsersQueryKey(args)` for TanStack Query and `getGetUsersKey(args)` for SWR, and the key is `['users', '/users/:id', args]`: the first segment of the path, the route, and the arguments, so that `['users']` invalidates every query under `/users` and `['users', '/users/:id', { param: { id: '1' } }]` every query of one user. A `header` or `cookie` argument is left out of the key: it says who asks, not what is asked for, and a persisted cache or the devtools would otherwise show the token.
+Every hook has a key factory, `getUsersQueryKey(args)` for TanStack Query and `getGetUsersKey(args)` for SWR, and the key is `['users', '/users/:id', args]`: the first segment of the path, the route, and the arguments. With TanStack Query, `invalidateQueries({ queryKey: ['users'] })` invalidates every query under `/users` and `['users', '/users/:id', { param: { id: '1' } }]` every query of one user, because TanStack Query matches a key by its prefix. A `header` or `cookie` argument is left out of the key: a credential says who asks, not what is asked for, and a persisted cache or the devtools would otherwise show the token.
+
+### SWR keys
+
+SWR matches a key exactly, so `mutate(['users'])` revalidates nothing: no query has that key. To revalidate every query under `/users`, pass a filter ([Mutate Multiple Items](https://swr.vercel.app/docs/mutation#mutate-multiple-items)):
+
+```ts
+import { mutate } from 'swr'
+
+mutate((key) => Array.isArray(key) && key[0] === getGetUsersKey()[0])
+```
+
+A mutation hook has a key of its own, such as `['posts', '/posts', 'POST']`, which no query has. `useSWRMutation` revalidates that key after `trigger`, and writes `optimisticData` and `populateCache` to it, so with the generated key no query is revalidated. Pass the key of the query the mutation changes:
+
+```ts
+const { trigger } = usePostPosts({ mutation: { swrKey: getGetPostsKey() } })
+```
+
+The pages of an infinite hook are stored under a special key, which the filter above skips. To reach them with the global `mutate`, serialize the same loader the generated hook uses, which appends the page index to the key ([Global Mutate with `useSWRInfinite`](https://swr.vercel.app/docs/pagination#global-mutate-with-useswrinfinite)):
+
+```ts
+import { mutate } from 'swr'
+import { unstable_serialize } from 'swr/infinite'
+
+mutate(unstable_serialize((index) => [...getGetUsersInfiniteKey(args), index]))
+```
+
+### A header that changes the response
+
+Because headers are left out of the key, two calls that differ only in a header share one cache entry. That is right for a credential, but not for a header such as `Accept-Language` or a tenant id: after its value changes, the hook returns the answer for the old value and sends no request. Put the value in the key yourself:
+
+- SWR: `useGetUsersId(args, { swr: { swrKey: [...getGetUsersIdKey(args), lang] } })`.
+- TanStack Query: the hooks take no `queryKey`, so either write the `useQuery` call yourself with the key factory and the `rpc` function, adding the value to the key, or call `queryClient.invalidateQueries({ queryKey: getUsersIdQueryKey(args) })` when the value changes.
