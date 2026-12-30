@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.2](https://github.com/nakita628/hono-takibi/compare/v0.38.1...v0.38.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **type:** group enum unions in allOf intersections ([#789](https://github.com/nakita628/hono-takibi/issues/789)) ([3ffb2af](https://github.com/nakita628/hono-takibi/commit/3ffb2afa6a29e1e34ec584c5bb4cb517be8f3872))
+
 ## [0.38.1](https://github.com/nakita628/hono-takibi/compare/v0.38.0...v0.38.1) (2026-12-30)
 
 
