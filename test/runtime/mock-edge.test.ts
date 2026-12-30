@@ -20,6 +20,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import app, {
+  getArraysRoute,
   getBoundsRoute,
   getCategoriesRoute,
   getConstraintsRoute,
@@ -54,6 +55,7 @@ const problemJsonSchema =
 const boundsSchema = getBoundsRoute.responses[200].content['application/json'].schema
 const categorySchema = getCategoriesRoute.responses[200].content['application/json'].schema
 const settingsSchema = getSettingsRoute.responses[200].content['application/json'].schema
+const arraysSchema = getArraysRoute.responses[200].content['application/json'].schema
 const constraintsSchema = getConstraintsRoute.responses[200].content['application/json'].schema
 const partySchema = getPartiesRoute.responses[200].content['application/json'].schema
 const accountSchema = getAccountsRoute.responses[200].content['application/json'].schema
@@ -457,6 +459,16 @@ describe('untyped members, tuples and bounded patterns', () => {
 // Constraints the generated schema enforces beyond type and format.
 // 生成されたスキーマが、型と format 以外に検証する制約。
 describe('vendor extensions and JSON Schema keywords', () => {
+  it('answers GET /arrays with arrays accepted by the route and its branches', async () => {
+    for (let i = 0; i < SAMPLES; i += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- sequential sampling of one route
+      const res = await app.request('/arrays')
+      expect(res.status).toBe(200)
+      // oxlint-disable-next-line no-await-in-loop -- sequential sampling of one route
+      const body = arraysSchema.parse(await res.json())
+      expect(body.unrestricted).toStrictEqual([null])
+    }
+  })
   // The Constraints schema declares x-startsWith / x-includes / x-endsWith, an escaped dot in a
   // pattern, x-uuidVersion: v8, a sha256 hex digest, a mac address delimited by "-", a local
   // date-time, an array that contains "important", a pattern with an optional group, a base64-encoded

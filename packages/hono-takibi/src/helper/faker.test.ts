@@ -1370,6 +1370,31 @@ describe('schemaToFaker', () => {
       )
     })
 
+    it.concurrent('limits a referenced array only where the bound is declared', () => {
+      const list = { type: 'array', items: { type: 'string' } } as const
+      const ref = { $ref: '#/components/schemas/StringList' } as const
+      const options = { schemas: { StringList: list } }
+      const bounded = { type: 'array', maxItems: 1, oneOf: [ref] } as const
+      expect(schemaToFaker(bounded, undefined, options)).toBe(
+        `faker.helpers.arrayElement([${schemaToFaker({ ...list, maxItems: 1 })}])`,
+      )
+      expect(schemaToFaker(ref, undefined, options)).toBe('mockStringList()')
+      expect(list).toStrictEqual({ type: 'array', items: { type: 'string' } })
+    })
+
+    it.concurrent('keeps the condition true only if the selected length permits it', () => {
+      const schema = {
+        type: 'array',
+        if: { type: 'array', maxItems: 1 },
+        // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema keyword
+        then: { type: 'array', minItems: 3, items: { type: 'string' } },
+        else: { type: 'array', items: { type: 'integer' } },
+      } as const
+      expect(schemaToFaker(schema, undefined, { arrayMin: 1 })).toBe(
+        schemaToFaker({ ...schema.else, minItems: 2, maxItems: 2 }),
+      )
+    })
+
     it.concurrent('keeps arrayMin without returning an array excluded by not', () => {
       expect(
         schemaToFaker({ type: 'array', not: { const: [null] } }, undefined, { arrayMin: 1 }),

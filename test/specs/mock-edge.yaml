@@ -265,6 +265,17 @@ paths:
   # A path item referenced from components.pathItems.
   /status:
     $ref: '#/components/pathItems/Status'
+  /arrays:
+    get:
+      operationId: getArrays
+      security: []
+      responses:
+        '200':
+          description: Arrays with constraints on the parent and its branches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockArrays'
   # Constraints hono-takibi reads from vendor extensions and JSON Schema keywords.
   /constraints:
     get:
@@ -616,6 +627,52 @@ components:
     NotAString:
       not:
         type: string
+    StringList:
+      type: array
+      items: { type: string }
+    MockArrays:
+      type: object
+      required: [either, exactly, combined, referenced, nonempty, otherwise, excluded, unrestricted]
+      properties:
+        either:
+          type: array
+          items: true
+          maxItems: 1
+          anyOf:
+            - { type: array, minItems: 2, items: { type: string } }
+            - { type: array, items: { type: integer } }
+        exactly:
+          type: array
+          minItems: 2
+          oneOf:
+            - { type: array, items: { type: integer } }
+            - { type: array, maxItems: 1, items: { type: string } }
+        combined:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: { type: string } }
+        referenced:
+          type: array
+          items: true
+          maxItems: 1
+          anyOf:
+            - $ref: '#/components/schemas/StringList'
+        nonempty:
+          type: array
+          minItems: 1
+          if: { type: array, minItems: 1 }
+          then: { type: array, minItems: 2, items: { type: string } }
+        otherwise:
+          type: array
+          minItems: 1
+          if: { type: array, maxItems: 0 }
+          else: { type: array, minItems: 2, items: { type: string } }
+        excluded:
+          type: array
+          maxItems: 1
+          not: { enum: [[null], [0]] }
+        unrestricted: { type: array, items: true, minItems: 1, maxItems: 1 }
     Constraints:
       type: object
       required:
