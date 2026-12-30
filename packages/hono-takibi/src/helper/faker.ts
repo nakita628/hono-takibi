@@ -865,6 +865,17 @@ function schemaValue(
   ) {
     return `[${schema.prefixItems.map((item) => schemaToFaker(item, undefined, options)).join(', ')}]`
   }
+  // An unrestricted element can be null, but the array still has a minimum length.
+  // Use the index for uniqueItems so repeated draws cannot collapse the array.
+  if (schema.type === 'array' && (schema.items === undefined || schema.items === true)) {
+    const min = schema.minItems ?? Math.min(options.arrayMin ?? 0, schema.maxItems ?? Infinity)
+    if (min === 1) return '[null]'
+    if (min > 1) {
+      return schema.uniqueItems === true
+        ? `Array.from({ length: ${min} }, (_, index) => index)`
+        : `Array.from({ length: ${min} }, () => null)`
+    }
+  }
   if (schema.type === 'array' && isPresent(schema.items)) {
     const itemSchema = isSchemaArray(schema.items) ? schema.items[0] : schema.items
     if (!isSchemaObject(itemSchema)) return '[]'

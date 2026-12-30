@@ -1318,6 +1318,34 @@ describe('schemaToFaker', () => {
       )
     })
 
+    it.concurrent('honors minItems when items is omitted', () => {
+      expect(schemaToFaker({ type: 'array', minItems: 1, maxItems: 1 })).toBe('[null]')
+    })
+
+    it.concurrent('honors minItems when items is true', () => {
+      expect(schemaToFaker({ type: 'array', items: true, minItems: 2 })).toBe(
+        'Array.from({ length: 2 }, () => null)',
+      )
+    })
+
+    it.concurrent('uses distinct values when unrestricted items must be unique', () => {
+      expect(schemaToFaker({ type: 'array', minItems: 3, uniqueItems: true })).toBe(
+        'Array.from({ length: 3 }, (_, index) => index)',
+      )
+    })
+
+    it.concurrent('clamps arrayMin to maxItems when items is omitted', () => {
+      expect(schemaToFaker({ type: 'array', maxItems: 1 }, undefined, { arrayMin: 4 })).toBe(
+        '[null]',
+      )
+    })
+
+    it.concurrent('keeps an empty array when no items are required or allowed', () => {
+      expect(schemaToFaker({ type: 'array' })).toBe('[]')
+      expect(schemaToFaker({ type: 'array', items: true, maxItems: 0 })).toBe('[]')
+      expect(schemaToFaker({ type: 'array', items: false })).toBe('[]')
+    })
+
     it.concurrent('uses schema minItems and maxItems for array length', () => {
       expect(
         schemaToFaker({ type: 'array', items: { type: 'boolean' }, minItems: 2, maxItems: 5 }),
