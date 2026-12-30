@@ -785,11 +785,49 @@ function requiredOf(sub: Schema | boolean | undefined | null) {
   return typeof sub === 'object' && sub !== null ? (sub.required ?? []) : []
 }
 
-// An array variant has to satisfy the bounds beside the union as well as its own.
+// Every member constrains each item. Intersect scalar ranges and enums
+// before drawing a value. Delegate references and objects to allOf.
+function intersectItems(left: Schema, right: Schema): Schema {
+  if (
+    isPresent(left.$ref) ||
+    isPresent(right.$ref) ||
+    !isKnownScalar(left, undefined) ||
+    !isKnownScalar(right, undefined)
+  ) {
+    return { allOf: [left, right] }
+  }
+  const other = right.enum
+  return {
+    ...left,
+    ...right,
+    ...((left.type === 'integer' || right.type === 'integer') && { type: 'integer' }),
+    ...(isPresent(left.minimum) && { minimum: Math.max(left.minimum, right.minimum ?? -Infinity) }),
+    ...(isPresent(left.maximum) && { maximum: Math.min(left.maximum, right.maximum ?? Infinity) }),
+    ...(isPresent(left.minLength) && { minLength: Math.max(left.minLength, right.minLength ?? 0) }),
+    ...(isPresent(left.maxLength) && {
+      maxLength: Math.min(left.maxLength, right.maxLength ?? Infinity),
+    }),
+    ...(isPresent(left.enum) &&
+      isPresent(other) && {
+        enum: left.enum.filter((value) => other.includes(value)),
+      }),
+  }
+}
+
 function arrayVariant(parent: Schema, variant: Schema): Schema {
   if (parent.type !== 'array' || variant.type !== 'array') return variant
+  const items =
+    isSchemaObject(parent.items) && isSchemaObject(variant.items)
+      ? intersectItems(parent.items, variant.items)
+      : isSchemaObject(parent.items)
+        ? parent.items
+        : variant.items
   return {
     ...variant,
+    ...(items !== undefined && { items }),
+    ...(isPresent(parent.not) && {
+      not: isPresent(variant.not) ? { anyOf: [parent.not, variant.not] } : parent.not,
+    }),
     ...(isPresent(parent.minItems) && {
       minItems: Math.max(parent.minItems, variant.minItems ?? 0),
     }),
@@ -800,6 +838,16 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
   }
 }
 
+function excludedArrays(rule: Schema | undefined | null): readonly (readonly unknown[])[] {
+  if (!isPresent(rule)) return []
+  return [
+    ...[rule.const, ...(rule.enum ?? [])].filter((value): value is readonly unknown[] =>
+      Array.isArray(value),
+    ),
+    ...(rule.anyOf ?? []).flatMap(excludedArrays),
+  ]
+}
+
 type FakerOptions = {
   readonly arrayMin?: number
   readonly arrayMax?: number
@@ -808,27 +856,54 @@ type FakerOptions = {
   readonly recursive?: ReadonlySet<string>
 }
 
-// Resolve a component locally so a bound on one use never changes other uses.
-// Recursive references must keep the depth guard on their named mock.
-function arrayMember(member: Schema, options: FakerOptions) {
+// Resolve array members locally so a bound on one use never changes other
+// uses. Recursive references keep the depth guard on their named mock.
+function arrayMember(
+  member: Schema,
+  options: FakerOptions,
+  seen: ReadonlySet<Schema> = new Set(),
+): Schema {
   if (recursiveCall(member, options.recursive) !== undefined) return member
   const resolved = resolveRef(member, options.schemas)
-  return resolved.type === 'array' ? resolved : member
+  if (resolved.type !== 'array' && resolved.type !== undefined) return member
+  if (seen.has(resolved)) return member
+  const { allOf, ...rest } = resolved
+  if (!isPresent(allOf) || allOf.length === 0) {
+    if (resolved.type === 'array') return resolved
+    // Inside an array intersection, minItems and items also apply without a type.
+    if (
+      isPresent(resolved.minItems) ||
+      isPresent(resolved.maxItems) ||
+      isPresent(resolved.items) ||
+      resolved.uniqueItems === true ||
+      isPresent(resolved.not)
+    ) {
+      return { ...resolved, type: 'array' }
+    }
+    return member
+  }
+  const nested = new Set([...seen, resolved])
+  return allOf.reduce<Schema>(
+    (array, part) => arrayVariant(arrayMember(part, options, nested), array),
+    { ...rest, type: 'array' },
+  )
 }
 
 // The selected branch can impose its own minimum. Consider the first possible
 // length in each range, including where the condition changes from true to false.
-function conditionalArray(schema: Schema, min: number): Schema | undefined {
+function conditionalArray(schema: Schema, min: number, options: FakerOptions): Schema | undefined {
   const condition = schema.if
-  if (!isPresent(condition)) return undefined
+  if (condition === undefined || condition === null) return undefined
+  const positive = isSchemaObject(schema.then) ? arrayMember(schema.then, options) : schema.then
+  const negative = isSchemaObject(schema.else) ? arrayMember(schema.else, options) : schema.else
   const start = isSchemaObject(condition) ? (condition.minItems ?? 0) : 0
   const end = isSchemaObject(condition) ? (condition.maxItems ?? Infinity) : Infinity
   const lengths = [
     min,
     start,
     end + 1,
-    isSchemaObject(schema.then) ? (schema.then.minItems ?? 0) : 0,
-    isSchemaObject(schema.else) ? (schema.else.minItems ?? 0) : 0,
+    isSchemaObject(positive) ? (positive.minItems ?? 0) : 0,
+    isSchemaObject(negative) ? (negative.minItems ?? 0) : 0,
   ].toSorted((a, b) => a - b)
   for (const length of lengths) {
     if (length < min || !Number.isFinite(length) || length > (schema.maxItems ?? Infinity)) continue
@@ -838,17 +913,16 @@ function conditionalArray(schema: Schema, min: number): Schema | undefined {
         : (condition.type === undefined || condition.type === 'array') &&
           length >= start &&
           length <= end
-    const branch = matches ? schema.then : schema.else
+    const branch = matches ? positive : negative
     if (branch === false) continue
     if (!isSchemaObject(branch)) return undefined
     if (length < (branch.minItems ?? 0) || length > (branch.maxItems ?? Infinity)) continue
-    return {
+    return arrayVariant(schema, {
+      ...branch,
       type: 'array',
-      items: branch.items ?? true,
       minItems: length,
       maxItems: length,
-      uniqueItems: schema.uniqueItems === true || branch.uniqueItems === true,
-    }
+    })
   }
   return undefined
 }
@@ -916,6 +990,9 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     schema.prefixItems.length > 0
   ) {
     return `[${schema.prefixItems.map((item) => schemaToFaker(item, undefined, options)).join(', ')}]`
+  }
+  if (schema.type === 'array' && (schema.allOf?.length ?? 0) > 0) {
+    return schemaToFaker(arrayMember(schema, options), propertyName, options)
   }
   if (schema.type === 'array' && isPresent(schema.items) && schema.items !== true) {
     const itemSchema = isSchemaArray(schema.items) ? schema.items[0] : schema.items
@@ -1032,15 +1109,6 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
       : map
   }
   if (schema.allOf !== undefined && schema.allOf !== null && composed) {
-    if (schema.type === 'array') {
-      const members = schema.allOf.map((s) => arrayMember(s, options))
-      const items = members.find((s) => isSchemaObject(s.items))?.items ?? true
-      const combined = [schema, ...members].reduce<Schema>(
-        (array, member) => arrayVariant(member, array),
-        { type: 'array', items },
-      )
-      return schemaToFaker(combined, propertyName, options)
-    }
     // A scalar refinement (`allOf` of only scalar/enum members, no own
     // properties) is not an object composition — spreading its primitive value
     // would corrupt it (`{ ...'follow' }` → `{0:'f',...}`). A single member (the
@@ -1115,14 +1183,12 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
   }
   if (schema.type === 'array' && (schema.items === undefined || schema.items === true)) {
     const min = schema.minItems ?? Math.min(options.arrayMin ?? 0, schema.maxItems ?? Infinity)
-    const branch = conditionalArray(schema, min)
+    const branch = conditionalArray(schema, min, options)
     if (branch !== undefined) return schemaToFaker(branch, propertyName, options)
     if (min === 0) return '[]'
 
     // A finite enum can exclude several consecutive sequences of indices.
-    const excluded = [schema.not?.const, ...(schema.not?.enum ?? [])].filter(
-      (value): value is readonly unknown[] => Array.isArray(value) && value.length === min,
-    )
+    const excluded = excludedArrays(schema.not).filter((value) => value.length === min)
     const distinct = min > 1 && schema.uniqueItems === true
     if (!distinct && !excluded.some((array) => array.every((item) => item === null))) {
       return min === 1 ? '[null]' : `Array.from({ length: ${min} }, () => null)`

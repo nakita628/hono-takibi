@@ -1370,6 +1370,36 @@ describe('schemaToFaker', () => {
       )
     })
 
+    it.concurrent('intersects item ranges and array bounds without a repeated type', () => {
+      const first = { type: 'array', items: { type: 'integer', minimum: 7, maximum: 10 } } as const
+      const second = { type: 'array', items: { type: 'integer', minimum: 2, maximum: 8 } } as const
+      const combined = {
+        type: 'array',
+        minItems: 1,
+        maxItems: 1,
+        items: { type: 'integer', minimum: 7, maximum: 8 },
+      } as const
+      for (const pair of [
+        [first, second],
+        [second, first],
+      ]) {
+        expect(
+          schemaToFaker({ type: 'array', minItems: 1, allOf: [...pair, { maxItems: 1 }] }),
+        ).toBe(schemaToFaker(combined))
+      }
+    })
+
+    it.concurrent('selects only enum values accepted by every array member', () => {
+      const actual = schemaToFaker({
+        type: 'array',
+        allOf: [
+          { type: 'array', items: { type: 'string', enum: ['ok', 'left'] } },
+          { type: 'array', items: { type: 'string', enum: ['right', 'ok'] } },
+        ],
+      })
+      expect(actual).toBe(schemaToFaker({ type: 'array', items: { type: 'string', enum: ['ok'] } }))
+    })
+
     it.concurrent('limits a referenced array only where the bound is declared', () => {
       const list = { type: 'array', items: { type: 'string' } } as const
       const ref = { $ref: '#/components/schemas/StringList' } as const
@@ -1393,6 +1423,18 @@ describe('schemaToFaker', () => {
       expect(schemaToFaker(schema, undefined, { arrayMin: 1 })).toBe(
         schemaToFaker({ ...schema.else, minItems: 2, maxItems: 2 }),
       )
+    })
+
+    it.concurrent('avoids values excluded by either the parent or the selected branch', () => {
+      expect(
+        schemaToFaker({
+          type: 'array',
+          minItems: 1,
+          not: { const: [null] },
+          if: false,
+          else: { type: 'array', not: { enum: [[0], [1]] } },
+        }),
+      ).toBe('[2]')
     })
 
     it.concurrent('keeps arrayMin without returning an array excluded by not', () => {

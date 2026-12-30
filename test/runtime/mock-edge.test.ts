@@ -20,6 +20,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import app, {
+  getArrayNamesRoute,
   getArraysRoute,
   getBoundsRoute,
   getCategoriesRoute,
@@ -467,7 +468,18 @@ describe('vendor extensions and JSON Schema keywords', () => {
       // oxlint-disable-next-line no-await-in-loop -- sequential sampling of one route
       const body = arraysSchema.parse(await res.json())
       expect(body.unrestricted).toStrictEqual([null])
+      expect(body.narrowFirst).toStrictEqual(['ok'])
+      expect(body.narrowLast).toStrictEqual(['ok'])
+      expect(body.conditional).toStrictEqual([0])
     }
+  })
+
+  it('emits the mock functions referenced only by then and else', async () => {
+    const res = await app.request('/array-names')
+    expect(res.status).toBe(200)
+    const schema = getArrayNamesRoute.responses[200].content['application/json'].schema
+    const body: unknown = await res.json()
+    expect(schema.safeParse(body).error).toBeUndefined()
   })
   // The Constraints schema declares x-startsWith / x-includes / x-endsWith, an escaped dot in a
   // pattern, x-uuidVersion: v8, a sha256 hex digest, a mac address delimited by "-", a local
