@@ -785,9 +785,44 @@ function requiredOf(sub: Schema | boolean | undefined | null) {
   return typeof sub === 'object' && sub !== null ? (sub.required ?? []) : []
 }
 
+// An integer is also a number. Other distinct JSON types cannot overlap.
+function itemKind(type: Type) {
+  return type === 'integer' ? 'number' : type
+}
+
+// Intersect steps on the same decimal scale. The common step of 0.2 and 0.3
+// is 0.6. With an integer constraint, the common step of 1 and 1.5 is 3.
+function commonStep(left: number, right: number): number {
+  if (left === right || !Number.isFinite(left) || left <= 0) return left
+  if (!Number.isFinite(right) || right <= 0) return right
+  const first = decimalStep(left)
+  const second = decimalStep(right)
+  const power = Math.min(first.exponent, second.exponent)
+  const lhs = first.value * 10n ** BigInt(first.exponent - power)
+  const rhs = second.value * 10n ** BigInt(second.exponent - power)
+  return Number(`${(lhs / gcd(lhs, rhs)) * rhs}e${power}`)
+}
+
+function decimalStep(step: number) {
+  const [coefficient = '', power] = step.toExponential().split('e')
+  const digits = coefficient.replace('.', '')
+  return { value: BigInt(digits), exponent: Number(power) - digits.length + 1 }
+}
+
+function gcd(left: bigint, right: bigint): bigint {
+  return right === 0n ? left : gcd(right, left % right)
+}
+
 // An item refinement can omit the type supplied by the other member.
 function intersectItems(left: Schema, right: Schema): Schema {
   if (isPresent(left.$ref) || isPresent(right.$ref)) return { allOf: [left, right] }
+  if (
+    typeof left.type === 'string' &&
+    typeof right.type === 'string' &&
+    itemKind(left.type) !== itemKind(right.type)
+  ) {
+    return { enum: [] }
+  }
   const type = left.type ?? right.type ?? null
   if (type === 'array') return arrayVariant({ ...left, type }, { ...right, type })
   if (
@@ -801,6 +836,10 @@ function intersectItems(left: Schema, right: Schema): Schema {
     ...left,
     ...right,
     type: left.type === 'integer' || right.type === 'integer' ? 'integer' : type,
+    ...(isPresent(left.multipleOf) &&
+      isPresent(right.multipleOf) && {
+        multipleOf: commonStep(left.multipleOf, right.multipleOf),
+      }),
     ...(isPresent(left.minimum) && { minimum: Math.max(left.minimum, right.minimum ?? -Infinity) }),
     ...(isPresent(left.maximum) && { maximum: Math.min(left.maximum, right.maximum ?? Infinity) }),
     ...(isPresent(left.minLength) && { minLength: Math.max(left.minLength, right.minLength ?? 0) }),
@@ -816,26 +855,43 @@ function intersectItems(left: Schema, right: Schema): Schema {
 
 // No item can be drawn. An empty array is still valid unless a minimum
 // rules it out, in which case the union's length check skips the branch.
-function emptyItemRange(item: Schema): boolean {
+function hasEmptyItemRange(item: Schema): boolean {
   if (item.enum?.length === 0) return true
   if (item.type === 'array') return (item.minItems ?? 0) > (item.maxItems ?? Infinity)
   if (item.type === 'string') return (item.minLength ?? 0) > (item.maxLength ?? Infinity)
   if (item.type !== 'integer' && item.type !== 'number') return false
-  const { min, max } = numericRange(item, item.type === 'integer')
+  const { min, max, multipleOf } = numericRange(item, item.type === 'integer')
   if (min === undefined || max === undefined) return false
-  return item.type === 'integer' ? Math.ceil(min) > Math.floor(max) : min > max
+  // Faker needs at least one multiple in the inclusive range, even when min <= max.
+  if (item.type === 'integer') {
+    const step = multipleOf ?? 1
+    return Math.ceil(min / step) > Math.floor(max / step)
+  }
+  if (multipleOf === undefined) return min > max
+  // Match Faker's decimal scaling so endpoints like 0.3 on a 0.1 grid count.
+  const power = Math.log10(multipleOf)
+  const scale = multipleOf < 1 && Number.isInteger(power) ? 10 ** -power : 1 / multipleOf
+  return Math.ceil(min * scale) > Math.floor(max * scale)
 }
 
 function arrayVariant(parent: Schema, variant: Schema): Schema {
   if (parent.type !== 'array' || variant.type !== 'array') return variant
-  const items =
+  const combined =
     isSchemaObject(parent.items) && isSchemaObject(variant.items)
       ? intersectItems(parent.items, variant.items)
       : isSchemaObject(parent.items)
         ? parent.items
         : variant.items
+  // Faker requires the step itself to be an integer for faker.number.int.
+  const items =
+    isSchemaObject(combined) &&
+    combined.type === 'integer' &&
+    isPresent(combined.multipleOf) &&
+    !Number.isInteger(combined.multipleOf)
+      ? { ...combined, multipleOf: commonStep(1, combined.multipleOf) }
+      : combined
   const maxItems =
-    isSchemaObject(items) && emptyItemRange(items)
+    isSchemaObject(items) && hasEmptyItemRange(items)
       ? 0
       : Math.min(parent.maxItems ?? Infinity, variant.maxItems ?? Infinity)
   return {

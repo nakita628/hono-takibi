@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { Format } from '../openapi/index.js'
+import type { Format, Schema } from '../openapi/index.js'
 import { getNonExistentValue, mockFunctionName, schemaToFaker } from './faker.js'
 
 describe('schemaToFaker', () => {
@@ -1393,6 +1393,31 @@ describe('schemaToFaker', () => {
       expect(schemaToFaker({ type: 'array', oneOf: [{ ...empty, minItems: 1 }, strings] })).toBe(
         `faker.helpers.arrayElement([${schemaToFaker(strings)}])`,
       )
+    })
+
+    it.concurrent('checks the common item type and step before drawing any values', () => {
+      const ints = { type: 'integer', minimum: 4, multipleOf: 3 } as const
+      const decimal = { type: 'number', minimum: 0.1, multipleOf: 0.2 } as const
+      const tiny = { type: 'number', minimum: 0.00003, multipleOf: 0.00001 } as const
+      const cases: readonly [Schema, Schema, Schema | null][] = [
+        [ints, { type: 'string' }, null],
+        [ints, { type: 'number', maximum: 5 }, null],
+        [ints, { type: 'number', maximum: 6 }, { ...ints, maximum: 6 }],
+        [decimal, { maximum: 0.5, multipleOf: 0.3 }, null],
+        [decimal, { maximum: 0.6, multipleOf: 0.3 }, { ...decimal, maximum: 0.6, multipleOf: 0.6 }],
+        [tiny, { maximum: 0.00003 }, { ...tiny, maximum: 0.00003 }],
+        [{ type: 'integer' }, { multipleOf: 1.5 }, { type: 'integer', multipleOf: 3 }],
+      ]
+      for (const [left, right, result] of cases) {
+        const expected = result === null ? '[]' : schemaToFaker({ type: 'array', items: result })
+        for (const pair of [
+          [left, right],
+          [right, left],
+        ]) {
+          const allOf = pair.map((items) => ({ type: 'array', items }) as const)
+          expect(schemaToFaker({ type: 'array', items: true, allOf })).toBe(expected)
+        }
+      }
     })
 
     it.concurrent('intersects item ranges and array bounds without a repeated type', () => {
