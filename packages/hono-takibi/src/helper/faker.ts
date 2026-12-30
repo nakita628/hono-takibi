@@ -470,7 +470,7 @@ function numericRange(
 // `faker.number.float` rejects `multipleOf` and `fractionDigits` together, so
 // `multipleOf` drops `fractionDigits`.
 function closedRange(
-  range: { readonly min?: number; readonly max?: number },
+  range: { readonly min?: number; readonly max?: number; readonly multipleOf?: number },
   defaultMin: number,
   defaultMax: number,
 ) {
@@ -483,6 +483,13 @@ function closedRange(
         ? 0
         : range.max - span)
   const max = range.max ?? (min < defaultMax ? defaultMax : min + span)
+  // The default window can be narrower than the common step. Only move
+  // a bound the schema left open, and only as far as the nearest multiple.
+  const step = range.multipleOf
+  if (step !== undefined && step > 0 && Math.ceil(min / step) > Math.floor(max / step)) {
+    if (range.max === undefined) return { min, max: Math.ceil(min / step) * step }
+    if (range.min === undefined) return { min: Math.floor(max / step) * step, max }
+  }
   return { min, max }
 }
 
@@ -521,6 +528,13 @@ function numericFaker(
     return `faker.number.int({ ${parts.join(', ')} })`
   }
   const { min, max } = closedRange(range, 1, schema.format === 'double' ? 1_000_000 : 1000)
+  // Sampling a single decimal multiple can round it outside the range
+  // (e.g. 3 * 0.6 is less than 1.8). Keep the exact endpoint instead.
+  const step = range.multipleOf
+  if (step !== undefined && min <= max && max - min < step) {
+    if (isMultiple(min, step)) return String(min)
+    if (isMultiple(max, step)) return String(max)
+  }
   const fractionDigits = schema.format === 'double' ? 4 : 2
   const parts =
     range.multipleOf !== undefined
@@ -785,9 +799,19 @@ function requiredOf(sub: Schema | boolean | undefined | null) {
   return typeof sub === 'object' && sub !== null ? (sub.required ?? []) : []
 }
 
-// An integer is also a number. Other distinct JSON types cannot overlap.
-function itemKind(type: Type) {
-  return type === 'integer' ? 'number' : type
+// A missing type leaves the other member unrestricted. An empty
+// intersection, unlike an omitted type, rules out every item.
+function sharedItemType(left: Schema['type'], right: Schema['type']): Schema['type'] {
+  if (!isPresent(left)) return right ?? null
+  if (!isPresent(right)) return left
+  const members = [normalizeTypes(left), normalizeTypes(right)]
+  const [first, ...rest] = [...new Set(members.flat())].filter((type) =>
+    members.every(
+      (types) => types.includes(type) || (type === 'integer' && types.includes('number')),
+    ),
+  )
+  if (first === undefined) return undefined
+  return rest.length === 0 ? first : [first, ...rest]
 }
 
 // Intersect steps on the same decimal scale. The common step of 0.2 and 0.3
@@ -795,12 +819,25 @@ function itemKind(type: Type) {
 function commonStep(left: number, right: number): number {
   if (left === right || !Number.isFinite(left) || left <= 0) return left
   if (!Number.isFinite(right) || right <= 0) return right
+  const { lhs, rhs, power } = scaledSteps(left, right)
+  return Number(`${(lhs / gcd(lhs, rhs)) * rhs}e${power}`)
+}
+
+// Compare the decimal digits directly. Dividing 0.29 by 0.01 in binary
+// floating point gives a value just below 29.
+function isMultiple(value: number, step: number) {
+  if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0) return false
+  const { lhs, rhs } = scaledSteps(Math.abs(value), step)
+  return lhs % rhs === 0n
+}
+
+function scaledSteps(left: number, right: number) {
   const first = decimalStep(left)
   const second = decimalStep(right)
   const power = Math.min(first.exponent, second.exponent)
   const lhs = first.value * 10n ** BigInt(first.exponent - power)
   const rhs = second.value * 10n ** BigInt(second.exponent - power)
-  return Number(`${(lhs / gcd(lhs, rhs)) * rhs}e${power}`)
+  return { lhs, rhs, power }
 }
 
 function decimalStep(step: number) {
@@ -816,18 +853,12 @@ function gcd(left: bigint, right: bigint): bigint {
 // An item refinement can omit the type supplied by the other member.
 function intersectItems(left: Schema, right: Schema): Schema {
   if (isPresent(left.$ref) || isPresent(right.$ref)) return { allOf: [left, right] }
-  if (
-    typeof left.type === 'string' &&
-    typeof right.type === 'string' &&
-    itemKind(left.type) !== itemKind(right.type)
-  ) {
-    return { enum: [] }
-  }
-  const type = left.type ?? right.type ?? null
+  const type = sharedItemType(left.type, right.type)
+  if (type === undefined) return { enum: [] }
   if (type === 'array') return arrayVariant({ ...left, type }, { ...right, type })
   if (
-    !isKnownScalar({ ...left, type: left.type ?? type }, undefined) ||
-    !isKnownScalar({ ...right, type: right.type ?? type }, undefined)
+    !isKnownScalar({ ...left, type }, undefined) ||
+    !isKnownScalar({ ...right, type }, undefined)
   ) {
     return { allOf: [left, right] }
   }
@@ -835,7 +866,7 @@ function intersectItems(left: Schema, right: Schema): Schema {
   return {
     ...left,
     ...right,
-    type: left.type === 'integer' || right.type === 'integer' ? 'integer' : type,
+    type,
     ...(isPresent(left.multipleOf) &&
       isPresent(right.multipleOf) && {
         multipleOf: commonStep(left.multipleOf, right.multipleOf),
@@ -868,6 +899,7 @@ function hasEmptyItemRange(item: Schema): boolean {
     return Math.ceil(min / step) > Math.floor(max / step)
   }
   if (multipleOf === undefined) return min > max
+  if (min === max) return !isMultiple(min, multipleOf)
   // Match Faker's decimal scaling so endpoints like 0.3 on a 0.1 grid count.
   const power = Math.log10(multipleOf)
   const scale = multipleOf < 1 && Number.isInteger(power) ? 10 ** -power : 1 / multipleOf

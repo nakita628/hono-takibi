@@ -475,6 +475,9 @@ describe('vendor extensions and JSON Schema keywords', () => {
       expect(body.validAlternative).toHaveLength(1)
       expect(body.matrix.map((row) => row.map(Number.isInteger))).toStrictEqual([[true]])
       expect(body.refined.length).toBeGreaterThan(0)
+      expect(body.commonStep).toStrictEqual([1600])
+      expect(body.stringOnly.map((item) => typeof item)).toStrictEqual(['string'])
+      expect(body.exactDecimal).toStrictEqual([1.8])
     }
   })
 

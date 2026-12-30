@@ -681,6 +681,9 @@ components:
         - validAlternative
         - matrix
         - refined
+        - commonStep
+        - stringOnly
+        - exactDecimal
       properties:
         either:
           type: array
@@ -786,6 +789,30 @@ components:
           allOf:
             - { type: array, items: { type: string } }
             - { type: array, items: { minLength: 1 } }
+        commonStep:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: integer, multipleOf: 64 } }
+            - { type: array, items: { type: integer, multipleOf: 100 } }
+        stringOnly:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: string } }
+            - { type: array, items: { type: [string, 'null'] } }
+        exactDecimal:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: number, minimum: 1.8, multipleOf: 0.2 } }
+            - { type: array, items: { type: number, maximum: 1.8, multipleOf: 0.3 } }
     Constraints:
       type: object
       required:

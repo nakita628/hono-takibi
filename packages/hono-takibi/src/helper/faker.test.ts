@@ -1271,6 +1271,31 @@ describe('schemaToFaker', () => {
       )
     })
 
+    it.concurrent('expands only an open bound to reach the next multiple', () => {
+      const item = { type: 'integer', multipleOf: 1600 } as const
+      expect(schemaToFaker(item)).toBe('faker.number.int({ min: 1, max: 1600, multipleOf: 1600 })')
+      expect(schemaToFaker({ ...item, minimum: 1700 })).toBe(
+        'faker.number.int({ min: 1700, max: 3200, multipleOf: 1600 })',
+      )
+      expect(schemaToFaker({ ...item, maximum: -1601 })).toBe(
+        'faker.number.int({ min: -3200, max: -1601, multipleOf: 1600 })',
+      )
+      expect(schemaToFaker({ ...item, maximum: 1500 })).toBe(
+        'faker.number.int({ min: 0, max: 1500, multipleOf: 1600 })',
+      )
+    })
+
+    it.concurrent('uses an exact decimal bound when it is the only valid multiple', () => {
+      for (const value of [1.8, -1.8, 0]) {
+        expect(
+          schemaToFaker({ type: 'number', minimum: value, maximum: value, multipleOf: 0.6 }),
+        ).toBe(String(value))
+      }
+      expect(
+        schemaToFaker({ type: 'number', minimum: 0.29, maximum: 0.29, multipleOf: 0.01 }),
+      ).toBe('0.29')
+    })
+
     it.concurrent('appends multipleOf alongside minimum/maximum', () => {
       expect(schemaToFaker({ type: 'integer', minimum: 10, maximum: 100, multipleOf: 5 })).toBe(
         'faker.number.int({ min: 10, max: 100, multipleOf: 5 })',
@@ -1401,6 +1426,20 @@ describe('schemaToFaker', () => {
       const tiny = { type: 'number', minimum: 0.00003, multipleOf: 0.00001 } as const
       const cases: readonly [Schema, Schema, Schema | null][] = [
         [ints, { type: 'string' }, null],
+        [{ type: 'string' }, { type: ['string', 'null'] }, { type: 'string' }],
+        [{ type: ['string', 'null'] }, { type: ['null', 'string'] }, { type: ['string', 'null'] }],
+        [{ type: ['string', 'null'] }, { type: ['boolean', 'null'] }, { type: 'null' }],
+        [
+          { type: ['integer', 'null'] },
+          { type: ['number', 'null'] },
+          { type: ['integer', 'null'] },
+        ],
+        [{ type: 'boolean' }, { type: ['integer', 'null'] }, null],
+        [
+          { type: 'number', minimum: 1.7, multipleOf: 0.2 },
+          { maximum: 1.7, multipleOf: 0.3 },
+          null,
+        ],
         [ints, { type: 'number', maximum: 5 }, null],
         [ints, { type: 'number', maximum: 6 }, { ...ints, maximum: 6 }],
         [decimal, { maximum: 0.5, multipleOf: 0.3 }, null],
