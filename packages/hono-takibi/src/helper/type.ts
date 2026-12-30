@@ -54,6 +54,20 @@ export function makeTypeString(
  * The TypeScript type of what the Zod schema written for `schema` outputs.
  */
 export function makeSchemaTypeString(schema: Schema, writer: TypeWriter, direct = true): string {
+  return renderType(makeTypeExpression(schema, writer, direct))
+}
+
+// Keep an ungrouped union as its members until we know whether it is an operand of
+// `&`. A single-member combinator passes the expression through unchanged (#782).
+type TypeExpression = string | readonly string[]
+
+function renderType(type: TypeExpression, separator?: '|' | '&') {
+  if (typeof type === 'string') return type
+  const union = type.join('|')
+  return separator === '&' && type.length > 1 ? `(${union})` : union
+}
+
+function makeTypeExpression(schema: Schema, writer: TypeWriter, direct: boolean): TypeExpression {
   if (!isPresent(schema)) return 'unknown'
   // `{}` and `true` constrain nothing: the value is anything, not an object (#379). They
   // are written `z.any()`, which outputs `any` (#632).
@@ -71,7 +85,7 @@ export function makeSchemaTypeString(schema: Schema, writer: TypeWriter, direct 
   const nonNullTypes = types.filter((typeName) => typeName !== 'null')
   const baseType = makeNonNullTypeString(schema, nonNullTypes, writer, direct)
   if (!isNullable || baseType === 'null') return baseType
-  return `(${baseType}|null)`
+  return `(${renderType(baseType)}|null)`
 }
 
 function makeNonNullTypeString(
@@ -118,17 +132,15 @@ function makeNonNullTypeString(
   if (schema.enum !== undefined && schema.enum !== null && schema.enum.length > 0) {
     const values = schema.enum.filter((v) => v !== null)
     if (values.length === 0) return 'null'
-    return values
-      .map((v) =>
-        typeof v === 'string'
-          ? makeStringLiteral(v)
-          : isBigintLiteral(v)
-            ? bigintLiteral(v, schema.format)
-            : typeof v === 'object'
-              ? JSON.stringify(v)
-              : String(v),
-      )
-      .join('|')
+    return values.map((v) =>
+      typeof v === 'string'
+        ? makeStringLiteral(v)
+        : isBigintLiteral(v)
+          ? bigintLiteral(v, schema.format)
+          : typeof v === 'object'
+            ? JSON.stringify(v)
+            : String(v),
+    )
   }
   if (schema.const !== undefined) {
     if (typeof schema.const === 'string') {
@@ -188,14 +200,16 @@ function makeUnionTypeString(
   separator: '|' | '&',
   writer: TypeWriter,
   direct: boolean,
-): string {
-  const written = schemas.filter(Boolean).map((s) => makeSchemaTypeString(s, writer, direct))
+): TypeExpression {
+  const written = schemas.filter(Boolean).map((s) => makeTypeExpression(s, writer, direct))
   // `X & unknown` is `X`: a member that says nothing is not written beside one that does.
   const said = separator === '&' ? written.filter((type) => type !== 'unknown') : written
   const types = said.length === 0 ? written.slice(0, 1) : said
   const [only] = types
   // No member left: `z.any()`.
-  return only === undefined ? 'any' : types.length === 1 ? only : `(${types.join(separator)})`
+  if (only === undefined) return 'any'
+  if (types.length === 1) return only
+  return `(${types.map((type) => renderType(type, separator)).join(separator)})`
 }
 
 // A schema with no `type` is an object when it declares properties (#385); otherwise the
@@ -209,7 +223,7 @@ function normalizeType(schema: Schema): readonly string[] {
 
 function makeBaseTypeString(schema: Schema, types: readonly string[], writer: TypeWriter) {
   if (types.length > 1) {
-    return types.map((typeName) => makeSingleTypeString(schema, typeName, writer)).join('|')
+    return types.map((typeName) => makeSingleTypeString(schema, typeName, writer))
   }
   const [type] = types
   // No type but `null`: what `z.null()` outputs. No type at all: `z.unknown()` with the
