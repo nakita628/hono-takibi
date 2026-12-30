@@ -327,7 +327,7 @@ function makeRequestArgsCall(hasArgs: boolean) {
 // `getNextPageParam` mirrors TanStack's GetNextPageParamFunction arity, `allPageParams` included.
 // @see https://tanstack.com/query/latest/docs/framework/react/reference/useInfiniteQuery
 function makePaginationParam(hasArgs: boolean, argsType: string, responseType: string) {
-  return `pagination:{initialPageParam:TPageParam;getNextPageParam:(lastPage:${responseType},allPages:${responseType}[],lastPageParam:TPageParam,allPageParams:TPageParam[])=>TPageParam|undefined|null;${makeGetRequestArgsField(hasArgs, argsType)}}` as const
+  return `pagination:{initialPageParam:TPageParam;getNextPageParam:(lastPage:${responseType},allPages:(${responseType})[],lastPageParam:TPageParam,allPageParams:TPageParam[])=>TPageParam|undefined|null;${makeGetRequestArgsField(hasArgs, argsType)}}` as const
 }
 
 // With helper: wraps `infiniteQueryOptions({...})` + required `pagination` arg. Like the

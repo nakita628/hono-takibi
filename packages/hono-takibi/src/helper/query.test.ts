@@ -1,9 +1,12 @@
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import path from 'node:path'
 
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
+import { generate } from '../generate/index.js'
 import type { OpenAPI } from '../openapi/index.js'
 import { makeQueryHooks } from './query.js'
 
@@ -873,5 +876,133 @@ export function useReset<
   })
 }
 `)
+  })
+})
+
+describe('204 alongside a 200 JSON body on a paginated GET', () => {
+  const testDir = path.resolve('tmp-test-no-content-pagination')
+  // The generated hooks import '@tanstack/react-query', which the integration suite installs.
+  const testPackageNodeModules = path.resolve(import.meta.dirname, '../../../../test/node_modules')
+  const tsc = path.join(testPackageNodeModules, 'typescript', 'lib', 'tsc.js')
+
+  const paginatedOpenAPI = {
+    openapi: '3.1.0',
+    info: { title: 'Pages', version: '1.0.0' },
+    paths: {
+      '/pages': {
+        get: {
+          operationId: 'listPages',
+          'x-pagination': true,
+          parameters: [{ name: 'page', in: 'query', required: true, schema: { type: 'integer' } }],
+          responses: {
+            '200': {
+              description: 'OK',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: { id: { type: 'string' } },
+                    required: ['id'],
+                  },
+                },
+              },
+            },
+            '204': { description: 'No Content' },
+          },
+        },
+      },
+    },
+  }
+
+  // Calls both infinite hooks the way a caller does: `allPages` is the array of pages
+  // TanStack passes, `({ id: string } | null)[]` once a 204 page resolves to null.
+  const consumer = `import { useInfinitePages, useSuspenseInfinitePages } from './query'
+
+export function regular() {
+  return useInfinitePages(
+    { query: { page: 0 } },
+    {
+      initialPageParam: 0,
+      getNextPageParam: (_lastPage, allPages, lastPageParam) => {
+        const pages: ({ id: string } | null)[] = allPages
+        return pages.length > 2 ? undefined : lastPageParam + 1
+      },
+      getRequestArgs: (args, pageParam) => ({ ...args, query: { ...args.query, page: pageParam } }),
+    },
+  )
+}
+
+export function suspense() {
+  return useSuspenseInfinitePages(
+    { query: { page: 0 } },
+    {
+      initialPageParam: 0,
+      getNextPageParam: (_lastPage, allPages, lastPageParam) => {
+        const pages: ({ id: string } | null)[] = allPages
+        return pages.length > 2 ? undefined : lastPageParam + 1
+      },
+      getRequestArgs: (args, pageParam) => ({ ...args, query: { ...args.query, page: pageParam } }),
+    },
+  )
+}
+`
+
+  const tsconfig = {
+    compilerOptions: {
+      target: 'ES2022',
+      module: 'ESNext',
+      moduleResolution: 'bundler',
+      strict: true,
+      noUncheckedIndexedAccess: true,
+      skipLibCheck: true,
+      noEmit: true,
+      lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+      types: [],
+    },
+    include: ['**/*.ts'],
+  }
+
+  beforeEach(() => {
+    fs.rmSync(testDir, { recursive: true, force: true })
+    fs.mkdirSync(testDir, { recursive: true })
+  })
+
+  afterEach(() => {
+    fs.rmSync(testDir, { recursive: true, force: true })
+  })
+
+  it('types allPages as ({ id: string } | null)[] in the regular and suspense infinite hooks', async () => {
+    fs.writeFileSync(path.join(testDir, 'openapi.json'), JSON.stringify(paginatedOpenAPI))
+    await generate({
+      input: path.join(testDir, 'openapi.json'),
+      output: path.join(testDir, 'src', 'routes.ts'),
+      template: { routeHandler: true },
+      client: { output: path.join(testDir, 'src', 'client.ts') },
+      'tanstack-query': { output: path.join(testDir, 'query.ts') },
+    })
+
+    // The scaffold leaves handler stubs empty, which tsc rejects.
+    const handlersDir = path.join(testDir, 'src', 'handlers')
+    for (const name of fs.readdirSync(handlersDir)) {
+      const file = path.join(handlersDir, name)
+      const source = fs.readFileSync(file, 'utf8')
+      fs.writeFileSync(
+        file,
+        source.replaceAll(
+          /(async )?\(\s*c,?\s*\) => \{\}/gu,
+          (_match, asyncKeyword: string | undefined) =>
+            `${asyncKeyword ?? ''}(c) => c.notFound() as never`,
+        ),
+      )
+    }
+
+    fs.symlinkSync(testPackageNodeModules, path.join(testDir, 'node_modules'), 'dir')
+    fs.writeFileSync(path.join(testDir, 'consumer.ts'), consumer)
+    fs.writeFileSync(path.join(testDir, 'tsconfig.json'), JSON.stringify(tsconfig))
+
+    const result = spawnSync(process.execPath, [tsc, '-p', testDir, '--strict'], {
+      encoding: 'utf8',
+    })
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0)
   })
 })
