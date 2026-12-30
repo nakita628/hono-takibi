@@ -785,6 +785,21 @@ function requiredOf(sub: Schema | boolean | undefined | null) {
   return typeof sub === 'object' && sub !== null ? (sub.required ?? []) : []
 }
 
+// An array variant has to satisfy the bounds beside the union as well as its own.
+function arrayVariant(parent: Schema, variant: Schema): Schema {
+  if (parent.type !== 'array' || variant.type !== 'array') return variant
+  return {
+    ...variant,
+    ...(isPresent(parent.minItems) && {
+      minItems: Math.max(parent.minItems, variant.minItems ?? 0),
+    }),
+    ...(isPresent(parent.maxItems) && {
+      maxItems: Math.min(parent.maxItems, variant.maxItems ?? Infinity),
+    }),
+    ...(parent.uniqueItems === true && { uniqueItems: true }),
+  }
+}
+
 export function schemaToFaker(
   schema: Schema,
   propertyName?: string,
@@ -865,18 +880,7 @@ function schemaValue(
   ) {
     return `[${schema.prefixItems.map((item) => schemaToFaker(item, undefined, options)).join(', ')}]`
   }
-  // An unrestricted element can be null, but the array still has a minimum length.
-  // Use the index for uniqueItems so repeated draws cannot collapse the array.
-  if (schema.type === 'array' && (schema.items === undefined || schema.items === true)) {
-    const min = schema.minItems ?? Math.min(options.arrayMin ?? 0, schema.maxItems ?? Infinity)
-    if (min === 1) return '[null]'
-    if (min > 1) {
-      return schema.uniqueItems === true
-        ? `Array.from({ length: ${min} }, (_, index) => index)`
-        : `Array.from({ length: ${min} }, () => null)`
-    }
-  }
-  if (schema.type === 'array' && isPresent(schema.items)) {
+  if (schema.type === 'array' && isPresent(schema.items) && schema.items !== true) {
     const itemSchema = isSchemaArray(schema.items) ? schema.items[0] : schema.items
     if (!isSchemaObject(itemSchema)) return '[]'
     const itemCall = recursiveCall(itemSchema, options.recursive)
@@ -1046,7 +1050,7 @@ function schemaValue(
   if (union !== undefined) {
     const variants = union.map((s) => ({
       call: recursiveCall(s, options.recursive),
-      value: schemaToFaker(s, propertyName, options),
+      value: schemaToFaker(arrayVariant(schema, s), propertyName, options),
     }))
     const terminal = variants.filter(({ call }) => call === undefined).map(({ value }) => value)
     if (terminal.length > 0 && terminal.length < variants.length) {
@@ -1054,6 +1058,51 @@ function schemaValue(
       return `(depth < ${MAX_RECURSION_DEPTH} ? faker.helpers.arrayElement([${all.join(', ')}]) : faker.helpers.arrayElement([${terminal.join(', ')}]))`
     }
     return `faker.helpers.arrayElement([${variants.map(({ value }) => value).join(', ')}])`
+  }
+  if (schema.type === 'array' && (schema.items === undefined || schema.items === true)) {
+    const min = schema.minItems ?? Math.min(options.arrayMin ?? 0, schema.maxItems ?? Infinity)
+    if (min === 0) return '[]'
+
+    // Keep the chosen length when a conditional supplies the item schema: drawing
+    // a longer array could select the other branch.
+    const condition = schema.if
+    if (condition !== undefined && condition !== null) {
+      const matches =
+        typeof condition === 'boolean'
+          ? condition
+          : (condition.type === undefined || condition.type === 'array') &&
+            min >= (condition.minItems ?? 0) &&
+            min <= (condition.maxItems ?? Infinity)
+      const branch = matches ? schema.then : schema.else
+      if (isSchemaObject(branch) && isSchemaObject(branch.items)) {
+        return schemaToFaker(
+          {
+            ...branch,
+            type: 'array',
+            minItems: min,
+            maxItems: min,
+            uniqueItems: schema.uniqueItems === true || branch.uniqueItems === true,
+          },
+          propertyName,
+          options,
+        )
+      }
+    }
+
+    // Use indices for unique items. Only change the default when it would
+    // reproduce the exact array excluded by `not`.
+    const distinct = min > 1 && schema.uniqueItems === true
+    const excluded = schema.not?.const
+    const conflict =
+      Array.isArray(excluded) &&
+      excluded.length === min &&
+      excluded.every((item, i) => item === (distinct ? i : null))
+    if (min === 1) return conflict ? '[0]' : '[null]'
+    if (distinct || conflict) {
+      const index = distinct && conflict ? 'index + 1' : 'index'
+      return `Array.from({ length: ${min} }, (_, index) => ${index})`
+    }
+    return `Array.from({ length: ${min} }, () => null)`
   }
   // Numeric constraints win over format/property-name defaults so generated
   // values satisfy the schema's bounds (minimum/maximum/exclusive*/multipleOf).

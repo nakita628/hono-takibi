@@ -1346,6 +1346,61 @@ describe('schemaToFaker', () => {
       expect(schemaToFaker({ type: 'array', items: false })).toBe('[]')
     })
 
+    it.concurrent.each(['oneOf', 'anyOf'] as const)(
+      'draws typed array variants from %s before falling back to unrestricted items',
+      (keyword) => {
+        const variants = [
+          { type: 'array', items: { type: 'string' } },
+          { type: 'array', items: { type: 'integer' } },
+        ] as const
+        for (const parent of [{}, { items: true }] as const) {
+          expect(
+            schemaToFaker({ type: 'array', ...parent, minItems: 1, [keyword]: variants }),
+          ).toBe(
+            `faker.helpers.arrayElement([${variants.map((v) => schemaToFaker(v)).join(', ')}])`,
+          )
+        }
+      },
+    )
+
+    it.concurrent('keeps the outer length bounds on array variants', () => {
+      const branch = { type: 'array', items: { type: 'boolean' }, maxItems: 5 } as const
+      expect(schemaToFaker({ type: 'array', minItems: 2, maxItems: 3, anyOf: [branch] })).toBe(
+        `faker.helpers.arrayElement([${schemaToFaker({ ...branch, minItems: 2, maxItems: 3 })}])`,
+      )
+    })
+
+    it.concurrent('keeps arrayMin without returning an array excluded by not', () => {
+      expect(
+        schemaToFaker({ type: 'array', not: { const: [null] } }, undefined, { arrayMin: 1 }),
+      ).toBe('[0]')
+      expect(schemaToFaker({ type: 'array', minItems: 1, not: { const: [0] } })).toBe('[null]')
+      expect(
+        schemaToFaker({ type: 'array', minItems: 2, uniqueItems: true, not: { const: [0, 1] } }),
+      ).toBe('Array.from({ length: 2 }, (_, index) => index + 1)')
+    })
+
+    it.concurrent('uses the items of the branch selected by the generated array length', () => {
+      const schema = {
+        type: 'array',
+        if: { type: 'array', minItems: 1 },
+        // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema keyword
+        then: { type: 'array', items: { type: 'string' } },
+      } as const
+      expect(schemaToFaker(schema, undefined, { arrayMin: 1 })).toBe(
+        schemaToFaker({ ...schema.then, minItems: 1, maxItems: 1 }),
+      )
+      expect(schemaToFaker(schema)).toBe('[]')
+      expect(
+        schemaToFaker({
+          ...schema,
+          if: { type: 'array', maxItems: 1 },
+          else: { type: 'array', items: { type: 'integer' } },
+          minItems: 2,
+        }),
+      ).toBe(schemaToFaker({ type: 'array', items: { type: 'integer' }, minItems: 2, maxItems: 2 }))
+    })
+
     it.concurrent('uses schema minItems and maxItems for array length', () => {
       expect(
         schemaToFaker({ type: 'array', items: { type: 'boolean' }, minItems: 2, maxItems: 5 }),
