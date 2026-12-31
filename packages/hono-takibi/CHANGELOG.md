@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.5](https://github.com/nakita628/hono-takibi/compare/v0.38.4...v0.38.5) (2026-12-31)
+
+
+### Bug Fixes
+
+* **mock:** honor array item restrictions and conditional lengths ([#799](https://github.com/nakita628/hono-takibi/issues/799)) ([8cae5e2](https://github.com/nakita628/hono-takibi/commit/8cae5e2cecabccfb933eed64b1a98e4384834b12))
+
 ## [0.38.4](https://github.com/nakita628/hono-takibi/compare/v0.38.3...v0.38.4) (2026-12-31)
 
 
