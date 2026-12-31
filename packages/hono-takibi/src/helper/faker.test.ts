@@ -1436,10 +1436,25 @@ describe('schemaToFaker', () => {
 
     it.concurrent('checks the common item type and step before drawing any values', () => {
       const ints = { type: 'integer', minimum: 4, multipleOf: 3 } as const
+      const values = { type: 'integer', enum: [1, 2, 3, 4] } as const
       const decimal = { type: 'number', minimum: 0.1, multipleOf: 0.2 } as const
       const tiny = { type: 'number', minimum: 0.00003, multipleOf: 0.00001 } as const
       const cases: readonly [Schema, Schema, Schema | null][] = [
         [ints, { type: 'string' }, null],
+        [values, { minimum: 2, maximum: 3 }, { ...values, enum: [2, 3] }],
+        [values, { exclusiveMinimum: 2, exclusiveMaximum: 4 }, { ...values, enum: [3] }],
+        [values, { multipleOf: 2 }, { ...values, enum: [2, 4] }],
+        [values, { minimum: 5 }, null],
+        [
+          { type: 'number', enum: [0.28, 0.29, 0.3] },
+          { multipleOf: 0.03 },
+          { type: 'number', enum: [0.3] },
+        ],
+        [
+          { type: 'string', enum: ['a', 'bb', 'ccc'] },
+          { minLength: 2, maxLength: 2 },
+          { type: 'string', enum: ['bb'] },
+        ],
         [{ type: 'string' }, { type: ['string', 'null'] }, { type: 'string' }],
         [{ type: ['string', 'null'] }, { type: ['null', 'string'] }, { type: ['string', 'null'] }],
         [{ type: ['string', 'null'] }, { type: ['boolean', 'null'] }, { type: 'null' }],
@@ -1483,6 +1498,22 @@ describe('schemaToFaker', () => {
       }
     })
 
+    it.concurrent('keeps an item ban and omits a union branch that also requires items', () => {
+      const strings = { type: 'array', items: { type: 'string' } } as const
+      const none = { type: 'array', items: false } as const
+      for (const allOf of [
+        [strings, none],
+        [none, strings],
+        [strings, { items: false }],
+      ] as const) {
+        const empty = { type: 'array', items: true, allOf } as const
+        expect(schemaToFaker(empty)).toBe('[]')
+        expect(schemaToFaker({ type: 'array', anyOf: [{ ...empty, minItems: 1 }, strings] })).toBe(
+          `faker.helpers.arrayElement([${schemaToFaker(strings)}])`,
+        )
+      }
+    })
+
     it.concurrent('intersects item ranges and array bounds without a repeated type', () => {
       const first = { type: 'array', items: { type: 'integer', minimum: 7, maximum: 10 } } as const
       const second = { type: 'array', items: { type: 'integer', minimum: 2, maximum: 8 } } as const
@@ -1523,6 +1554,31 @@ describe('schemaToFaker', () => {
       )
       expect(schemaToFaker(ref, undefined, options)).toBe('mockStringList()')
       expect(list).toStrictEqual({ type: 'array', items: { type: 'string' } })
+    })
+
+    it.concurrent('retains the valid length after a false conditional branch', () => {
+      const schema = {
+        type: 'array',
+        minItems: 1,
+        if: { type: 'array', minItems: 1, maxItems: 1 },
+        // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema keyword
+        then: false,
+      } as const
+      for (const item of [schema, { ...schema, else: true }, { ...schema, else: {} }] as const) {
+        expect(schemaToFaker(item)).toBe('Array.from({ length: 2 }, () => null)')
+        const items = { type: 'integer' } as const
+        expect(schemaToFaker({ ...item, items })).toBe(
+          schemaToFaker({ type: 'array', items, minItems: 2, maxItems: 2 }),
+        )
+      }
+      expect(
+        schemaToFaker({
+          type: 'array',
+          items: { type: 'integer' },
+          if: { type: 'array', maxItems: 0 },
+          else: false,
+        }),
+      ).toBe('[]')
     })
 
     it.concurrent('keeps the condition true only if the selected length permits it', () => {

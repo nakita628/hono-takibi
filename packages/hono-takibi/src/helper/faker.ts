@@ -858,6 +858,36 @@ function gcd(left: bigint, right: bigint): bigint {
   return right === 0n ? left : gcd(right, left % right)
 }
 
+// An enum is drawn before numeric or string generation, so narrow the
+// choices against both item schemas while their bounds are still separate.
+function acceptsItem(schema: Schema, value: unknown) {
+  const types = normalizeTypes(schema.type)
+  const accepts = (type: Type) => types.length === 0 || types.includes(type)
+  if (typeof value === 'number') {
+    if (!accepts('number') && !(accepts('integer') && Number.isInteger(value))) return false
+    if (isPresent(schema.minimum) && value < schema.minimum) return false
+    if (isPresent(schema.maximum) && value > schema.maximum) return false
+    const min = schema.exclusiveMinimum
+    const max = schema.exclusiveMaximum
+    if (typeof min === 'number' ? value <= min : min === true && value === schema.minimum) {
+      return false
+    }
+    if (typeof max === 'number' ? value >= max : max === true && value === schema.maximum) {
+      return false
+    }
+    return !isPresent(schema.multipleOf) || multipleIndex(value, schema.multipleOf) !== undefined
+  }
+  if (typeof value === 'string') {
+    return (
+      (accepts('string') || accepts('date')) &&
+      value.length >= (schema.minLength ?? 0) &&
+      value.length <= (schema.maxLength ?? Infinity)
+    )
+  }
+  if (value === null) return accepts('null') || schema.nullable === true
+  return accepts(typeof value === 'boolean' ? 'boolean' : 'array')
+}
+
 // An item refinement can omit the type supplied by the other member.
 function intersectItems(left: Schema, right: Schema): Schema {
   if (isPresent(left.$ref) || isPresent(right.$ref)) return { allOf: [left, right] }
@@ -870,6 +900,7 @@ function intersectItems(left: Schema, right: Schema): Schema {
   ) {
     return { allOf: [left, right] }
   }
+  const values = left.enum ?? right.enum
   const other = right.enum
   return {
     ...left,
@@ -885,10 +916,14 @@ function intersectItems(left: Schema, right: Schema): Schema {
     ...(isPresent(left.maxLength) && {
       maxLength: Math.min(left.maxLength, right.maxLength ?? Infinity),
     }),
-    ...(isPresent(left.enum) &&
-      isPresent(other) && {
-        enum: left.enum.filter((value) => other.includes(value)),
-      }),
+    ...(isPresent(values) && {
+      enum: values.filter(
+        (value) =>
+          (!isPresent(other) || other.includes(value)) &&
+          acceptsItem(left, value) &&
+          acceptsItem(right, value),
+      ),
+    }),
   }
 }
 
@@ -928,12 +963,15 @@ function isIntegerItem(type: Schema['type']) {
 
 function arrayVariant(parent: Schema, variant: Schema): Schema {
   if (parent.type !== 'array' || variant.type !== 'array') return variant
+  // Without tuple entries, items: false allows only the empty array.
   const combined =
-    isSchemaObject(parent.items) && isSchemaObject(variant.items)
-      ? intersectItems(parent.items, variant.items)
-      : isSchemaObject(parent.items)
-        ? parent.items
-        : variant.items
+    parent.items === false || variant.items === false
+      ? false
+      : isSchemaObject(parent.items) && isSchemaObject(variant.items)
+        ? intersectItems(parent.items, variant.items)
+        : isSchemaObject(parent.items)
+          ? parent.items
+          : variant.items
   // Faker requires the step itself to be an integer for faker.number.int.
   const items =
     isSchemaObject(combined) &&
@@ -943,7 +981,10 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
       ? { ...combined, multipleOf: commonStep(1, combined.multipleOf) }
       : combined
   const maxItems =
-    isSchemaObject(items) && hasEmptyItemRange(items)
+    (items === false &&
+      (parent.prefixItems?.length ?? 0) === 0 &&
+      (variant.prefixItems?.length ?? 0) === 0) ||
+    (isSchemaObject(items) && hasEmptyItemRange(items))
       ? 0
       : Math.min(parent.maxItems ?? Infinity, variant.maxItems ?? Infinity)
   return {
@@ -996,6 +1037,7 @@ function arrayMember(
     if (
       isPresent(resolved.minItems) ||
       isPresent(resolved.maxItems) ||
+      resolved.items === false ||
       isPresent(resolved.items) ||
       resolved.uniqueItems === true ||
       isPresent(resolved.not)
@@ -1035,9 +1077,10 @@ function conditionalArray(schema: Schema, min: number, options: FakerOptions): S
         : (condition.type === undefined || condition.type === 'array') &&
           length >= start &&
           length <= end
-    const branch = matches ? positive : negative
-    if (branch === false) continue
-    if (!isSchemaObject(branch)) return undefined
+    const selected = matches ? positive : negative
+    if (selected === false) continue
+    // An omitted or true branch accepts this length just like an empty schema.
+    const branch = isSchemaObject(selected) ? selected : {}
     if (length < (branch.minItems ?? 0) || length > (branch.maxItems ?? Infinity)) continue
     return arrayVariant(schema, {
       ...branch,
@@ -1129,6 +1172,14 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     // An inverted range written in the spec itself is passed through verbatim,
     // mirroring the numeric range.
     const min = schema.minItems ?? Math.min(options.arrayMin ?? 1, schema.maxItems ?? Infinity)
+    if (schema.then === false || schema.else === false) {
+      // The configured minimum is a preference. A branch can require an
+      // empty array even though typed arrays normally start at one item.
+      const branch =
+        conditionalArray(schema, min, options) ??
+        (min > 0 && !isPresent(schema.minItems) ? conditionalArray(schema, 0, options) : undefined)
+      if (branch !== undefined) return schemaToFaker(branch, propertyName, options)
+    }
     const max = schema.maxItems ?? Math.max(options.arrayMax ?? 10, min)
     const length = `faker.number.int({ min: ${min}, max: ${max} })`
     const drawn =

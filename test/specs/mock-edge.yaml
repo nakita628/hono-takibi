@@ -684,6 +684,13 @@ components:
         - commonStep
         - stringOnly
         - exactDecimal
+        - enumMin
+        - minEnum
+        - noItems
+        - noItemsFirst
+        - implicitElse
+        - trueElse
+        - emptyElse
         - uniqueDecimals
         - nullableInts
         - nullableIntsReversed
@@ -816,6 +823,51 @@ components:
           allOf:
             - { type: array, items: { type: number, minimum: 1.8, multipleOf: 0.2 } }
             - { type: array, items: { type: number, maximum: 1.8, multipleOf: 0.3 } }
+        enumMin:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: integer, enum: [1, 2] } }
+            - { type: array, items: { type: integer, minimum: 2 } }
+        minEnum:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: integer, minimum: 2 } }
+            - { type: array, items: { type: integer, enum: [1, 2] } }
+        noItems:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: { type: string } }
+            - { type: array, items: false }
+        noItemsFirst:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: false }
+            - { type: array, items: { type: string } }
+        implicitElse:
+          type: array
+          minItems: 1
+          if: { type: array, minItems: 1, maxItems: 1 }
+          then: false
+        trueElse:
+          type: array
+          minItems: 1
+          if: { type: array, minItems: 1, maxItems: 1 }
+          then: false
+          else: true
+        emptyElse:
+          type: array
+          minItems: 1
+          if: { type: array, minItems: 1, maxItems: 1 }
+          then: false
+          else: {}
         uniqueDecimals:
           type: array
           minItems: 2

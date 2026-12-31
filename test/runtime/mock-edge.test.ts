@@ -478,6 +478,13 @@ describe('vendor extensions and JSON Schema keywords', () => {
       expect(body.commonStep).toStrictEqual([1600])
       expect(body.stringOnly.map((item) => typeof item)).toStrictEqual(['string'])
       expect(body.exactDecimal).toStrictEqual([1.8])
+      expect(body.enumMin).toStrictEqual([2])
+      expect(body.minEnum).toStrictEqual([2])
+      expect(body.noItems).toStrictEqual([])
+      expect(body.noItemsFirst).toStrictEqual([])
+      expect(body.implicitElse).toStrictEqual([null, null])
+      expect(body.trueElse).toStrictEqual([null, null])
+      expect(body.emptyElse).toStrictEqual([null, null])
       expect(new Set(body.uniqueDecimals)).toStrictEqual(new Set([0.2, 0.3]))
       for (const items of [body.nullableInts, body.nullableIntsReversed]) {
         expect(items).toStrictEqual([items[0] === null ? null : 3])
