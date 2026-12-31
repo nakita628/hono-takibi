@@ -2,13 +2,13 @@ import { parseSync, rawTransferSupported, visitorKeys } from 'oxc-parser'
 import type { Declaration, Node, Program, Span, Statement } from 'oxc-parser'
 
 // The tree is handed over as one buffer and read into objects here, rather than written out
-// as JSON and parsed back: several times faster on the module of a large document. The
-// option is not among the parser's declared ones yet, and not every runtime takes it (a
-// 32-bit one, Node before 22), so it is asked for only where it is supported.
+// as JSON and parsed back: several times faster on the module of a large document. Not
+// every runtime takes it (a 32-bit one, Node before 22), so it is asked for only where it is
+// supported.
 const BASE_PARSER_OPTIONS = { lang: 'ts', sourceType: 'module' } as const
 const PARSER_OPTIONS = {
   ...BASE_PARSER_OPTIONS,
-  ...(rawTransferSupported() ? { experimentalRawTransfer: true } : {}),
+  ...(rawTransferSupported() ? { rawTransfer: true } : {}),
 } as const
 
 /**
