@@ -1,11 +1,11 @@
-import { posix, resolve } from 'node:path'
+import { posix, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { Effect, FileSystem, Schema, SchemaIssue, SchemaTransformation } from 'effect'
 import type { FormatConfig } from 'oxfmt'
 
 import { COMPONENT_NAMES, HOOK_LIBRARIES, IDENTIFIER_PATTERN } from '../constants/index.js'
-import { isInputPath } from '../guard/index.js'
+import { isInputPath, isRecord } from '../guard/index.js'
 
 // Test code generation is deprecated: hono-takibi no longer generates test files.
 // export const TestSchema = Schema.Struct({
@@ -1767,8 +1767,24 @@ export class ConfigError extends Schema.TaggedError<ConfigError>()('ConfigError'
 const decodeConfig = Schema.decodeUnknownEffect(ConfigSchema)
 const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1()
 
-export function parseConfig(config: unknown) {
-  return decodeConfig(config).pipe(
+// Every `output`, at any depth, written with `/`. On Windows a path from `path.resolve` or
+// `path.join` is separated by `\`, and the generators read an output as text
+// (`endsWith('/index.ts')`): `src\routes\index.ts` was not seen as a module directory.
+function withPosixOutputs(config: unknown, separator: string): unknown {
+  if (!isRecord(config)) return config
+  return Object.fromEntries(
+    Object.entries(config).map(([key, value]) => [
+      key,
+      key === 'output' && typeof value === 'string'
+        ? value.replaceAll(separator, '/')
+        : withPosixOutputs(value, separator),
+    ]),
+  )
+}
+
+/** `separator` is what the paths of the config are separated by: the platform's own. */
+export function parseConfig(config: unknown, separator: string = sep) {
+  return decodeConfig(withPosixOutputs(config, separator)).pipe(
     Effect.mapError((error) => {
       const issue = formatIssue(error.issue).issues[0]
       const path = (issue?.path ?? [])

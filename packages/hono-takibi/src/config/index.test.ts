@@ -3298,3 +3298,47 @@ describe('defineConfig', () => {
     )
   })
 })
+
+const parse = (config: unknown, separator: string) =>
+  Effect.runPromise(Effect.provide(parseConfig(config, separator), NodeFileSystem.layer))
+
+describe('the separator of an output', () => {
+  // The Vite plugin resolves every output from Vite's root, so on Windows each of them
+  // arrived with `\`. The separator is passed in, so this is checked on every platform.
+  // Vite プラグインはすべての output を Vite の root から解決するため、Windows ではどの output も
+  // `\` 区切りで渡されていた。区切り文字は引数で渡すので、どのプラットフォームでも確認できる。
+  it('writes the outputs of Windows with /, at any depth, and nothing else', async () => {
+    const config = await parse(
+      {
+        input: String.raw`D:\app\openapi.yaml`,
+        routes: { output: String.raw`D:\app\src\routes\index.ts` },
+        components: { schemas: { output: String.raw`D:\app\src\schemas`, split: true } },
+      },
+      '\\',
+    )
+    expect(config.input).toBe(String.raw`D:\app\openapi.yaml`)
+    expect(config.routes?.output).toBe('D:/app/src/routes/index.ts')
+    expect(config.components?.schemas?.output).toBe('D:/app/src/schemas')
+  })
+
+  // The checks of an output read it as text too: an app entry has to be an `index.ts`.
+  // output の検査も文字列として読む。app entry は `index.ts` でなければならない。
+  it('takes a Windows path as the app entry of template.define', async () => {
+    const config = await parse(
+      {
+        input: 'openapi.yaml',
+        output: String.raw`D:\app\src\index.ts`,
+        template: { define: true },
+      },
+      '\\',
+    )
+    expect(config.output).toBe('D:/app/src/index.ts')
+  })
+
+  // Where the separator is `/`, `\` is a character of a file name.
+  // 区切り文字が `/` の環境では、`\` はファイル名に使える文字である。
+  it('keeps a backslash where it does not separate', async () => {
+    const config = await parse({ input: 'openapi.yaml', output: String.raw`src/a\b.ts` }, '/')
+    expect(config.output).toBe(String.raw`src/a\b.ts`)
+  })
+})
