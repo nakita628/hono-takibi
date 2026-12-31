@@ -50,8 +50,11 @@ const COMPONENT_SUFFIXES = [
   ['mediaTypes', 'MediaTypeSchema'],
 ] as const
 
-// String/comment alternatives consume their content whole so identifier-shape
-// tokens inside (e.g. `'userCreatedCallback'`) don't get captured.
+// String/comment/regex alternatives consume their content whole so identifier-shape
+// tokens inside (e.g. `'userCreatedCallback'`) don't get captured, and a quote or `//`
+// inside a regex literal (`/^[A-Za-z' ]+$/`, `/^https:\/\//`) doesn't open a string or a
+// comment that hides the references after it. A `/` opens a regex literal only where an
+// expression starts; anywhere else it divides.
 // oxlint-disable-next-line require-unicode-regexp -- scans emitted source as UTF-16 units
 const SCAN = new RegExp(
   [
@@ -60,6 +63,7 @@ const SCAN = new RegExp(
     String.raw`\`(?:\\.|[^\`\\])*\``,
     String.raw`//[^\n]*`,
     String.raw`/\*[\s\S]*?\*/`,
+    String.raw`(?<=[(,=:[!&|?{};>]\s*)/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+/`,
     `\\b(${JS_IDENT}(?:${COMPONENT_SUFFIXES.map(([, suf]) => suf).join('|')}))\\b`,
   ].join('|'),
   'g',

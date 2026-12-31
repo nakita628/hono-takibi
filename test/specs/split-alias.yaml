@@ -88,6 +88,36 @@ paths:
       responses:
         '204':
           description: Deleted
+  /contacts:
+    post:
+      operationId: createContact
+      summary: Create contact (patterns that hold a quote and slashes, before two references)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  pattern: "^[A-Za-z' -]+$"
+                website:
+                  type: string
+                  pattern: '^https://'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /products:
     $ref: '#/components/pathItems/ProductsItem'
 webhooks:
