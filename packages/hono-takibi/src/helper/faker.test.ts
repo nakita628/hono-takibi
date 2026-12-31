@@ -1296,6 +1296,20 @@ describe('schemaToFaker', () => {
       ).toBe('0.29')
     })
 
+    it.concurrent('samples both exact endpoints when they are adjacent multiples', () => {
+      for (const [minimum, maximum, multipleOf] of [
+        [0.2, 0.3, 0.1],
+        [-0.3, -0.2, 0.1],
+        [0.28, 0.29, 0.01],
+        [1.8, 2.4, 0.6],
+        [0.00002, 0.00003, 0.00001],
+      ] as const) {
+        expect(schemaToFaker({ type: 'number', minimum, maximum, multipleOf })).toBe(
+          `faker.helpers.arrayElement([${minimum}, ${maximum}])`,
+        )
+      }
+    })
+
     it.concurrent('appends multipleOf alongside minimum/maximum', () => {
       expect(schemaToFaker({ type: 'integer', minimum: 10, maximum: 100, multipleOf: 5 })).toBe(
         'faker.number.int({ min: 10, max: 100, multipleOf: 5 })',
@@ -1445,7 +1459,17 @@ describe('schemaToFaker', () => {
         [decimal, { maximum: 0.5, multipleOf: 0.3 }, null],
         [decimal, { maximum: 0.6, multipleOf: 0.3 }, { ...decimal, maximum: 0.6, multipleOf: 0.6 }],
         [tiny, { maximum: 0.00003 }, { ...tiny, maximum: 0.00003 }],
+        [
+          { type: 'number', minimum: 0.28, multipleOf: 0.01 },
+          { maximum: 0.29 },
+          { type: 'number', minimum: 0.28, maximum: 0.29, multipleOf: 0.01 },
+        ],
         [{ type: 'integer' }, { multipleOf: 1.5 }, { type: 'integer', multipleOf: 3 }],
+        [
+          { type: ['integer', 'null'] },
+          { type: ['number', 'null'], minimum: 2, maximum: 4, multipleOf: 1.5 },
+          { type: ['integer', 'null'], minimum: 2, maximum: 4, multipleOf: 3 },
+        ],
       ]
       for (const [left, right, result] of cases) {
         const expected = result === null ? '[]' : schemaToFaker({ type: 'array', items: result })

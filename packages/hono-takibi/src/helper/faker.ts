@@ -528,12 +528,19 @@ function numericFaker(
     return `faker.number.int({ ${parts.join(', ')} })`
   }
   const { min, max } = closedRange(range, 1, schema.format === 'double' ? 1_000_000 : 1000)
-  // Sampling a single decimal multiple can round it outside the range
-  // (e.g. 3 * 0.6 is less than 1.8). Keep the exact endpoint instead.
+  // Decimal subtraction can put adjacent values less than one step apart
+  // (0.3 - 0.2 < 0.1). Sample the exact endpoints without multiplying back.
   const step = range.multipleOf
-  if (step !== undefined && min <= max && max - min < step) {
-    if (isMultiple(min, step)) return String(min)
-    if (isMultiple(max, step)) return String(max)
+  if (step !== undefined && min <= max) {
+    const first = multipleIndex(min, step)
+    const last = multipleIndex(max, step)
+    if (first !== undefined && last === first + 1n) {
+      return `faker.helpers.arrayElement([${min}, ${max}])`
+    }
+    if (max - min < step) {
+      if (first !== undefined) return String(min)
+      if (last !== undefined) return String(max)
+    }
   }
   const fractionDigits = schema.format === 'double' ? 4 : 2
   const parts =
@@ -825,10 +832,11 @@ function commonStep(left: number, right: number): number {
 
 // Compare the decimal digits directly. Dividing 0.29 by 0.01 in binary
 // floating point gives a value just below 29.
-function isMultiple(value: number, step: number) {
-  if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0) return false
+function multipleIndex(value: number, step: number) {
+  if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0) return undefined
   const { lhs, rhs } = scaledSteps(Math.abs(value), step)
-  return lhs % rhs === 0n
+  if (lhs % rhs !== 0n) return undefined
+  return (value < 0 ? -lhs : lhs) / rhs
 }
 
 function scaledSteps(left: number, right: number) {
@@ -899,11 +907,23 @@ function hasEmptyItemRange(item: Schema): boolean {
     return Math.ceil(min / step) > Math.floor(max / step)
   }
   if (multipleOf === undefined) return min > max
-  if (min === max) return !isMultiple(min, multipleOf)
+  if (min > max) return true
+  if (
+    multipleIndex(min, multipleOf) !== undefined ||
+    multipleIndex(max, multipleOf) !== undefined
+  ) {
+    return false
+  }
+  if (min === max) return true
   // Match Faker's decimal scaling so endpoints like 0.3 on a 0.1 grid count.
   const power = Math.log10(multipleOf)
   const scale = multipleOf < 1 && Number.isInteger(power) ? 10 ** -power : 1 / multipleOf
   return Math.ceil(min * scale) > Math.floor(max * scale)
+}
+
+function isIntegerItem(type: Schema['type']) {
+  const types = normalizeTypes(type)
+  return types.includes('integer') && types.every((item) => item === 'integer' || item === 'null')
 }
 
 function arrayVariant(parent: Schema, variant: Schema): Schema {
@@ -917,7 +937,7 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
   // Faker requires the step itself to be an integer for faker.number.int.
   const items =
     isSchemaObject(combined) &&
-    combined.type === 'integer' &&
+    isIntegerItem(combined.type) &&
     isPresent(combined.multipleOf) &&
     !Number.isInteger(combined.multipleOf)
       ? { ...combined, multipleOf: commonStep(1, combined.multipleOf) }

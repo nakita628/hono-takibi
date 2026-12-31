@@ -684,6 +684,9 @@ components:
         - commonStep
         - stringOnly
         - exactDecimal
+        - uniqueDecimals
+        - nullableInts
+        - nullableIntsReversed
       properties:
         either:
           type: array
@@ -813,6 +816,34 @@ components:
           allOf:
             - { type: array, items: { type: number, minimum: 1.8, multipleOf: 0.2 } }
             - { type: array, items: { type: number, maximum: 1.8, multipleOf: 0.3 } }
+        uniqueDecimals:
+          type: array
+          minItems: 2
+          maxItems: 2
+          uniqueItems: true
+          items: { type: number, minimum: 0.2, maximum: 0.3, multipleOf: 0.1 }
+        nullableInts:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: [integer, 'null'] } }
+            - {
+                type: array,
+                items: { type: [number, 'null'], minimum: 2, maximum: 4, multipleOf: 1.5 },
+              }
+        nullableIntsReversed:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - {
+                type: array,
+                items: { type: [number, 'null'], minimum: 2, maximum: 4, multipleOf: 1.5 },
+              }
+            - { type: array, items: { type: [integer, 'null'] } }
     Constraints:
       type: object
       required:
