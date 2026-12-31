@@ -916,6 +916,8 @@ describe('honoTakibiVite', () => {
     plugin.configureServer(server)
     await reloaded
 
+    // Files the split generator leaves alone are not required for a skip.
+    await fsp.unlink(path.join(testState.sandboxDirectory, 'out/route/README.md'))
     // A skipped run must not run the split cleanup either, or this file would vanish.
     await fsp.writeFile(
       path.join(testState.sandboxDirectory, 'out/route/marker.ts'),
@@ -942,38 +944,41 @@ describe('honoTakibiVite', () => {
     logSpy.mockRestore()
   })
 
-  it('regenerates when a declared output is missing even if input is unchanged', async () => {
-    await fsp.writeFile('openapi.yaml', 'openapi: 3.1.0', 'utf8')
-    const configuration = {
-      input: 'openapi.yaml',
-      routes: { output: path.join(testState.sandboxDirectory, 'out/route'), split: true },
-    }
-    const { server, reloaded } = createMockViteDevServer(configuration)
-    let watcherCallback: ((eventType: string, filePath: string) => void | Promise<void>) | undefined
-    server.watcher.on = (_event: 'all', callback) => {
-      watcherCallback = callback
-    }
+  it.each(['out/route', 'out/route/index.ts', 'out/route/getPets.ts'])(
+    'regenerates a missing %s even if input is unchanged',
+    async (missing) => {
+      await fsp.writeFile('openapi.yaml', 'openapi: 3.1.0', 'utf8')
+      const configuration = {
+        input: 'openapi.yaml',
+        routes: { output: './out/route/', split: true },
+      }
+      const { server, reloaded } = createMockViteDevServer(configuration)
+      let watcherCallback:
+        | ((eventType: string, filePath: string) => void | Promise<void>)
+        | undefined
+      server.watcher.on = (_event: 'all', callback) => {
+        watcherCallback = callback
+      }
 
-    const plugin = honoTakibiVite()
-    plugin.configureServer(server)
-    await reloaded
+      const plugin = honoTakibiVite()
+      plugin.configureServer(server)
+      await reloaded
 
-    const callsAfterInitialRun = vi.mocked(routeMock).mock.calls.length
-    await fsp.rm(path.join(testState.sandboxDirectory, 'out/route'), {
-      recursive: true,
-      force: true,
-    })
-    const reloadDeferred = createDeferred()
-    server.ws.send = (payload) => {
-      if (payload?.type === 'full-reload') reloadDeferred.resolve()
-    }
-    const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
-    if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
-    await reloadDeferred.promise
+      const callsAfterInitialRun = vi.mocked(routeMock).mock.calls.length
+      const missingPath = path.join(testState.sandboxDirectory, missing)
+      await fsp.rm(missingPath, { recursive: true })
+      const reloadDeferred = createDeferred()
+      server.ws.send = (payload) => {
+        if (payload?.type === 'full-reload') reloadDeferred.resolve()
+      }
+      const yamlPath = path.resolve(process.cwd(), 'openapi.yaml')
+      if (watcherCallback !== undefined) await watcherCallback('change', yamlPath)
+      await reloadDeferred.promise
 
-    expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 1)
-    expect(fs.existsSync(path.join(testState.sandboxDirectory, 'out/route'))).toBe(true)
-  })
+      expect(vi.mocked(routeMock).mock.calls).toHaveLength(callsAfterInitialRun + 1)
+      expect(fs.existsSync(missingPath)).toBe(true)
+    },
+  )
 
   it('config change regenerates even when input is unchanged, then unchanged input skips', async () => {
     await fsp.writeFile('openapi.yaml', 'openapi: 3.1.0', 'utf8')
@@ -993,6 +998,10 @@ describe('honoTakibiVite', () => {
 
     const callsAfterInitialRun = vi.mocked(routeMock).mock.calls.length
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    server.ssrLoadModule = () =>
+      Promise.resolve({
+        default: { input: 'openapi.yaml', routes: { output: 'out/new-route', split: true } },
+      })
     const configPath = path.resolve(process.cwd(), 'hono-takibi.config.ts')
     if (watcherCallback !== undefined) await watcherCallback('change', configPath)
     await waitFor(() => {
