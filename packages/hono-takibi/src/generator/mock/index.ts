@@ -81,6 +81,8 @@ function collectRefs(schema: Schema, refs = new Set<string>()) {
     }
   }
   // What `schemaToFaker` draws a value from besides the above (#606).
+  if (isSchemaObject(schema.then)) collectRefs(schema.then, refs)
+  if (isSchemaObject(schema.else)) collectRefs(schema.else, refs)
   if (schema.contains !== undefined && schema.contains !== null) collectRefs(schema.contains, refs)
   if (schema.contentSchema !== undefined && schema.contentSchema !== null) {
     collectRefs(schema.contentSchema, refs)

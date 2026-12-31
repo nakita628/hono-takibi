@@ -20,6 +20,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 
 import app, {
+  getArrayNamesRoute,
+  getArraysRoute,
   getBoundsRoute,
   getCategoriesRoute,
   getConstraintsRoute,
@@ -54,6 +56,7 @@ const problemJsonSchema =
 const boundsSchema = getBoundsRoute.responses[200].content['application/json'].schema
 const categorySchema = getCategoriesRoute.responses[200].content['application/json'].schema
 const settingsSchema = getSettingsRoute.responses[200].content['application/json'].schema
+const arraysSchema = getArraysRoute.responses[200].content['application/json'].schema
 const constraintsSchema = getConstraintsRoute.responses[200].content['application/json'].schema
 const partySchema = getPartiesRoute.responses[200].content['application/json'].schema
 const accountSchema = getAccountsRoute.responses[200].content['application/json'].schema
@@ -457,6 +460,38 @@ describe('untyped members, tuples and bounded patterns', () => {
 // Constraints the generated schema enforces beyond type and format.
 // 生成されたスキーマが、型と format 以外に検証する制約。
 describe('vendor extensions and JSON Schema keywords', () => {
+  it('answers GET /arrays with arrays accepted by the route and its branches', async () => {
+    for (let i = 0; i < SAMPLES; i += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- sequential sampling of one route
+      const res = await app.request('/arrays')
+      expect(res.status).toBe(200)
+      // oxlint-disable-next-line no-await-in-loop -- sequential sampling of one route
+      const body = arraysSchema.parse(await res.json())
+      expect(body.unrestricted).toStrictEqual([null])
+      expect(body.narrowFirst).toStrictEqual(['ok'])
+      expect(body.narrowLast).toStrictEqual(['ok'])
+      expect(body.conditional).toStrictEqual([0])
+      expect(body.emptyRange).toStrictEqual([])
+      expect(body.validAlternative).toHaveLength(1)
+      expect(body.matrix.map((row) => row.map(Number.isInteger))).toStrictEqual([[true]])
+      expect(body.refined.length).toBeGreaterThan(0)
+      expect(body.commonStep).toStrictEqual([1600])
+      expect(body.stringOnly.map((item) => typeof item)).toStrictEqual(['string'])
+      expect(body.exactDecimal).toStrictEqual([1.8])
+      expect(new Set(body.uniqueDecimals)).toStrictEqual(new Set([0.2, 0.3]))
+      for (const items of [body.nullableInts, body.nullableIntsReversed]) {
+        expect(items).toStrictEqual([items[0] === null ? null : 3])
+      }
+    }
+  })
+
+  it('emits the mock functions referenced only by then and else', async () => {
+    const res = await app.request('/array-names')
+    expect(res.status).toBe(200)
+    const schema = getArrayNamesRoute.responses[200].content['application/json'].schema
+    const body: unknown = await res.json()
+    expect(schema.safeParse(body).error).toBeUndefined()
+  })
   // The Constraints schema declares x-startsWith / x-includes / x-endsWith, an escaped dot in a
   // pattern, x-uuidVersion: v8, a sha256 hex digest, a mac address delimited by "-", a local
   // date-time, an array that contains "important", a pattern with an optional group, a base64-encoded

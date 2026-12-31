@@ -470,7 +470,7 @@ function numericRange(
 // `faker.number.float` rejects `multipleOf` and `fractionDigits` together, so
 // `multipleOf` drops `fractionDigits`.
 function closedRange(
-  range: { readonly min?: number; readonly max?: number },
+  range: { readonly min?: number; readonly max?: number; readonly multipleOf?: number },
   defaultMin: number,
   defaultMax: number,
 ) {
@@ -483,6 +483,13 @@ function closedRange(
         ? 0
         : range.max - span)
   const max = range.max ?? (min < defaultMax ? defaultMax : min + span)
+  // The default window can be narrower than the common step. Only move
+  // a bound the schema left open, and only as far as the nearest multiple.
+  const step = range.multipleOf
+  if (step !== undefined && step > 0 && Math.ceil(min / step) > Math.floor(max / step)) {
+    if (range.max === undefined) return { min, max: Math.ceil(min / step) * step }
+    if (range.min === undefined) return { min: Math.floor(max / step) * step, max }
+  }
   return { min, max }
 }
 
@@ -521,6 +528,20 @@ function numericFaker(
     return `faker.number.int({ ${parts.join(', ')} })`
   }
   const { min, max } = closedRange(range, 1, schema.format === 'double' ? 1_000_000 : 1000)
+  // Decimal subtraction can put adjacent values less than one step apart
+  // (0.3 - 0.2 < 0.1). Sample the exact endpoints without multiplying back.
+  const step = range.multipleOf
+  if (step !== undefined && min <= max) {
+    const first = multipleIndex(min, step)
+    const last = multipleIndex(max, step)
+    if (first !== undefined && last === first + 1n) {
+      return `faker.helpers.arrayElement([${min}, ${max}])`
+    }
+    if (max - min < step) {
+      if (first !== undefined) return String(min)
+      if (last !== undefined) return String(max)
+    }
+  }
   const fractionDigits = schema.format === 'double' ? 4 : 2
   const parts =
     range.multipleOf !== undefined
@@ -785,16 +806,253 @@ function requiredOf(sub: Schema | boolean | undefined | null) {
   return typeof sub === 'object' && sub !== null ? (sub.required ?? []) : []
 }
 
+// A missing type leaves the other member unrestricted. An empty
+// intersection, unlike an omitted type, rules out every item.
+function sharedItemType(left: Schema['type'], right: Schema['type']): Schema['type'] {
+  if (!isPresent(left)) return right ?? null
+  if (!isPresent(right)) return left
+  const members = [normalizeTypes(left), normalizeTypes(right)]
+  const [first, ...rest] = [...new Set(members.flat())].filter((type) =>
+    members.every(
+      (types) => types.includes(type) || (type === 'integer' && types.includes('number')),
+    ),
+  )
+  if (first === undefined) return undefined
+  return rest.length === 0 ? first : [first, ...rest]
+}
+
+// Intersect steps on the same decimal scale. The common step of 0.2 and 0.3
+// is 0.6. With an integer constraint, the common step of 1 and 1.5 is 3.
+function commonStep(left: number, right: number): number {
+  if (left === right || !Number.isFinite(left) || left <= 0) return left
+  if (!Number.isFinite(right) || right <= 0) return right
+  const { lhs, rhs, power } = scaledSteps(left, right)
+  return Number(`${(lhs / gcd(lhs, rhs)) * rhs}e${power}`)
+}
+
+// Compare the decimal digits directly. Dividing 0.29 by 0.01 in binary
+// floating point gives a value just below 29.
+function multipleIndex(value: number, step: number) {
+  if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0) return undefined
+  const { lhs, rhs } = scaledSteps(Math.abs(value), step)
+  if (lhs % rhs !== 0n) return undefined
+  return (value < 0 ? -lhs : lhs) / rhs
+}
+
+function scaledSteps(left: number, right: number) {
+  const first = decimalStep(left)
+  const second = decimalStep(right)
+  const power = Math.min(first.exponent, second.exponent)
+  const lhs = first.value * 10n ** BigInt(first.exponent - power)
+  const rhs = second.value * 10n ** BigInt(second.exponent - power)
+  return { lhs, rhs, power }
+}
+
+function decimalStep(step: number) {
+  const [coefficient = '', power] = step.toExponential().split('e')
+  const digits = coefficient.replace('.', '')
+  return { value: BigInt(digits), exponent: Number(power) - digits.length + 1 }
+}
+
+function gcd(left: bigint, right: bigint): bigint {
+  return right === 0n ? left : gcd(right, left % right)
+}
+
+// An item refinement can omit the type supplied by the other member.
+function intersectItems(left: Schema, right: Schema): Schema {
+  if (isPresent(left.$ref) || isPresent(right.$ref)) return { allOf: [left, right] }
+  const type = sharedItemType(left.type, right.type)
+  if (type === undefined) return { enum: [] }
+  if (type === 'array') return arrayVariant({ ...left, type }, { ...right, type })
+  if (
+    !isKnownScalar({ ...left, type }, undefined) ||
+    !isKnownScalar({ ...right, type }, undefined)
+  ) {
+    return { allOf: [left, right] }
+  }
+  const other = right.enum
+  return {
+    ...left,
+    ...right,
+    type,
+    ...(isPresent(left.multipleOf) &&
+      isPresent(right.multipleOf) && {
+        multipleOf: commonStep(left.multipleOf, right.multipleOf),
+      }),
+    ...(isPresent(left.minimum) && { minimum: Math.max(left.minimum, right.minimum ?? -Infinity) }),
+    ...(isPresent(left.maximum) && { maximum: Math.min(left.maximum, right.maximum ?? Infinity) }),
+    ...(isPresent(left.minLength) && { minLength: Math.max(left.minLength, right.minLength ?? 0) }),
+    ...(isPresent(left.maxLength) && {
+      maxLength: Math.min(left.maxLength, right.maxLength ?? Infinity),
+    }),
+    ...(isPresent(left.enum) &&
+      isPresent(other) && {
+        enum: left.enum.filter((value) => other.includes(value)),
+      }),
+  }
+}
+
+// No item can be drawn. An empty array is still valid unless a minimum
+// rules it out, in which case the union's length check skips the branch.
+function hasEmptyItemRange(item: Schema): boolean {
+  if (item.enum?.length === 0) return true
+  if (item.type === 'array') return (item.minItems ?? 0) > (item.maxItems ?? Infinity)
+  if (item.type === 'string') return (item.minLength ?? 0) > (item.maxLength ?? Infinity)
+  if (item.type !== 'integer' && item.type !== 'number') return false
+  const { min, max, multipleOf } = numericRange(item, item.type === 'integer')
+  if (min === undefined || max === undefined) return false
+  // Faker needs at least one multiple in the inclusive range, even when min <= max.
+  if (item.type === 'integer') {
+    const step = multipleOf ?? 1
+    return Math.ceil(min / step) > Math.floor(max / step)
+  }
+  if (multipleOf === undefined) return min > max
+  if (min > max) return true
+  if (
+    multipleIndex(min, multipleOf) !== undefined ||
+    multipleIndex(max, multipleOf) !== undefined
+  ) {
+    return false
+  }
+  if (min === max) return true
+  // Match Faker's decimal scaling so endpoints like 0.3 on a 0.1 grid count.
+  const power = Math.log10(multipleOf)
+  const scale = multipleOf < 1 && Number.isInteger(power) ? 10 ** -power : 1 / multipleOf
+  return Math.ceil(min * scale) > Math.floor(max * scale)
+}
+
+function isIntegerItem(type: Schema['type']) {
+  const types = normalizeTypes(type)
+  return types.includes('integer') && types.every((item) => item === 'integer' || item === 'null')
+}
+
+function arrayVariant(parent: Schema, variant: Schema): Schema {
+  if (parent.type !== 'array' || variant.type !== 'array') return variant
+  const combined =
+    isSchemaObject(parent.items) && isSchemaObject(variant.items)
+      ? intersectItems(parent.items, variant.items)
+      : isSchemaObject(parent.items)
+        ? parent.items
+        : variant.items
+  // Faker requires the step itself to be an integer for faker.number.int.
+  const items =
+    isSchemaObject(combined) &&
+    isIntegerItem(combined.type) &&
+    isPresent(combined.multipleOf) &&
+    !Number.isInteger(combined.multipleOf)
+      ? { ...combined, multipleOf: commonStep(1, combined.multipleOf) }
+      : combined
+  const maxItems =
+    isSchemaObject(items) && hasEmptyItemRange(items)
+      ? 0
+      : Math.min(parent.maxItems ?? Infinity, variant.maxItems ?? Infinity)
+  return {
+    ...variant,
+    ...(items !== undefined && { items }),
+    ...(isPresent(parent.not) && {
+      not: isPresent(variant.not) ? { anyOf: [parent.not, variant.not] } : parent.not,
+    }),
+    ...(isPresent(parent.minItems) && {
+      minItems: Math.max(parent.minItems, variant.minItems ?? 0),
+    }),
+    ...(Number.isFinite(maxItems) && { maxItems }),
+    ...(parent.uniqueItems === true && { uniqueItems: true }),
+  }
+}
+
+function excludedArrays(rule: Schema | undefined | null): readonly (readonly unknown[])[] {
+  if (!isPresent(rule)) return []
+  return [
+    ...[rule.const, ...(rule.enum ?? [])].filter((value): value is readonly unknown[] =>
+      Array.isArray(value),
+    ),
+    ...(rule.anyOf ?? []).flatMap(excludedArrays),
+  ]
+}
+
+type FakerOptions = {
+  readonly arrayMin?: number
+  readonly arrayMax?: number
+  readonly useExamples?: boolean
+  readonly schemas?: { readonly [k: string]: Schema }
+  readonly recursive?: ReadonlySet<string>
+}
+
+// Resolve array members locally so a bound on one use never changes other
+// uses. Recursive references keep the depth guard on their named mock.
+function arrayMember(
+  member: Schema,
+  options: FakerOptions,
+  seen: ReadonlySet<Schema> = new Set(),
+): Schema {
+  if (recursiveCall(member, options.recursive) !== undefined) return member
+  const resolved = resolveRef(member, options.schemas)
+  if (resolved.type !== 'array' && resolved.type !== undefined) return member
+  if (seen.has(resolved)) return member
+  const { allOf, ...rest } = resolved
+  if (!isPresent(allOf) || allOf.length === 0) {
+    if (resolved.type === 'array') return resolved
+    // Inside an array intersection, minItems and items also apply without a type.
+    if (
+      isPresent(resolved.minItems) ||
+      isPresent(resolved.maxItems) ||
+      isPresent(resolved.items) ||
+      resolved.uniqueItems === true ||
+      isPresent(resolved.not)
+    ) {
+      return { ...resolved, type: 'array' }
+    }
+    return member
+  }
+  const nested = new Set([...seen, resolved])
+  return allOf.reduce<Schema>(
+    (array, part) => arrayVariant(arrayMember(part, options, nested), array),
+    { ...rest, type: 'array' },
+  )
+}
+
+// The selected branch can impose its own minimum. Consider the first possible
+// length in each range, including where the condition changes from true to false.
+function conditionalArray(schema: Schema, min: number, options: FakerOptions): Schema | undefined {
+  const condition = schema.if
+  if (condition === undefined || condition === null) return undefined
+  const positive = isSchemaObject(schema.then) ? arrayMember(schema.then, options) : schema.then
+  const negative = isSchemaObject(schema.else) ? arrayMember(schema.else, options) : schema.else
+  const start = isSchemaObject(condition) ? (condition.minItems ?? 0) : 0
+  const end = isSchemaObject(condition) ? (condition.maxItems ?? Infinity) : Infinity
+  const lengths = [
+    min,
+    start,
+    end + 1,
+    isSchemaObject(positive) ? (positive.minItems ?? 0) : 0,
+    isSchemaObject(negative) ? (negative.minItems ?? 0) : 0,
+  ].toSorted((a, b) => a - b)
+  for (const length of lengths) {
+    if (length < min || !Number.isFinite(length) || length > (schema.maxItems ?? Infinity)) continue
+    const matches =
+      typeof condition === 'boolean'
+        ? condition
+        : (condition.type === undefined || condition.type === 'array') &&
+          length >= start &&
+          length <= end
+    const branch = matches ? positive : negative
+    if (branch === false) continue
+    if (!isSchemaObject(branch)) return undefined
+    if (length < (branch.minItems ?? 0) || length > (branch.maxItems ?? Infinity)) continue
+    return arrayVariant(schema, {
+      ...branch,
+      type: 'array',
+      minItems: length,
+      maxItems: length,
+    })
+  }
+  return undefined
+}
+
 export function schemaToFaker(
   schema: Schema,
   propertyName?: string,
-  options: {
-    readonly arrayMin?: number
-    readonly arrayMax?: number
-    readonly useExamples?: boolean
-    readonly schemas?: { readonly [k: string]: Schema }
-    readonly recursive?: ReadonlySet<string>
-  } = {},
+  options: FakerOptions = {},
 ): string {
   const value = schemaValue(schema, propertyName, options)
   const isGeneratedString =
@@ -805,17 +1063,7 @@ export function schemaToFaker(
   return isGeneratedString ? makeAffixedValue(schema, value) : value
 }
 
-function schemaValue(
-  schema: Schema,
-  propertyName?: string,
-  options: {
-    readonly arrayMin?: number
-    readonly arrayMax?: number
-    readonly useExamples?: boolean
-    readonly schemas?: { readonly [k: string]: Schema }
-    readonly recursive?: ReadonlySet<string>
-  } = {},
-): string {
+function schemaValue(schema: Schema, propertyName?: string, options: FakerOptions = {}): string {
   if (schema.const !== undefined) {
     return `${JSON.stringify(schema.const)} as const`
   }
@@ -865,9 +1113,13 @@ function schemaValue(
   ) {
     return `[${schema.prefixItems.map((item) => schemaToFaker(item, undefined, options)).join(', ')}]`
   }
-  if (schema.type === 'array' && isPresent(schema.items)) {
+  if (schema.type === 'array' && (schema.allOf?.length ?? 0) > 0) {
+    return schemaToFaker(arrayMember(schema, options), propertyName, options)
+  }
+  if (schema.type === 'array' && isPresent(schema.items) && schema.items !== true) {
     const itemSchema = isSchemaArray(schema.items) ? schema.items[0] : schema.items
     if (!isSchemaObject(itemSchema)) return '[]'
+    if (schema.maxItems === 0 && (schema.minItems ?? 0) === 0) return '[]'
     const itemCall = recursiveCall(itemSchema, options.recursive)
     const itemFaker = itemCall ?? schemaToFaker(itemSchema, undefined, options)
     // A spec `minItems`/`maxItems` wins so the array satisfies the route's own
@@ -1033,7 +1285,15 @@ function schemaValue(
         ? schema.anyOf
         : undefined
   if (union !== undefined) {
-    const variants = union.map((s) => ({
+    // faker evaluates every candidate before arrayElement selects one.
+    const candidates =
+      schema.type === 'array'
+        ? union
+            .map((s) => arrayVariant(schema, arrayMember(s, options)))
+            .filter((s) => (s.minItems ?? 0) <= (s.maxItems ?? Infinity))
+        : union
+    if (candidates.length === 0) return '[]'
+    const variants = candidates.map((s) => ({
       call: recursiveCall(s, options.recursive),
       value: schemaToFaker(s, propertyName, options),
     }))
@@ -1043,6 +1303,24 @@ function schemaValue(
       return `(depth < ${MAX_RECURSION_DEPTH} ? faker.helpers.arrayElement([${all.join(', ')}]) : faker.helpers.arrayElement([${terminal.join(', ')}]))`
     }
     return `faker.helpers.arrayElement([${variants.map(({ value }) => value).join(', ')}])`
+  }
+  if (schema.type === 'array' && (schema.items === undefined || schema.items === true)) {
+    const min = schema.minItems ?? Math.min(options.arrayMin ?? 0, schema.maxItems ?? Infinity)
+    const branch = conditionalArray(schema, min, options)
+    if (branch !== undefined) return schemaToFaker(branch, propertyName, options)
+    if (min === 0) return '[]'
+
+    // A finite enum can exclude several consecutive sequences of indices.
+    const excluded = excludedArrays(schema.not).filter((value) => value.length === min)
+    const distinct = min > 1 && schema.uniqueItems === true
+    if (!distinct && !excluded.some((array) => array.every((item) => item === null))) {
+      return min === 1 ? '[null]' : `Array.from({ length: ${min} }, () => null)`
+    }
+    let offset = 0
+    while (excluded.some((array) => array.every((item, i) => item === i + offset))) offset += 1
+    if (min === 1) return `[${offset}]`
+    const index = offset === 0 ? 'index' : `index + ${offset}`
+    return `Array.from({ length: ${min} }, (_, index) => ${index})`
   }
   // Numeric constraints win over format/property-name defaults so generated
   // values satisfy the schema's bounds (minimum/maximum/exclusive*/multipleOf).

@@ -265,6 +265,28 @@ paths:
   # A path item referenced from components.pathItems.
   /status:
     $ref: '#/components/pathItems/Status'
+  /arrays:
+    get:
+      operationId: getArrays
+      security: []
+      responses:
+        '200':
+          description: Arrays with constraints on the parent and its branches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockArrays'
+  /array-names:
+    get:
+      operationId: getArrayNames
+      security: []
+      responses:
+        '200':
+          description: The name schemas are used only by one conditional branch each
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArrayNames'
   # Constraints hono-takibi reads from vendor extensions and JSON Schema keywords.
   /constraints:
     get:
@@ -616,6 +638,212 @@ components:
     NotAString:
       not:
         type: string
+    StringList:
+      type: array
+      items: { type: string }
+    GivenName: { type: string }
+    FamilyName: { type: string }
+    ArrayNames:
+      type: object
+      required: [given, family]
+      properties:
+        given:
+          type: array
+          minItems: 1
+          if: { type: array, minItems: 1 }
+          then:
+            type: array
+            items: { $ref: '#/components/schemas/GivenName' }
+        family:
+          type: array
+          minItems: 1
+          if: { type: array, maxItems: 0 }
+          else:
+            type: array
+            items: { $ref: '#/components/schemas/FamilyName' }
+    MockArrays:
+      type: object
+      required:
+        - either
+        - exactly
+        - combined
+        - referenced
+        - nonempty
+        - otherwise
+        - excluded
+        - unrestricted
+        - nested
+        - narrowFirst
+        - narrowLast
+        - fallback
+        - conditional
+        - emptyRange
+        - validAlternative
+        - matrix
+        - refined
+        - commonStep
+        - stringOnly
+        - exactDecimal
+        - uniqueDecimals
+        - nullableInts
+        - nullableIntsReversed
+      properties:
+        either:
+          type: array
+          items: true
+          maxItems: 1
+          anyOf:
+            - { type: array, minItems: 2, items: { type: string } }
+            - { type: array, items: { type: integer } }
+        exactly:
+          type: array
+          minItems: 2
+          oneOf:
+            - { type: array, items: { type: integer } }
+            - { type: array, maxItems: 1, items: { type: string } }
+        combined:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: { type: string } }
+        referenced:
+          type: array
+          items: true
+          maxItems: 1
+          anyOf:
+            - $ref: '#/components/schemas/StringList'
+        nonempty:
+          type: array
+          minItems: 1
+          if: { type: array, minItems: 1 }
+          then: { type: array, minItems: 2, items: { type: string } }
+        otherwise:
+          type: array
+          minItems: 1
+          if: { type: array, maxItems: 0 }
+          else: { type: array, minItems: 2, items: { type: string } }
+        excluded:
+          type: array
+          maxItems: 1
+          not: { enum: [[null], [0]] }
+        unrestricted: { type: array, items: true, minItems: 1, maxItems: 1 }
+        nested:
+          type: array
+          items: true
+          maxItems: 1
+          anyOf:
+            - type: array
+              allOf:
+                - { type: array, minItems: 2, items: { type: string } }
+            - { type: array, items: { type: integer } }
+        narrowFirst:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: string, enum: [ok] } }
+            - { type: array, items: { type: string } }
+        narrowLast:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: string } }
+            - { type: array, items: { type: string, enum: [ok] } }
+        fallback:
+          type: array
+          minItems: 1
+          if: false
+          else: { type: array, items: { type: string } }
+        conditional:
+          type: array
+          minItems: 1
+          if: { type: array, minItems: 1 }
+          then: { type: array, minItems: 1 }
+          not: { const: [null] }
+        emptyRange:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: { type: integer, minimum: 10 } }
+            - { type: array, items: { type: integer, maximum: 5 } }
+        validAlternative:
+          type: array
+          items: true
+          anyOf:
+            - type: array
+              minItems: 1
+              allOf:
+                - { type: array, items: { type: integer, minimum: 10 } }
+                - { type: array, items: { type: integer, maximum: 5 } }
+            - { type: array, minItems: 1, maxItems: 1, items: { type: string } }
+        matrix:
+          type: array
+          items: true
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: array, maxItems: 1, items: { type: integer } } }
+            - { type: array, items: { type: array, minItems: 1 } }
+        refined:
+          type: array
+          items: true
+          allOf:
+            - { type: array, items: { type: string } }
+            - { type: array, items: { minLength: 1 } }
+        commonStep:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: integer, multipleOf: 64 } }
+            - { type: array, items: { type: integer, multipleOf: 100 } }
+        stringOnly:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: string } }
+            - { type: array, items: { type: [string, 'null'] } }
+        exactDecimal:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: number, minimum: 1.8, multipleOf: 0.2 } }
+            - { type: array, items: { type: number, maximum: 1.8, multipleOf: 0.3 } }
+        uniqueDecimals:
+          type: array
+          minItems: 2
+          maxItems: 2
+          uniqueItems: true
+          items: { type: number, minimum: 0.2, maximum: 0.3, multipleOf: 0.1 }
+        nullableInts:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: [integer, 'null'] } }
+            - {
+                type: array,
+                items: { type: [number, 'null'], minimum: 2, maximum: 4, multipleOf: 1.5 },
+              }
+        nullableIntsReversed:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - {
+                type: array,
+                items: { type: [number, 'null'], minimum: 2, maximum: 4, multipleOf: 1.5 },
+              }
+            - { type: array, items: { type: [integer, 'null'] } }
     Constraints:
       type: object
       required:
