@@ -956,9 +956,16 @@ function hasEmptyItemRange(item: Schema): boolean {
   return Math.ceil(min * scale) > Math.floor(max * scale)
 }
 
-function isIntegerItem(type: Schema['type']) {
-  const types = normalizeTypes(type)
-  return types.includes('integer') && types.every((item) => item === 'integer' || item === 'null')
+// Faker requires the step itself to be an integer for faker.number.int.
+function drawableItem(item: Schema): Schema {
+  const types = normalizeTypes(item.type)
+  const step = item.multipleOf
+  return types.includes('integer') &&
+    types.every((type) => type === 'integer' || type === 'null') &&
+    isPresent(step) &&
+    !Number.isInteger(step)
+    ? { ...item, multipleOf: commonStep(1, step) }
+    : item
 }
 
 // At a prefix position one member can specify a tuple entry while the
@@ -980,19 +987,116 @@ function arrayPrefix(parent: Schema, variant: Schema) {
   return prefix
 }
 
-function requiredMatches(schema: Schema) {
-  return isPresent(schema.contains) ? (schema.minContains ?? 1) : 0
+// A parent and a branch can each require a different element. Carry those
+// requirements through composition without overwriting either `contains`.
+const arrayMatches = Symbol('required array matches')
+type ArraySchema = Schema & { readonly [arrayMatches]?: readonly Schema[] }
+
+function requiredMatches(schema: ArraySchema): readonly Schema[] {
+  const { contains } = schema
+  return (
+    schema[arrayMatches] ??
+    (isPresent(contains) ? Array.from({ length: schema.minContains ?? 1 }, () => contains) : [])
+  )
 }
 
-function withMatches(schema: Schema, drawn: string, options: FakerOptions) {
-  const count = requiredMatches(schema)
-  if (count === 0 || !isPresent(schema.contains)) return drawn
-  const value = schemaToFaker(schema.contains, undefined, options)
-  const entries = Array.from({ length: count }, () => value)
+// A required value still has to fit its position. Keep named object factories
+// intact: intersecting a free-form object with a reference needs no spread.
+function matchItem(item: Schema, match: Schema): Schema | undefined {
+  if (match.const !== undefined) {
+    return (item.const === undefined || item.const === match.const) &&
+      (!isPresent(item.enum) || item.enum.some((value) => value === match.const)) &&
+      acceptsItem(item, match.const)
+      ? match
+      : undefined
+  }
+  if (item.const !== undefined) return matchItem(match, item)
+  if (item.type === 'object' && !isPresent(item.properties)) return match
+  const result = drawableItem(intersectItems(item, match))
+  return hasEmptyItemRange(result) ? undefined : result
+}
+
+function mergedMatches(parent: Schema, variant: Schema, maxItems: number) {
+  const first = requiredMatches(parent)
+  const second = requiredMatches(variant)
+  const left = first[0]
+  const right = second[0]
+  // One element can satisfy both rules when there is only one slot, or
+  // when the same constant is required twice in a unique array.
+  if (
+    first.length === 1 &&
+    second.length === 1 &&
+    left !== undefined &&
+    right !== undefined &&
+    (maxItems === 1 || (left.const !== undefined && left.const === right.const))
+  ) {
+    const shared = matchItem(left, right)
+    if (shared !== undefined) return [shared]
+  }
+  return [...first, ...second]
+}
+
+function matchValues(schema: Schema, options: FakerOptions, rules: readonly Schema[]) {
+  const { items } = schema
+  const item =
+    isSchemaObject(items) && isKnownScalar(items, options.schemas)
+      ? resolveRef(items, options.schemas)
+      : items
+  const entries = rules.map((match) => {
+    if (!isSchemaObject(item)) return schemaToFaker(match, undefined, options)
+    const rule = isKnownScalar(match, options.schemas) ? resolveRef(match, options.schemas) : match
+    return schemaToFaker(matchItem(item, rule) ?? match, undefined, options)
+  })
+  const first = entries[0]
+  if (
+    schema.uniqueItems === true &&
+    entries.length > 1 &&
+    first !== undefined &&
+    entries.every((entry) => entry === first)
+  ) {
+    return [`...faker.helpers.uniqueArray(() => (${first}), ${entries.length})`]
+  }
+  return entries
+}
+
+function prefixValues(schema: Schema, options: FakerOptions) {
+  const prefix = (schema.prefixItems ?? []).slice(0, schema.maxItems ?? Infinity)
+  const pending = [...requiredMatches(schema)]
+  const values = prefix.map((item) => {
+    for (const [index, rule] of pending.entries()) {
+      const matched = matchItem(item, rule)
+      if (matched === undefined) continue
+      pending.splice(index, 1)
+      return schemaToFaker(matched, undefined, options)
+    }
+    return schemaToFaker(item, undefined, options)
+  })
+  if (schema.items !== false) {
+    const remaining = Math.min(schema.minItems ?? 0, schema.maxItems ?? Infinity) - values.length
+    const rest = remaining - pending.length
+    if (rest > 0) {
+      const tail = isSchemaObject(schema.items)
+        ? schemaToFaker(schema.items, undefined, options)
+        : 'null'
+      values.push(rest === 1 ? tail : `...Array.from({ length: ${rest} }, () => (${tail}))`)
+    }
+    values.push(...matchValues(schema, options, pending))
+  }
+  return `[${values.join(', ')}]`
+}
+
+function withMatches(entries: readonly string[], drawn: string) {
+  if (entries.length === 0) return drawn
   return `[${drawn === '[]' ? '' : `...${drawn}, `}${entries.join(', ')}]`
 }
 
-function arrayVariant(parent: Schema, variant: Schema): Schema {
+// Put the required entries first. A candidate equal to one of them cannot
+// use up a second slot, so allow enough distinct candidates for the full array.
+function uniqueWithMatches(entries: readonly string[], length: number, candidates: string) {
+  return `[...new Set([${entries.join(', ')}, ...${candidates}])].slice(0, ${length})`
+}
+
+function arrayVariant(parent: Schema, variant: Schema): ArraySchema {
   if (parent.type !== 'array' || variant.type !== 'array') return variant
   const combined =
     parent.items === false || variant.items === false
@@ -1002,14 +1106,7 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
         : isSchemaObject(parent.items)
           ? parent.items
           : variant.items
-  // Faker requires the step itself to be an integer for faker.number.int.
-  const items =
-    isSchemaObject(combined) &&
-    isIntegerItem(combined.type) &&
-    isPresent(combined.multipleOf) &&
-    !Number.isInteger(combined.multipleOf)
-      ? { ...combined, multipleOf: commonStep(1, combined.multipleOf) }
-      : combined
+  const items = isSchemaObject(combined) ? drawableItem(combined) : combined
   const prefix = arrayPrefix(parent, variant)
   const limited =
     items === false ||
@@ -1026,12 +1123,7 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
     ...(prefix.length > 0 || isPresent(variant.prefixItems)
       ? { prefixItems: prefix.slice(0, maxItems) }
       : {}),
-    ...(isPresent(parent.contains) &&
-      !isPresent(variant.contains) && {
-        contains: parent.contains,
-        ...(isPresent(parent.minContains) && { minContains: parent.minContains }),
-        ...(isPresent(parent.maxContains) && { maxContains: parent.maxContains }),
-      }),
+    [arrayMatches]: mergedMatches(parent, variant, maxItems),
     ...(isPresent(parent.not) && {
       not: isPresent(variant.not) ? { anyOf: [parent.not, variant.not] } : parent.not,
     }),
@@ -1106,13 +1198,15 @@ function conditionalArray(schema: Schema, min: number, options: FakerOptions): S
   const negative = isSchemaObject(schema.else) ? arrayMember(schema.else, options) : schema.else
   const start = isSchemaObject(condition) ? (condition.minItems ?? 0) : 0
   const end = isSchemaObject(condition) ? (condition.maxItems ?? Infinity) : Infinity
+  const count = requiredMatches(schema).length
   const lengths = [
     min,
     start,
     end + 1,
-    requiredMatches(schema),
-    isSchemaObject(positive) ? Math.max(positive.minItems ?? 0, requiredMatches(positive)) : 0,
-    isSchemaObject(negative) ? Math.max(negative.minItems ?? 0, requiredMatches(negative)) : 0,
+    count,
+    ...[positive, negative]
+      .filter(isSchemaObject)
+      .map((branch) => Math.max(branch.minItems ?? 0, count + requiredMatches(branch).length)),
   ].toSorted((a, b) => a - b)
   for (const length of lengths) {
     if (length < min || !Number.isFinite(length) || length > (schema.maxItems ?? Infinity)) continue
@@ -1134,7 +1228,7 @@ function conditionalArray(schema: Schema, min: number, options: FakerOptions): S
       maxItems: length,
     })
     // Merging the item schemas can rule out a previously possible length.
-    if (length <= (candidate.maxItems ?? Infinity) && length >= requiredMatches(candidate)) {
+    if (length <= (candidate.maxItems ?? Infinity) && length >= requiredMatches(candidate).length) {
       return candidate
     }
   }
@@ -1213,7 +1307,7 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     schema.prefixItems !== null &&
     schema.prefixItems.length > 0
   ) {
-    return `[${schema.prefixItems.map((item) => schemaToFaker(item, undefined, options)).join(', ')}]`
+    return prefixValues(schema, options)
   }
   if (schema.type === 'array' && isPresent(schema.items) && schema.items !== true) {
     const itemSchema = isSchemaArray(schema.items) ? schema.items[0] : schema.items
@@ -1242,18 +1336,28 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
       if (branch !== undefined) return schemaToFaker(branch, propertyName, options)
     }
     // Only the slots left after the required matches are random draws.
-    const count = requiredMatches(schema)
+    const rules = requiredMatches(schema)
+    const entries = matchValues(schema, options, rules)
+    const count = rules.length
     const max = isPresent(schema.maxItems)
       ? Math.max(0, schema.maxItems - count)
       : Math.max(options.arrayMax ?? 10, min)
     const lower = isPresent(schema.minItems) ? Math.max(0, min - count) : Math.min(min, max)
-    if (max === 0 && count > 0) return withMatches(schema, '[]', options)
+    if (max === 0 && count > 0) return withMatches(entries, '[]')
+    if (schema.uniqueItems === true && count > 0) {
+      const length = Math.max(min, count)
+      return uniqueWithMatches(
+        entries,
+        length,
+        `faker.helpers.uniqueArray(() => (${itemFaker}), ${length})`,
+      )
+    }
     const length = `faker.number.int({ min: ${lower}, max: ${max} })`
     const drawn =
       schema.uniqueItems === true
         ? `faker.helpers.uniqueArray(() => (${itemFaker}), ${length})`
         : `Array.from({ length: ${length} }, () => (${itemFaker}))`
-    const items = withMatches(schema, drawn, options)
+    const items = withMatches(entries, drawn)
     const fewest =
       (schema.minItems ?? 0) > 0
         ? `Array.from({ length: ${schema.minItems} }, () => (${itemFaker}))`
@@ -1420,12 +1524,19 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     const min = schema.minItems ?? Math.min(options.arrayMin ?? 0, schema.maxItems ?? Infinity)
     const branch = conditionalArray(schema, min, options)
     if (branch !== undefined) return schemaToFaker(branch, propertyName, options)
-    const count = requiredMatches(schema)
-    if (count > 0) {
-      const rest = Math.max(0, min - count)
-      const fill = schema.uniqueItems === true ? '(_, index) => index' : '() => null'
-      const drawn = rest === 0 ? '[]' : `Array.from({ length: ${rest} }, ${fill})`
-      return withMatches(schema, drawn, options)
+    const rules = requiredMatches(schema)
+    if (rules.length > 0) {
+      const entries = matchValues(schema, options, rules)
+      const rest = Math.max(0, min - rules.length)
+      if (schema.uniqueItems === true && rest > 0) {
+        return uniqueWithMatches(
+          entries,
+          min,
+          `Array.from({ length: ${min} }, (_, index) => index)`,
+        )
+      }
+      const drawn = rest === 0 ? '[]' : `Array.from({ length: ${rest} }, () => null)`
+      return withMatches(entries, drawn)
     }
     if (min === 0) return '[]'
 

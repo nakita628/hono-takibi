@@ -486,6 +486,15 @@ describe('vendor extensions and JSON Schema keywords', () => {
       expect(body.trueElse).toStrictEqual([null, null])
       expect(body.emptyElse).toStrictEqual([null, null])
       expect(body.allowedPrefix.map((item) => typeof item)).toStrictEqual(['string'])
+      expect(body.prefixTail.map((item) => typeof item)).toStrictEqual(['string', 'string'])
+      for (const values of [body.enumMatch, body.enumMatchReversed]) {
+        expect(values).toStrictEqual([values[0] === 0 ? 0 : -1])
+      }
+      expect(body.uniqueMatch).toHaveLength(2)
+      expect(new Set(body.uniqueMatch)).toStrictEqual(new Set([0, 1]))
+      expect(
+        body.bothMatches.map((value) => (value === 'ID-1' ? 'ID-1' : value.length >= 5)),
+      ).toStrictEqual(['ID-1', true])
       expect(body.requiredMatch).toHaveLength(2)
       expect(body.requiredMatch.at(-1)).toBe('ID-1')
       expect(new Set(body.uniqueDecimals)).toStrictEqual(new Set([0.2, 0.3]))

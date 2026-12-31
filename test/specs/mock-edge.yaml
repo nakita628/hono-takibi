@@ -695,6 +695,11 @@ components:
         - nullableInts
         - conditionalEmpty
         - allowedPrefix
+        - prefixTail
+        - enumMatch
+        - enumMatchReversed
+        - uniqueMatch
+        - bothMatches
         - requiredMatch
         - nullableIntsReversed
       properties:
@@ -898,6 +903,45 @@ components:
             - type: array
               prefixItems: [{ type: string }]
               items: false
+        prefixTail:
+          type: array
+          items: { type: string }
+          minItems: 2
+          maxItems: 2
+          allOf:
+            - type: array
+              prefixItems: [{ type: string }]
+        enumMatch:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: integer, enum: [-1, 0] } }
+            - { type: array, contains: { type: integer } }
+        enumMatchReversed:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, contains: { type: integer } }
+            - { type: array, items: { type: integer, enum: [-1, 0] } }
+        uniqueMatch:
+          type: array
+          minItems: 2
+          maxItems: 2
+          uniqueItems: true
+          contains: { const: 0 }
+        bothMatches:
+          type: array
+          items: { type: string }
+          minItems: 2
+          contains: { const: ID-1 }
+          if: { type: array, minItems: 2 }
+          then:
+            type: array
+            contains: { type: string, minLength: 5 }
         requiredMatch:
           type: array
           items: { type: string }
