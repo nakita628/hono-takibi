@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.3](https://github.com/nakita628/hono-takibi/compare/v0.38.2...v0.38.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **mock:** honor minItems when array items are omitted or true ([#788](https://github.com/nakita628/hono-takibi/issues/788)) ([d6db7bb](https://github.com/nakita628/hono-takibi/commit/d6db7bb3840fc5b83332c7ef26084717b3354ca1))
+
 ## [0.38.2](https://github.com/nakita628/hono-takibi/compare/v0.38.1...v0.38.2) (2026-12-30)
 
 
