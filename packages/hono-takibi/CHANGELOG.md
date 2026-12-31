@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.4](https://github.com/nakita628/hono-takibi/compare/v0.38.3...v0.38.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **vite-plugin:** restore missing split files when the input is unchanged ([#800](https://github.com/nakita628/hono-takibi/issues/800)) ([ea71ddd](https://github.com/nakita628/hono-takibi/commit/ea71ddd808d9e0dd0a11ade239bb60bce99b4c50))
+
 ## [0.38.3](https://github.com/nakita628/hono-takibi/compare/v0.38.2...v0.38.3) (2026-12-31)
 
 

@@ -263,34 +263,43 @@ function runAllGenerationTasks(config: Config) {
   return Effect.gen(function* () {
     const parsed = yield* Effect.result(parseOpenAPI(config.input))
     if (Result.isFailure(parsed)) {
-      return { logs: [`❌ parseOpenAPI: ${parsed.failure.message}`], changed: false }
+      return {
+        logs: [`❌ parseOpenAPI: ${parsed.failure.message}`],
+        changed: false,
+        splitFiles: null,
+      }
     }
     const jobs = makeJob(parsed.success, config)
     const outputPaths = jobs.map((job) => job.output)
     const beforeSnapshot = yield* snapshotOutputs(outputPaths)
     // The same clean the CLI runs, so one config cannot leave two different directories
     // behind depending on which entry point produced it.
-    yield* cleanSplitOutputs(jobs.filter((job) => job.split).map((job) => job.output))
-    // `Effect.result` per job is what keeps a failure from cancelling its siblings — a
-    // dev server keeps running — so the array that comes back is one log line per job.
-    const logs = yield* withWriteOptions(
+    const splitDirectories = new Set(jobs.filter((job) => job.split).map((job) => job.output))
+    yield* cleanSplitOutputs([...splitDirectories])
+    // `Effect.result` per job keeps a failure from cancelling its siblings.
+    const results = yield* withWriteOptions(
       config,
       Effect.all(
         jobs.map((job) =>
-          Effect.result(job.run(job.output)).pipe(
-            Effect.map((result) =>
-              Result.isSuccess(result)
-                ? `✅ ${job.name}${job.split ? '(split)' : ''} -> ${job.output}`
-                : `❌ ${job.name}: ${result.failure.message}`,
-            ),
-          ),
+          Effect.result(job.run(job.output)).pipe(Effect.map((result) => ({ job, result }))),
         ),
         { concurrency: 'unbounded' },
       ),
     )
     const afterSnapshot = yield* snapshotOutputs(outputPaths)
     return {
-      logs,
+      logs: results.map(({ job, result }) =>
+        Result.isSuccess(result)
+          ? `✅ ${job.name}${job.split ? '(split)' : ''} -> ${job.output}`
+          : `❌ ${job.name}: ${result.failure.message}`,
+      ),
+      // Only the direct .ts children were cleared before the jobs ran. Other files
+      // in the snapshot, such as a README, do not belong to the split generators.
+      splitFiles: results.every(({ result }) => Result.isSuccess(result))
+        ? [...afterSnapshot.keys()].filter(
+            (file) => file.endsWith('.ts') && splitDirectories.has(path.dirname(file)),
+          )
+        : null,
       changed:
         beforeSnapshot.size !== afterSnapshot.size ||
         [...beforeSnapshot].some(([file, mtimeMs]) => afterSnapshot.get(file) !== mtimeMs),
@@ -315,9 +324,11 @@ function addInputGlobsToWatcher(server: ViteDevServer, absoluteInputPath: string
   return inputDirectory
 }
 
-function allOutputsExist(config: Config) {
+function allOutputsExist(config: Config, splitFiles: readonly string[] | null) {
   return Effect.gen(function* () {
-    const infos = yield* Effect.all(extractOutputPaths(config).map(statOrNull), {
+    if (splitFiles === null) return false
+    const paths = [...extractOutputPaths(config), ...splitFiles]
+    const infos = yield* Effect.all(paths.map(statOrNull), {
       concurrency: 'unbounded',
     })
     return infos.every((info) => info !== null)
@@ -407,11 +418,13 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
     current: Config | null
     inputDirectory: string | null
     lastInputHash: string | null
+    splitFiles: readonly string[] | null
     runQueue: Promise<void>
   } = {
     current: null,
     inputDirectory: null,
     lastInputHash: null,
+    splitFiles: null,
     runQueue: Promise.resolve(),
   }
   // Vite's root once `configResolved` has run; the working directory until then, which
@@ -422,9 +435,13 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
   const runGeneration = async () => {
     if (pluginState.current === null) return false
     console.log('🔥 hono-takibi')
-    const { logs, changed } = await Effect.runPromise(
+    // A failed run can leave a split directory partially populated. Only a successful
+    // run establishes which children must still exist before the next skip.
+    pluginState.splitFiles = null
+    const { logs, changed, splitFiles } = await Effect.runPromise(
       runAllGenerationTasks(pluginState.current).pipe(Effect.provide(NodeFileSystem.layer)),
     )
+    pluginState.splitFiles = splitFiles
     for (const logMessage of logs) {
       console.log(logMessage)
     }
@@ -434,8 +451,7 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
     const changed = await runGeneration()
     if (server !== undefined && changed) server.ws.send({ type: 'full-reload' })
   }
-  // Skipping additionally requires every declared output to exist, so deleting
-  // a generated file and touching the input still regenerates it.
+  // A split directory can still exist after one of its generated files was deleted.
   const runIfInputsChanged = async (server: ViteDevServer) => {
     if (
       pluginState.inputDirectory === null ||
@@ -447,7 +463,7 @@ export function honoTakibiVite(options: { readonly config?: string } = {}): any 
     const { inputHash, outputsExist } = await Effect.runPromise(
       Effect.all({
         inputHash: hashWatchedInputs(pluginState.inputDirectory),
-        outputsExist: allOutputsExist(pluginState.current),
+        outputsExist: allOutputsExist(pluginState.current, pluginState.splitFiles),
       }).pipe(Effect.provide(NodeFileSystem.layer)),
     )
     if (inputHash !== null && inputHash === pluginState.lastInputHash && outputsExist) {
