@@ -485,11 +485,21 @@ describe('vendor extensions and JSON Schema keywords', () => {
       expect(body.implicitElse).toStrictEqual([null, null])
       expect(body.trueElse).toStrictEqual([null, null])
       expect(body.emptyElse).toStrictEqual([null, null])
+      expect(body.allowedPrefix.map((item) => typeof item)).toStrictEqual(['string'])
+      expect(body.requiredMatch).toHaveLength(2)
+      expect(body.requiredMatch.at(-1)).toBe('ID-1')
       expect(new Set(body.uniqueDecimals)).toStrictEqual(new Set([0.2, 0.3]))
       for (const items of [body.nullableInts, body.nullableIntsReversed]) {
         expect(items).toStrictEqual([items[0] === null ? null : 3])
       }
     }
+  })
+
+  it('retries an empty conditional branch at the default array minimum', async () => {
+    // mock-edge requests five items. The seeded mock uses the default of one.
+    const res = await seededApp.request('/arrays')
+    expect(res.status).toBe(200)
+    expect(arraysSchema.safeParse(await res.json()).error).toBeUndefined()
   })
 
   it('emits the mock functions referenced only by then and else', async () => {

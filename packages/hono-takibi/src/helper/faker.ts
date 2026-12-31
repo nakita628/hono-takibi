@@ -961,9 +961,39 @@ function isIntegerItem(type: Schema['type']) {
   return types.includes('integer') && types.every((item) => item === 'integer' || item === 'null')
 }
 
+// At a prefix position one member can specify a tuple entry while the
+// other applies its ordinary item schema. Each ban starts after its own prefix.
+function arrayPrefix(parent: Schema, variant: Schema) {
+  const length = Math.max(parent.prefixItems?.length ?? 0, variant.prefixItems?.length ?? 0)
+  const prefix: Schema[] = []
+  for (let i = 0; i < length; i += 1) {
+    const left = parent.prefixItems?.[i] ?? parent.items
+    const right = variant.prefixItems?.[i] ?? variant.items
+    if (left === false || right === false) break
+    if (isSchemaObject(left) && isSchemaObject(right)) {
+      const item = intersectItems(left, right)
+      if (hasEmptyItemRange(item)) break
+      prefix.push(item)
+    } else if (isSchemaObject(left)) prefix.push(left)
+    else if (isSchemaObject(right)) prefix.push(right)
+  }
+  return prefix
+}
+
+function requiredMatches(schema: Schema) {
+  return isPresent(schema.contains) ? (schema.minContains ?? 1) : 0
+}
+
+function withMatches(schema: Schema, drawn: string, options: FakerOptions) {
+  const count = requiredMatches(schema)
+  if (count === 0 || !isPresent(schema.contains)) return drawn
+  const value = schemaToFaker(schema.contains, undefined, options)
+  const entries = Array.from({ length: count }, () => value)
+  return `[${drawn === '[]' ? '' : `...${drawn}, `}${entries.join(', ')}]`
+}
+
 function arrayVariant(parent: Schema, variant: Schema): Schema {
   if (parent.type !== 'array' || variant.type !== 'array') return variant
-  // Without tuple entries, items: false allows only the empty array.
   const combined =
     parent.items === false || variant.items === false
       ? false
@@ -980,16 +1010,28 @@ function arrayVariant(parent: Schema, variant: Schema): Schema {
     !Number.isInteger(combined.multipleOf)
       ? { ...combined, multipleOf: commonStep(1, combined.multipleOf) }
       : combined
-  const maxItems =
-    (items === false &&
-      (parent.prefixItems?.length ?? 0) === 0 &&
-      (variant.prefixItems?.length ?? 0) === 0) ||
-    (isSchemaObject(items) && hasEmptyItemRange(items))
-      ? 0
-      : Math.min(parent.maxItems ?? Infinity, variant.maxItems ?? Infinity)
+  const prefix = arrayPrefix(parent, variant)
+  const limited =
+    items === false ||
+    (isSchemaObject(items) && hasEmptyItemRange(items)) ||
+    prefix.length < Math.max(parent.prefixItems?.length ?? 0, variant.prefixItems?.length ?? 0)
+  const maxItems = Math.min(
+    parent.maxItems ?? Infinity,
+    variant.maxItems ?? Infinity,
+    limited ? prefix.length : Infinity,
+  )
   return {
     ...variant,
     ...(items !== undefined && { items }),
+    ...(prefix.length > 0 || isPresent(variant.prefixItems)
+      ? { prefixItems: prefix.slice(0, maxItems) }
+      : {}),
+    ...(isPresent(parent.contains) &&
+      !isPresent(variant.contains) && {
+        contains: parent.contains,
+        ...(isPresent(parent.minContains) && { minContains: parent.minContains }),
+        ...(isPresent(parent.maxContains) && { maxContains: parent.maxContains }),
+      }),
     ...(isPresent(parent.not) && {
       not: isPresent(variant.not) ? { anyOf: [parent.not, variant.not] } : parent.not,
     }),
@@ -1037,6 +1079,8 @@ function arrayMember(
     if (
       isPresent(resolved.minItems) ||
       isPresent(resolved.maxItems) ||
+      isPresent(resolved.prefixItems) ||
+      isPresent(resolved.contains) ||
       resolved.items === false ||
       isPresent(resolved.items) ||
       resolved.uniqueItems === true ||
@@ -1066,8 +1110,9 @@ function conditionalArray(schema: Schema, min: number, options: FakerOptions): S
     min,
     start,
     end + 1,
-    isSchemaObject(positive) ? (positive.minItems ?? 0) : 0,
-    isSchemaObject(negative) ? (negative.minItems ?? 0) : 0,
+    requiredMatches(schema),
+    isSchemaObject(positive) ? Math.max(positive.minItems ?? 0, requiredMatches(positive)) : 0,
+    isSchemaObject(negative) ? Math.max(negative.minItems ?? 0, requiredMatches(negative)) : 0,
   ].toSorted((a, b) => a - b)
   for (const length of lengths) {
     if (length < min || !Number.isFinite(length) || length > (schema.maxItems ?? Infinity)) continue
@@ -1082,12 +1127,16 @@ function conditionalArray(schema: Schema, min: number, options: FakerOptions): S
     // An omitted or true branch accepts this length just like an empty schema.
     const branch = isSchemaObject(selected) ? selected : {}
     if (length < (branch.minItems ?? 0) || length > (branch.maxItems ?? Infinity)) continue
-    return arrayVariant(schema, {
+    const candidate = arrayVariant(schema, {
       ...branch,
       type: 'array',
       minItems: length,
       maxItems: length,
     })
+    // Merging the item schemas can rule out a previously possible length.
+    if (length <= (candidate.maxItems ?? Infinity) && length >= requiredMatches(candidate)) {
+      return candidate
+    }
   }
   return undefined
 }
@@ -1148,6 +1197,16 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     const value = schemaToFaker({ ...schema, type: primary }, propertyName, options)
     return types.includes('null') ? `faker.helpers.arrayElement([${value}, null])` : value
   }
+  // An allOf member can supply the array type for a prefix on the parent.
+  if (
+    isPresent(schema.allOf) &&
+    schema.allOf.length > 0 &&
+    (schema.type === 'array' ||
+      (schema.type === undefined &&
+        schema.allOf.some((part) => resolveRef(part, options.schemas).type === 'array')))
+  ) {
+    return schemaToFaker(arrayMember(schema, options), propertyName, options)
+  }
   if (
     schema.type === 'array' &&
     schema.prefixItems !== undefined &&
@@ -1155,9 +1214,6 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     schema.prefixItems.length > 0
   ) {
     return `[${schema.prefixItems.map((item) => schemaToFaker(item, undefined, options)).join(', ')}]`
-  }
-  if (schema.type === 'array' && (schema.allOf?.length ?? 0) > 0) {
-    return schemaToFaker(arrayMember(schema, options), propertyName, options)
   }
   if (schema.type === 'array' && isPresent(schema.items) && schema.items !== true) {
     const itemSchema = isSchemaArray(schema.items) ? schema.items[0] : schema.items
@@ -1172,7 +1228,12 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     // An inverted range written in the spec itself is passed through verbatim,
     // mirroring the numeric range.
     const min = schema.minItems ?? Math.min(options.arrayMin ?? 1, schema.maxItems ?? Infinity)
-    if (schema.then === false || schema.else === false) {
+    if (
+      schema.then === false ||
+      schema.else === false ||
+      (isSchemaObject(schema.if) &&
+        (isPresent(schema.if.minItems) || isPresent(schema.if.maxItems)))
+    ) {
       // The configured minimum is a preference. A branch can require an
       // empty array even though typed arrays normally start at one item.
       const branch =
@@ -1180,19 +1241,19 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
         (min > 0 && !isPresent(schema.minItems) ? conditionalArray(schema, 0, options) : undefined)
       if (branch !== undefined) return schemaToFaker(branch, propertyName, options)
     }
-    const max = schema.maxItems ?? Math.max(options.arrayMax ?? 10, min)
-    const length = `faker.number.int({ min: ${min}, max: ${max} })`
+    // Only the slots left after the required matches are random draws.
+    const count = requiredMatches(schema)
+    const max = isPresent(schema.maxItems)
+      ? Math.max(0, schema.maxItems - count)
+      : Math.max(options.arrayMax ?? 10, min)
+    const lower = isPresent(schema.minItems) ? Math.max(0, min - count) : Math.min(min, max)
+    if (max === 0 && count > 0) return withMatches(schema, '[]', options)
+    const length = `faker.number.int({ min: ${lower}, max: ${max} })`
     const drawn =
       schema.uniqueItems === true
         ? `faker.helpers.uniqueArray(() => (${itemFaker}), ${length})`
         : `Array.from({ length: ${length} }, () => (${itemFaker}))`
-    const contained =
-      schema.contains !== undefined && schema.contains !== null
-        ? Array.from({ length: schema.minContains ?? 1 }, () =>
-            schemaToFaker(schema.contains ?? {}, undefined, options),
-          )
-        : []
-    const items = contained.length > 0 ? `[...${drawn}, ${contained.join(', ')}]` : drawn
+    const items = withMatches(schema, drawn, options)
     const fewest =
       (schema.minItems ?? 0) > 0
         ? `Array.from({ length: ${schema.minItems} }, () => (${itemFaker}))`
@@ -1359,6 +1420,13 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     const min = schema.minItems ?? Math.min(options.arrayMin ?? 0, schema.maxItems ?? Infinity)
     const branch = conditionalArray(schema, min, options)
     if (branch !== undefined) return schemaToFaker(branch, propertyName, options)
+    const count = requiredMatches(schema)
+    if (count > 0) {
+      const rest = Math.max(0, min - count)
+      const fill = schema.uniqueItems === true ? '(_, index) => index' : '() => null'
+      const drawn = rest === 0 ? '[]' : `Array.from({ length: ${rest} }, ${fill})`
+      return withMatches(schema, drawn, options)
+    }
     if (min === 0) return '[]'
 
     // A finite enum can exclude several consecutive sequences of indices.

@@ -693,6 +693,9 @@ components:
         - emptyElse
         - uniqueDecimals
         - nullableInts
+        - conditionalEmpty
+        - allowedPrefix
+        - requiredMatch
         - nullableIntsReversed
       properties:
         either:
@@ -874,6 +877,34 @@ components:
           maxItems: 2
           uniqueItems: true
           items: { type: number, minimum: 0.2, maximum: 0.3, multipleOf: 0.1 }
+        conditionalEmpty:
+          type: array
+          items: true
+          anyOf:
+            - type: array
+              items: { type: integer, enum: [1, 2] }
+              if: { type: array, minItems: 2 }
+              then: false
+              else: { type: array, items: { type: integer, minimum: 3 } }
+            - type: array
+              items: { type: integer, enum: [1, 2] }
+              minItems: 1
+        allowedPrefix:
+          type: array
+          items: { type: string }
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - type: array
+              prefixItems: [{ type: string }]
+              items: false
+        requiredMatch:
+          type: array
+          items: { type: string }
+          minItems: 1
+          contains: { const: ID-1 }
+          if: { type: array, minItems: 1, maxItems: 1 }
+          then: false
         nullableInts:
           type: array
           items: true

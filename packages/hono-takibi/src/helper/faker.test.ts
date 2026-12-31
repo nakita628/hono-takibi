@@ -1556,6 +1556,54 @@ describe('schemaToFaker', () => {
       expect(list).toStrictEqual({ type: 'array', items: { type: 'string' } })
     })
 
+    it.concurrent('rechecks a conditional length after narrowing the allowed items', () => {
+      const schema = {
+        type: 'array',
+        items: { type: 'integer', enum: [1, 2] },
+        if: { type: 'array', minItems: 2 },
+        // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema keyword
+        then: false,
+        else: { type: 'array', items: { type: 'integer', minimum: 3 } },
+      } as const
+      expect(schemaToFaker(schema)).toBe('[]')
+    })
+
+    it.concurrent('applies items: false only after the permitted prefix', () => {
+      const tuple = { type: 'array', prefixItems: [{ type: 'string' }], items: false } as const
+      const words = { type: 'array', items: { type: 'string', enum: ['ok'] } } as const
+      for (const allOf of [
+        [tuple, words],
+        [words, tuple],
+      ]) {
+        expect(schemaToFaker({ type: 'array', minItems: 1, maxItems: 1, allOf })).toBe(
+          '[faker.helpers.arrayElement(["ok"] as const)]',
+        )
+      }
+      const prefix = { prefixItems: tuple.prefixItems, items: false, allOf: [words] } as const
+      expect(schemaToFaker(prefix)).toBe('[faker.helpers.arrayElement(["ok"] as const)]')
+      expect(schemaToFaker({ ...tuple, allOf: [words] })).toBe(schemaToFaker(prefix))
+    })
+
+    it.concurrent('counts required matches toward the selected length', () => {
+      const schema = {
+        type: 'array',
+        items: { type: 'string' },
+        contains: { const: 'ID-1' },
+        minItems: 1,
+        if: { type: 'array', minItems: 1, maxItems: 1 },
+        // oxlint-disable-next-line unicorn/no-thenable -- `then` is the JSON Schema keyword
+        then: false,
+      } as const
+      const other = schemaToFaker({ type: 'array', items: schema.items, minItems: 1, maxItems: 1 })
+      expect(schemaToFaker(schema)).toBe(`[...${other}, "ID-1" as const]`)
+      expect(schemaToFaker({ ...schema, minContains: 2 })).toBe(
+        '["ID-1" as const, "ID-1" as const]',
+      )
+      expect(schemaToFaker({ ...schema, items: true })).toBe(
+        '[...Array.from({ length: 1 }, () => null), "ID-1" as const]',
+      )
+    })
+
     it.concurrent('retains the valid length after a false conditional branch', () => {
       const schema = {
         type: 'array',
