@@ -784,4 +784,53 @@ export const X = { schema: UserSchema }`
       "import{CommentSchema,PetSchema,UserSchema}from'./components/schemas'\n\n\nUserSchema, PetSchema, CommentSchema",
     )
   })
+
+  // ============================================================
+  // Regex literals — a `pattern` holds quotes and slashes of its own.
+  // Read as the start of a string or a comment, they hide the
+  // references after them.
+  // ============================================================
+  it.each([
+    ['a single quote', String.raw`/^[A-Za-z' -]+$/`],
+    ['a double quote', String.raw`/^[^"]+$/u`],
+    ['a backtick', '/^[^`]+$/u'],
+    ['an escaped slash at its end', String.raw`/^https:\/\//`],
+    ['a slash and a quote inside a class', String.raw`/^[^/']+$/u`],
+  ])('imports what follows a regex literal that holds %s', (_, literal) => {
+    const code = `name:z.string().regex(${literal})},200:{description:'OK',schema:UserSchema},note:"n",tag:\`t\`,400:{description:'Bad',schema:ErrSchema}`
+    const result = makeImports(code, '/src/x.ts', {
+      schemas: { output: '/src/components/schemas', split: true },
+    })
+    expect(result).toBe(
+      `import{z}from'@hono/zod-openapi'\nimport{ErrSchema,UserSchema}from'./components/schemas'\n\n\n${code}`,
+    )
+  })
+
+  it.each([
+    ['an arrow function', "(v)=>/'/.test(v)&&UserSchema"],
+    ['a negation', "!/'/.test(v)&&UserSchema"],
+    ['an array', "[/'/,/`/].every((p)=>p.test(v))&&UserSchema"],
+    ['a line break', "regex(\n  /'/,\n)&&UserSchema"],
+  ])('reads a regex literal in %s', (_, code) => {
+    const result = makeImports(code, '/src/x.ts', {
+      schemas: { output: '/src/components/schemas', split: true },
+    })
+    expect(result).toBe(`import{UserSchema}from'./components/schemas'\n\n\n${code}`)
+  })
+
+  it('does not import a name that is only inside a regex literal', () => {
+    const code = 'regex(/^UserSchema$/),PetSchema'
+    const result = makeImports(code, '/src/x.ts', {
+      schemas: { output: '/src/components/schemas', split: true },
+    })
+    expect(result).toBe(`import{PetSchema}from'./components/schemas'\n\n\n${code}`)
+  })
+
+  it('does not read a division as a regex literal', () => {
+    const code = '(a)/UserSchema/b'
+    const result = makeImports(code, '/src/x.ts', {
+      schemas: { output: '/src/components/schemas', split: true },
+    })
+    expect(result).toBe(`import{UserSchema}from'./components/schemas'\n\n\n${code}`)
+  })
 })
