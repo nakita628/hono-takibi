@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.38.6](https://github.com/nakita628/hono-takibi/compare/v0.38.5...v0.38.6) (2027-01-01)
+
+
+### Bug Fixes
+
+* **cli:** stop printing a deprecation warning from oxc-parser on every run ([#809](https://github.com/nakita628/hono-takibi/issues/809)) ([5bee471](https://github.com/nakita628/hono-takibi/commit/5bee471df697bb10564b54afb80d6d3f891a4720))
+* **routes:** import every component a route uses when a pattern holds a quote or ends with a slash ([#807](https://github.com/nakita628/hono-takibi/issues/807)) ([a2a70d3](https://github.com/nakita628/hono-takibi/commit/a2a70d3be2939755b5cb976b8c8099fa76479e7e))
+
 ## [0.38.5](https://github.com/nakita628/hono-takibi/compare/v0.38.4...v0.38.5) (2026-12-31)
 
 
