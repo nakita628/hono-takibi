@@ -1498,6 +1498,80 @@ describe('schemaToFaker', () => {
       }
     })
 
+    it.concurrent('only draws null when no integer satisfies the shared step', () => {
+      const integers: Schema = { type: ['integer', 'null'] }
+      const numbers: Schema = { type: ['number', 'null'], minimum: 2, maximum: 2, multipleOf: 1.5 }
+      const array = { type: 'array', minItems: 1, maxItems: 1 } as const
+      for (const pair of [
+        [integers, numbers],
+        [numbers, integers],
+      ]) {
+        const allOf = pair.map((items) => ({ type: 'array', items }) as const)
+        expect(schemaToFaker({ ...array, items: true, allOf })).toBe(
+          schemaToFaker({ ...array, items: { type: 'null' } }),
+        )
+      }
+    })
+
+    it.concurrent('applies item refinements to this use of a component only', () => {
+      const Word = { type: 'string' } as const
+      const Row = { type: 'array', items: { type: 'integer' }, maxItems: 1 } as const
+      const options = { schemas: { Word, Row } }
+      for (const [name, constraint] of [
+        ['Word', { minLength: 1 }],
+        ['Row', { type: 'array', minItems: 1 }],
+      ] as const) {
+        const ref = { $ref: `#/components/schemas/${name}` } as const
+        const expected = schemaToFaker({
+          type: 'array',
+          items: { ...options.schemas[name], ...constraint },
+        })
+        for (const pair of [
+          [ref, constraint],
+          [constraint, ref],
+        ]) {
+          const allOf = pair.map((items) => ({ type: 'array', items }) as const)
+          expect(schemaToFaker({ type: 'array', items: true, allOf }, undefined, options)).toBe(
+            expected,
+          )
+        }
+        expect(schemaToFaker(ref, undefined, options)).toBe(`mock${name}()`)
+      }
+      expect(Word).toStrictEqual({ type: 'string' })
+      expect(Row).toStrictEqual({ type: 'array', items: { type: 'integer' }, maxItems: 1 })
+    })
+
+    it.concurrent('keeps the bounds on a referenced union while narrowing its choices', () => {
+      const Word = { type: 'string', minLength: 3 } as const
+      const Choice = {
+        anyOf: [{ $ref: '#/components/schemas/Word' }, { type: 'integer' }],
+      } as const
+      const result = schemaToFaker(
+        {
+          type: 'array',
+          items: { $ref: '#/components/schemas/Choice' },
+          allOf: [{ type: 'array', items: { type: 'string', maxLength: 5 } }],
+        },
+        undefined,
+        { schemas: { Word, Choice } },
+      )
+      expect(result).toBe(schemaToFaker({ type: 'array', items: { ...Word, maxLength: 5 } }))
+    })
+
+    it.concurrent('narrows each anyOf item against the other array', () => {
+      const integer = { type: 'integer' } as const
+      const string = { type: 'string' } as const
+      const array = { type: 'array', items: integer } as const
+      for (const anyOf of [
+        [integer, string],
+        [string, integer],
+      ]) {
+        const union = { type: 'array', items: { anyOf } } as const
+        expect(schemaToFaker({ ...array, allOf: [union] })).toBe(schemaToFaker(array))
+        expect(schemaToFaker({ ...union, allOf: [array] })).toBe(schemaToFaker(array))
+      }
+    })
+
     it.concurrent('keeps an item ban and omits a union branch that also requires items', () => {
       const strings = { type: 'array', items: { type: 'string' } } as const
       const none = { type: 'array', items: false } as const

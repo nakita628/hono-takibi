@@ -888,12 +888,49 @@ function acceptsItem(schema: Schema, value: unknown) {
   return accepts(typeof value === 'boolean' ? 'boolean' : 'array')
 }
 
-// An item refinement can omit the type supplied by the other member.
-function intersectItems(left: Schema, right: Schema): Schema {
-  if (isPresent(left.$ref) || isPresent(right.$ref)) return { allOf: [left, right] }
+// A reference or union can name the same item as an inline schema. Resolve
+// it at this use only, leaving object composition and recursive mocks intact.
+function intersectItems(
+  left: Schema,
+  right: Schema,
+  options: FakerOptions,
+  seen: ReadonlySet<Schema> = new Set(),
+): Schema {
+  if (isPresent(left.$ref)) {
+    const resolved = resolveRef(left, options.schemas)
+    if (
+      resolved === left ||
+      seen.has(left) ||
+      recursiveCall(left, options.recursive) !== undefined ||
+      isUntypedObject(resolved) ||
+      normalizeTypes(resolved.type).includes('object')
+    ) {
+      return { allOf: [left, right] }
+    }
+    return intersectItems(resolved, right, options, new Set([...seen, left]))
+  }
+  if (isPresent(right.$ref)) return intersectItems(right, left, options, seen)
+  // Intersect each choice before generating it. A union of primitives
+  // cannot be combined by spreading the generated value into an object.
+  if (isPresent(left.anyOf)) {
+    const { anyOf, ...rest } = left
+    const shared =
+      Object.keys(rest).length === 0 ? right : intersectItems(rest, right, options, seen)
+    const choices = anyOf
+      .map((branch) => drawableItem(intersectItems(branch, shared, options, seen)))
+      .filter((branch) => !hasEmptyItemRange(branch))
+    const [only] = choices
+    if (only === undefined) return { enum: [] }
+    return choices.length === 1 ? only : { anyOf: choices }
+  }
+  if (isPresent(right.anyOf)) return intersectItems(right, left, options, seen)
   const type = sharedItemType(left.type, right.type)
   if (type === undefined) return { enum: [] }
-  if (type === 'array') return arrayVariant({ ...left, type }, { ...right, type })
+  const types = normalizeTypes(type)
+  if (types.includes('array') && types.every((member) => member === 'array' || member === 'null')) {
+    const array = arrayVariant({ ...left, type: 'array' }, { ...right, type: 'array' }, options)
+    return { ...array, type }
+  }
   if (
     !isKnownScalar({ ...left, type }, undefined) ||
     !isKnownScalar({ ...right, type }, undefined)
@@ -956,21 +993,31 @@ function hasEmptyItemRange(item: Schema): boolean {
   return Math.ceil(min * scale) > Math.floor(max * scale)
 }
 
-// Faker requires the step itself to be an integer for faker.number.int.
 function drawableItem(item: Schema): Schema {
   const types = normalizeTypes(item.type)
+  const [primary, ...others] = types.filter((type) => type !== 'null')
+  if (primary === undefined || others.length > 0) return item
+  // Faker requires the step itself to be an integer for faker.number.int.
   const step = item.multipleOf
-  return types.includes('integer') &&
-    types.every((type) => type === 'integer' || type === 'null') &&
-    isPresent(step) &&
-    !Number.isInteger(step)
-    ? { ...item, multipleOf: commonStep(1, step) }
-    : item
+  const adjusted =
+    primary === 'integer' && isPresent(step) && !Number.isInteger(step)
+      ? { ...item, multipleOf: commonStep(1, step) }
+      : item
+  // arrayElement evaluates both arguments. Avoid drawing a number from
+  // an empty range even when the other choice is null.
+  if (
+    types.includes('null') &&
+    !isPresent(item.enum) &&
+    hasEmptyItemRange({ ...adjusted, type: primary })
+  ) {
+    return { type: 'null' }
+  }
+  return adjusted
 }
 
 // At a prefix position one member can specify a tuple entry while the
 // other applies its ordinary item schema. Each ban starts after its own prefix.
-function arrayPrefix(parent: Schema, variant: Schema) {
+function arrayPrefix(parent: Schema, variant: Schema, options: FakerOptions) {
   const length = Math.max(parent.prefixItems?.length ?? 0, variant.prefixItems?.length ?? 0)
   const prefix: Schema[] = []
   for (let i = 0; i < length; i += 1) {
@@ -978,7 +1025,7 @@ function arrayPrefix(parent: Schema, variant: Schema) {
     const right = variant.prefixItems?.[i] ?? variant.items
     if (left === false || right === false) break
     if (isSchemaObject(left) && isSchemaObject(right)) {
-      const item = intersectItems(left, right)
+      const item = drawableItem(intersectItems(left, right, options))
       if (hasEmptyItemRange(item)) break
       prefix.push(item)
     } else if (isSchemaObject(left)) prefix.push(left)
@@ -1002,7 +1049,7 @@ function requiredMatches(schema: ArraySchema): readonly Schema[] {
 
 // A required value still has to fit its position. Keep named object factories
 // intact: intersecting a free-form object with a reference needs no spread.
-function matchItem(item: Schema, match: Schema): Schema | undefined {
+function matchItem(item: Schema, match: Schema, options: FakerOptions): Schema | undefined {
   if (match.const !== undefined) {
     return (item.const === undefined || item.const === match.const) &&
       (!isPresent(item.enum) || item.enum.some((value) => value === match.const)) &&
@@ -1010,13 +1057,13 @@ function matchItem(item: Schema, match: Schema): Schema | undefined {
       ? match
       : undefined
   }
-  if (item.const !== undefined) return matchItem(match, item)
+  if (item.const !== undefined) return matchItem(match, item, options)
   if (item.type === 'object' && !isPresent(item.properties)) return match
-  const result = drawableItem(intersectItems(item, match))
+  const result = drawableItem(intersectItems(item, match, options))
   return hasEmptyItemRange(result) ? undefined : result
 }
 
-function mergedMatches(parent: Schema, variant: Schema, maxItems: number) {
+function mergedMatches(parent: Schema, variant: Schema, maxItems: number, options: FakerOptions) {
   const first = requiredMatches(parent)
   const second = requiredMatches(variant)
   const left = first[0]
@@ -1030,7 +1077,7 @@ function mergedMatches(parent: Schema, variant: Schema, maxItems: number) {
     right !== undefined &&
     (maxItems === 1 || (left.const !== undefined && left.const === right.const))
   ) {
-    const shared = matchItem(left, right)
+    const shared = matchItem(left, right, options)
     if (shared !== undefined) return [shared]
   }
   return [...first, ...second]
@@ -1045,7 +1092,7 @@ function matchValues(schema: Schema, options: FakerOptions, rules: readonly Sche
   const entries = rules.map((match) => {
     if (!isSchemaObject(item)) return schemaToFaker(match, undefined, options)
     const rule = isKnownScalar(match, options.schemas) ? resolveRef(match, options.schemas) : match
-    return schemaToFaker(matchItem(item, rule) ?? match, undefined, options)
+    return schemaToFaker(matchItem(item, rule, options) ?? match, undefined, options)
   })
   const first = entries[0]
   if (
@@ -1064,7 +1111,7 @@ function prefixValues(schema: Schema, options: FakerOptions) {
   const pending = [...requiredMatches(schema)]
   const values = prefix.map((item) => {
     for (const [index, rule] of pending.entries()) {
-      const matched = matchItem(item, rule)
+      const matched = matchItem(item, rule, options)
       if (matched === undefined) continue
       pending.splice(index, 1)
       return schemaToFaker(matched, undefined, options)
@@ -1096,18 +1143,18 @@ function uniqueWithMatches(entries: readonly string[], length: number, candidate
   return `[...new Set([${entries.join(', ')}, ...${candidates}])].slice(0, ${length})`
 }
 
-function arrayVariant(parent: Schema, variant: Schema): ArraySchema {
+function arrayVariant(parent: Schema, variant: Schema, options: FakerOptions): ArraySchema {
   if (parent.type !== 'array' || variant.type !== 'array') return variant
   const combined =
     parent.items === false || variant.items === false
       ? false
       : isSchemaObject(parent.items) && isSchemaObject(variant.items)
-        ? intersectItems(parent.items, variant.items)
+        ? intersectItems(parent.items, variant.items, options)
         : isSchemaObject(parent.items)
           ? parent.items
           : variant.items
   const items = isSchemaObject(combined) ? drawableItem(combined) : combined
-  const prefix = arrayPrefix(parent, variant)
+  const prefix = arrayPrefix(parent, variant, options)
   const limited =
     items === false ||
     (isSchemaObject(items) && hasEmptyItemRange(items)) ||
@@ -1123,7 +1170,7 @@ function arrayVariant(parent: Schema, variant: Schema): ArraySchema {
     ...(prefix.length > 0 || isPresent(variant.prefixItems)
       ? { prefixItems: prefix.slice(0, maxItems) }
       : {}),
-    [arrayMatches]: mergedMatches(parent, variant, maxItems),
+    [arrayMatches]: mergedMatches(parent, variant, maxItems, options),
     ...(isPresent(parent.not) && {
       not: isPresent(variant.not) ? { anyOf: [parent.not, variant.not] } : parent.not,
     }),
@@ -1184,7 +1231,7 @@ function arrayMember(
   }
   const nested = new Set([...seen, resolved])
   return allOf.reduce<Schema>(
-    (array, part) => arrayVariant(arrayMember(part, options, nested), array),
+    (array, part) => arrayVariant(arrayMember(part, options, nested), array, options),
     { ...rest, type: 'array' },
   )
 }
@@ -1221,12 +1268,16 @@ function conditionalArray(schema: Schema, min: number, options: FakerOptions): S
     // An omitted or true branch accepts this length just like an empty schema.
     const branch = isSchemaObject(selected) ? selected : {}
     if (length < (branch.minItems ?? 0) || length > (branch.maxItems ?? Infinity)) continue
-    const candidate = arrayVariant(schema, {
-      ...branch,
-      type: 'array',
-      minItems: length,
-      maxItems: length,
-    })
+    const candidate = arrayVariant(
+      schema,
+      {
+        ...branch,
+        type: 'array',
+        minItems: length,
+        maxItems: length,
+      },
+      options,
+    )
     // Merging the item schemas can rule out a previously possible length.
     if (length <= (candidate.maxItems ?? Infinity) && length >= requiredMatches(candidate).length) {
       return candidate
@@ -1505,7 +1556,7 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
     const candidates =
       schema.type === 'array'
         ? union
-            .map((s) => arrayVariant(schema, arrayMember(s, options)))
+            .map((s) => arrayVariant(schema, arrayMember(s, options), options))
             .filter((s) => (s.minItems ?? 0) <= (s.maxItems ?? Infinity))
         : union
     if (candidates.length === 0) return '[]'

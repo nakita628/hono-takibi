@@ -498,6 +498,12 @@ describe('vendor extensions and JSON Schema keywords', () => {
       expect(body.requiredMatch).toHaveLength(2)
       expect(body.requiredMatch.at(-1)).toBe('ID-1')
       expect(new Set(body.uniqueDecimals)).toStrictEqual(new Set([0.2, 0.3]))
+      expect(body.nullOnly).toStrictEqual([null])
+      expect(body.words.map((word) => typeof word === 'string' && word.length > 0)).toStrictEqual([
+        true,
+      ])
+      expect(body.rows.map((row) => row.map(Number.isInteger))).toStrictEqual([[true]])
+      expect(body.integers.map(Number.isInteger)).toStrictEqual([true])
       for (const items of [body.nullableInts, body.nullableIntsReversed]) {
         expect(items).toStrictEqual([items[0] === null ? null : 3])
       }
