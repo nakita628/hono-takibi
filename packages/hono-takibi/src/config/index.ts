@@ -1,4 +1,4 @@
-import { posix, resolve, sep } from 'node:path'
+import path, { posix, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { Effect, FileSystem, Schema, SchemaIssue, SchemaTransformation } from 'effect'
@@ -1782,18 +1782,49 @@ function withPosixOutputs(config: unknown, separator: string): unknown {
   )
 }
 
-/** `separator` is what the paths of the config are separated by: the platform's own. */
-export function parseConfig(config: unknown, separator: string = sep) {
-  return decodeConfig(withPosixOutputs(config, separator)).pipe(
-    Effect.mapError((error) => {
-      const issue = formatIssue(error.issue).issues[0]
-      const path = (issue?.path ?? [])
-        .map((segment) => String(typeof segment === 'object' ? segment.key : segment))
-        .join('.')
-      const prefix = path === '' ? '' : `${path}: `
-      return new ConfigError({ message: `Invalid config: ${prefix}${issue?.message ?? ''}` })
-    }),
-  )
+// The app entry goes beside the routes module, so routes at the root's `index.ts` share its file, and an absolute output put the app one level above the root.
+// A split directory counts too: its barrel is an `index.ts`.
+function findSharedAppEntry(config: Config, root: string, platform: typeof path) {
+  if (config.template === undefined || config.template.define) return undefined
+  const routes = [
+    ['output', config.output],
+    ['routes.output', config.routes?.output],
+  ] as const
+  return routes.find(
+    ([, output]) =>
+      output !== undefined &&
+      ['', 'index.ts'].includes(platform.relative(root, platform.resolve(root, output))),
+  )?.[0]
+}
+
+/**
+ * `root` is the directory relative outputs are taken from: the working directory, or Vite's root.
+ * `platform` is how the paths of the config are written: the platform's own.
+ */
+export function parseConfig(
+  config: unknown,
+  root: string = process.cwd(),
+  platform: typeof path = path,
+) {
+  return Effect.gen(function* () {
+    const parsed = yield* decodeConfig(withPosixOutputs(config, platform.sep)).pipe(
+      Effect.mapError((error) => {
+        const issue = formatIssue(error.issue).issues[0]
+        const issuePath = (issue?.path ?? [])
+          .map((segment) => String(typeof segment === 'object' ? segment.key : segment))
+          .join('.')
+        const prefix = issuePath === '' ? '' : `${issuePath}: `
+        return new ConfigError({ message: `Invalid config: ${prefix}${issue?.message ?? ''}` })
+      }),
+    )
+    const field = findSharedAppEntry(parsed, root, platform)
+    if (field !== undefined) {
+      return yield* new ConfigError({
+        message: `Invalid config: with template, ${field} must not be the index.ts at the project root: the routes and the app entry would share that file. Choose another path, e.g. src/routes/index.ts, or set template.define to make output the app entry.`,
+      })
+    }
+    return parsed
+  })
 }
 
 let reloadCount = 0

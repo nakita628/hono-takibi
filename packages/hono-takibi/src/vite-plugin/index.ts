@@ -71,7 +71,7 @@ async function parseConfigModule(root: string, loadedModule: unknown) {
           : {}),
       }
     : defaultExport
-  const result = await Effect.runPromise(Effect.result(parseConfig(fromRoot)))
+  const result = await Effect.runPromise(Effect.result(parseConfig(fromRoot, root)))
   return Result.mapError(result, (error) => error.message)
 }
 

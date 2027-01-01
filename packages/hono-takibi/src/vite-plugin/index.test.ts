@@ -1253,6 +1253,36 @@ describe('honoTakibiVite', () => {
     expect(fs.existsSync(path.join(workingDirectory, 'src/routes.ts'))).toBe(false)
   })
 
+  // The output is absolute by the time it is checked, and the root is not the working directory.
+  // 検査の時点で output は絶対パスになっており、root は作業ディレクトリと異なる。
+  it.each(['index.ts', './index.ts'])(
+    'refuses output %s at the root with template, and writes nothing',
+    async (output) => {
+      const workingDirectory = process.cwd()
+      const root = path.join(workingDirectory, 'app')
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { server } = createMockViteDevServer({
+        input: 'openapi.yaml',
+        output,
+        template: { routeHandler: true },
+      })
+
+      const plugin = honoTakibiVite()
+      plugin.configResolved({ root, command: 'serve' })
+      plugin.configureServer(server)
+
+      await waitFor(() => {
+        expect(errorSpy).toHaveBeenCalledWith(
+          '❌ config: Invalid config: with template, output must not be the index.ts at the project root: the routes and the app entry would share that file. Choose another path, e.g. src/routes/index.ts, or set template.define to make output the app entry.',
+        )
+      })
+      expect(fs.existsSync(path.join(root, 'index.ts'))).toBe(false)
+      expect(fs.existsSync(path.join(workingDirectory, 'index.ts'))).toBe(false)
+      expect(fs.existsSync(path.join(workingDirectory, 'handlers'))).toBe(false)
+      errorSpy.mockRestore()
+    },
+  )
+
   it('reads the config file the option names', async () => {
     const configFile = path.join(process.cwd(), 'config/takibi.config.ts')
     const resolveSpy = vi.fn<(moduleId: string) => Promise<{ id: string } | null>>(
