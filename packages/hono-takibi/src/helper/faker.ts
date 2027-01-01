@@ -888,47 +888,74 @@ function acceptsItem(schema: Schema, value: unknown) {
   return accepts(typeof value === 'boolean' ? 'boolean' : 'array')
 }
 
+function isEmptyArrayAllowed(schema: Schema) {
+  return (
+    schema.type === 'array' &&
+    (schema.minItems ?? 0) === 0 &&
+    requiredMatches(schema).length === 0 &&
+    !isPresent(schema.allOf) &&
+    !isPresent(schema.not) &&
+    !isPresent(schema.prefixItems) &&
+    !isPresent(schema.enum) &&
+    schema.const === undefined
+  )
+}
+
 // A reference or union can name the same item as an inline schema. Resolve
 // it at this use only, leaving object composition and recursive mocks intact.
-function intersectItems(
-  left: Schema,
-  right: Schema,
-  options: FakerOptions,
-  seen: ReadonlySet<Schema> = new Set(),
-): Schema {
-  if (isPresent(left.$ref)) {
-    const resolved = resolveRef(left, options.schemas)
-    if (
-      resolved === left ||
-      seen.has(left) ||
-      recursiveCall(left, options.recursive) !== undefined ||
-      isUntypedObject(resolved) ||
-      normalizeTypes(resolved.type).includes('object')
-    ) {
-      return { allOf: [left, right] }
-    }
-    return intersectItems(resolved, right, options, new Set([...seen, left]))
-  }
-  if (isPresent(right.$ref)) return intersectItems(right, left, options, seen)
+function intersectItems(left: Schema, right: Schema, options: FakerOptions): Schema {
   // Intersect each choice before generating it. A union of primitives
   // cannot be combined by spreading the generated value into an object.
   if (isPresent(left.anyOf)) {
     const { anyOf, ...rest } = left
-    const shared =
-      Object.keys(rest).length === 0 ? right : intersectItems(rest, right, options, seen)
+    const shared = Object.keys(rest).length === 0 ? right : intersectItems(rest, right, options)
     const choices = anyOf
-      .map((branch) => drawableItem(intersectItems(branch, shared, options, seen)))
+      .map((branch) => drawableItem(intersectItems(branch, shared, options)))
       .filter((branch) => !hasEmptyItemRange(branch))
     const [only] = choices
     if (only === undefined) return { enum: [] }
     return choices.length === 1 ? only : { anyOf: choices }
   }
-  if (isPresent(right.anyOf)) return intersectItems(right, left, options, seen)
+  if (isPresent(right.anyOf)) return intersectItems(right, left, options)
+  if (isPresent(left.$ref)) {
+    const resolved = resolveRef(left, options.schemas)
+    if (resolved === left) return { allOf: [left, right] }
+    const other = resolveRef(right, options.schemas)
+    const type = isUntypedObject(resolved) ? 'object' : resolved.type
+    if (sharedItemType(type, other.type) === undefined) {
+      return { enum: [] }
+    }
+    // The enclosing factory need not be recursive. A repeated component in
+    // a nested array still needs its own bounded factory, even without depth.
+    if (
+      options.resolvingItems?.has(resolved) === true ||
+      recursiveCall(left, options.recursive) !== undefined
+    ) {
+      // Two different recursive arrays can terminate together at [].
+      if (resolved !== other && [resolved, other].every(isEmptyArrayAllowed)) {
+        return { type: 'array', maxItems: 0 }
+      }
+      return left
+    }
+    if (normalizeTypes(type).includes('object')) {
+      return { allOf: [left, right] }
+    }
+    const resolvingItems = new Set(options.resolvingItems).add(resolved)
+    return intersectItems(resolved, right, { ...options, resolvingItems })
+  }
+  if (isPresent(right.$ref)) return intersectItems(right, left, options)
   const type = sharedItemType(left.type, right.type)
   if (type === undefined) return { enum: [] }
+  if (left.const !== undefined || right.const !== undefined) {
+    return matchItem(left, right, options) ?? { enum: [] }
+  }
   const types = normalizeTypes(type)
   if (types.includes('array') && types.every((member) => member === 'array' || member === 'null')) {
-    const array = arrayVariant({ ...left, type: 'array' }, { ...right, type: 'array' }, options)
+    const array = arrayVariant(
+      arrayMember({ ...left, type: 'array' }, options),
+      arrayMember({ ...right, type: 'array' }, options),
+      options,
+    )
     return { ...array, type }
   }
   if (
@@ -1198,6 +1225,7 @@ type FakerOptions = {
   readonly useExamples?: boolean
   readonly schemas?: { readonly [k: string]: Schema }
   readonly recursive?: ReadonlySet<string>
+  readonly resolvingItems?: ReadonlySet<Schema>
 }
 
 // Resolve array members locally so a bound on one use never changes other

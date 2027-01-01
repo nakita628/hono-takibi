@@ -1516,15 +1516,22 @@ describe('schemaToFaker', () => {
     it.concurrent('applies item refinements to this use of a component only', () => {
       const Word = { type: 'string' } as const
       const Row = { type: 'array', items: { type: 'integer' }, maxItems: 1 } as const
-      const options = { schemas: { Word, Row } }
+      const ComposedRow = {
+        type: 'array',
+        maxItems: 1,
+        items: true,
+        allOf: [{ type: 'array', items: { type: 'integer' } }],
+      } as const
+      const options = { schemas: { Word, Row, ComposedRow } }
       for (const [name, constraint] of [
         ['Word', { minLength: 1 }],
         ['Row', { type: 'array', minItems: 1 }],
+        ['ComposedRow', { type: 'array', minItems: 1 }],
       ] as const) {
         const ref = { $ref: `#/components/schemas/${name}` } as const
         const expected = schemaToFaker({
           type: 'array',
-          items: { ...options.schemas[name], ...constraint },
+          items: { ...(name === 'Word' ? Word : Row), ...constraint },
         })
         for (const pair of [
           [ref, constraint],
@@ -1539,6 +1546,63 @@ describe('schemaToFaker', () => {
       }
       expect(Word).toStrictEqual({ type: 'string' })
       expect(Row).toStrictEqual({ type: 'array', items: { type: 'integer' }, maxItems: 1 })
+    })
+
+    it.concurrent('keeps a bounded recursive item factory inside a non-recursive array', () => {
+      const ref = { $ref: '#/components/schemas/Row' } as const
+      const Row = { type: 'array', items: { anyOf: [{ type: 'string' }, ref] } } as const
+      const nested = { type: 'array', items: ref } as const
+      for (const [items, other] of [
+        [ref, nested],
+        [nested, ref],
+      ] as const) {
+        const Result = {
+          type: 'array',
+          minItems: 1,
+          maxItems: 1,
+          items,
+          allOf: [{ type: 'array', items: other }],
+        } as const
+        const actual = schemaToFaker(Result, undefined, { schemas: { Row, Result } })
+        expect(actual).toBe(schemaToFaker({ ...Result, allOf: [], items: nested }))
+      }
+    })
+
+    it.concurrent('ends different recursive array items at a shared empty array', () => {
+      const ref = { $ref: '#/components/schemas/Row' } as const
+      const Other = { type: 'array', items: ref } as const
+      const Row = {
+        type: 'array',
+        items: { anyOf: [{ type: 'string' }, { $ref: '#/components/schemas/Other' }] },
+      } as const
+      const result = schemaToFaker(
+        { type: 'array', items: ref, allOf: [{ type: 'array', items: Other }] },
+        undefined,
+        { schemas: { Row, Other } },
+      )
+      const terminal = { type: 'array', maxItems: 0 } as const
+      expect(result).toBe(
+        schemaToFaker({ type: 'array', items: { type: 'array', items: terminal } }),
+      )
+    })
+
+    it.concurrent('rejects const and referenced object choices that cannot satisfy the other item', () => {
+      const integer = { type: 'integer', minimum: 1 } as const
+      const Thing = { type: 'object', properties: { id: integer } } as const
+      const one = { type: 'integer', const: 1 } as const
+      for (const [choice, expected] of [
+        [{ anyOf: [{ type: 'integer', const: 0 }, one] }, one],
+        [{ anyOf: [{ $ref: '#/components/schemas/Thing' }, { type: 'integer' }] }, integer],
+      ] as const) {
+        for (const pair of [
+          [choice, integer],
+          [integer, choice],
+        ]) {
+          const allOf = pair.map((items) => ({ type: 'array', items }) as const)
+          const result = schemaToFaker({ type: 'array', allOf }, undefined, { schemas: { Thing } })
+          expect(result).toBe(schemaToFaker({ type: 'array', items: expected }))
+        }
+      }
     })
 
     it.concurrent('keeps the bounds on a referenced union while narrowing its choices', () => {
