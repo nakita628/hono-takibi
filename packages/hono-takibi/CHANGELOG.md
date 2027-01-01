@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.7](https://github.com/nakita628/hono-takibi/compare/v0.38.6...v0.38.7) (2027-01-01)
+
+
+### Bug Fixes
+
+* **vite-plugin:** write the same app on Windows as the CLI when an output is an index.ts ([#808](https://github.com/nakita628/hono-takibi/issues/808)) ([352b6b2](https://github.com/nakita628/hono-takibi/commit/352b6b223dd28321748c9a9d31dc0872f04926e7))
+
 ## [0.38.6](https://github.com/nakita628/hono-takibi/compare/v0.38.5...v0.38.6) (2027-01-01)
 
 
