@@ -3298,3 +3298,94 @@ describe('defineConfig', () => {
     )
   })
 })
+
+const parse = (config: unknown, platform: typeof path, root?: string) =>
+  Effect.runPromise(Effect.provide(parseConfig(config, root, platform), NodeFileSystem.layer))
+
+describe('the separator of an output', () => {
+  // The Vite plugin resolves every output from Vite's root, so on Windows each of them
+  // arrived with `\`. The platform is passed in, so this is checked on every platform.
+  // Vite プラグインはすべての output を Vite の root から解決するため、Windows ではどの output も
+  // `\` 区切りで渡されていた。プラットフォームは引数で渡すので、どのプラットフォームでも確認できる。
+  it('writes the outputs of Windows with /, at any depth, and nothing else', async () => {
+    const config = await parse(
+      {
+        input: String.raw`D:\app\openapi.yaml`,
+        routes: { output: String.raw`D:\app\src\routes\index.ts` },
+        components: { schemas: { output: String.raw`D:\app\src\schemas`, split: true } },
+      },
+      path.win32,
+    )
+    expect(config.input).toBe(String.raw`D:\app\openapi.yaml`)
+    expect(config.routes?.output).toBe('D:/app/src/routes/index.ts')
+    expect(config.components?.schemas?.output).toBe('D:/app/src/schemas')
+  })
+
+  // The checks of an output read it as text too: an app entry has to be an `index.ts`.
+  // output の検査も文字列として読む。app entry は `index.ts` でなければならない。
+  it('takes a Windows path as the app entry of template.define', async () => {
+    const config = await parse(
+      {
+        input: 'openapi.yaml',
+        output: String.raw`D:\app\src\index.ts`,
+        template: { define: true },
+      },
+      path.win32,
+    )
+    expect(config.output).toBe('D:/app/src/index.ts')
+  })
+
+  // Where the separator is `/`, `\` is a character of a file name.
+  // 区切り文字が `/` の環境では、`\` はファイル名に使える文字である。
+  it('keeps a backslash where it does not separate', async () => {
+    const config = await parse(
+      { input: 'openapi.yaml', output: String.raw`src/a\b.ts` },
+      path.posix,
+    )
+    expect(config.output).toBe(String.raw`src/a\b.ts`)
+  })
+})
+
+const sharedFile = (field: string) =>
+  `Invalid config: with template, ${field} must not be the index.ts at the project root: the routes and the app entry would share that file. Choose another path, e.g. src/routes/index.ts, or set template.define to make output the app entry.`
+
+describe('a routes output that is the index.ts of the root', () => {
+  // The app entry is the index.ts beside the routes module. Here that is the same file, and the Vite plugin, which passes absolute outputs, wrote the app one level above the project.
+  // app entry は routes モジュールの隣の index.ts である。ここでは両者が同じファイルになり、絶対パスの output を渡す Vite プラグインは、プロジェクトの一つ上の階層にアプリを書き出していた。
+  const template = { routeHandler: true }
+
+  it.concurrent.each([
+    ['index.ts', path.posix, '/work/app'],
+    ['./index.ts', path.posix, '/work/app'],
+    ['/work/app/index.ts', path.posix, '/work/app'],
+    ['index.ts', path.win32, String.raw`D:\work\app`],
+    ['./index.ts', path.win32, String.raw`D:\work\app`],
+    [String.raw`D:\work\app\index.ts`, path.win32, String.raw`D:\work\app`],
+    ['D:/work/app/index.ts', path.win32, 'D:/work/app'],
+  ])('refuses output %s with template', async (output, platform, root) => {
+    await expect(
+      parse({ input: 'openapi.yaml', output, template }, platform, root),
+    ).rejects.toThrow(sharedFile('output'))
+  })
+
+  // A directory takes an index.ts, and a split one writes its barrel there.
+  // ディレクトリには index.ts が補われ、split のディレクトリにはバレルが書き出される。
+  it.concurrent.each([{ output: '.' }, { output: '.', split: true }, { output: './index.ts' }])(
+    'refuses routes %o with template',
+    async (routes) => {
+      await expect(
+        parse({ input: 'openapi.yaml', routes, template }, path.posix, '/work/app'),
+      ).rejects.toThrow(sharedFile('routes.output'))
+    },
+  )
+
+  it.concurrent.each([
+    ['no template', { output: 'index.ts' }],
+    ['template.define', { output: 'index.ts', template: { define: true } }],
+    ['a nested index.ts', { output: 'src/index.ts', template }],
+    ['another file at the root', { output: 'routes.ts', template }],
+  ])('accepts %s', async (_, config) => {
+    const parsed = await parse({ input: 'openapi.yaml', ...config }, path.posix, '/work/app')
+    expect(parsed.output).toBe(config.output)
+  })
+})

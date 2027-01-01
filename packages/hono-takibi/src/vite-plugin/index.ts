@@ -71,7 +71,7 @@ async function parseConfigModule(root: string, loadedModule: unknown) {
           : {}),
       }
     : defaultExport
-  const result = await Effect.runPromise(Effect.result(parseConfig(fromRoot)))
+  const result = await Effect.runPromise(Effect.result(parseConfig(fromRoot, root)))
   return Result.mapError(result, (error) => error.message)
 }
 
@@ -274,7 +274,11 @@ function runAllGenerationTasks(config: Config) {
     const beforeSnapshot = yield* snapshotOutputs(outputPaths)
     // The same clean the CLI runs, so one config cannot leave two different directories
     // behind depending on which entry point produced it.
-    const splitDirectories = new Set(jobs.filter((job) => job.split).map((job) => job.output))
+    // Normalized, as the snapshot is: on Windows a config's outputs are written with `/`, and
+    // what `path.join` lists under them with `\`.
+    const splitDirectories = new Set(
+      jobs.filter((job) => job.split).map((job) => path.normalize(job.output)),
+    )
     yield* cleanSplitOutputs([...splitDirectories])
     // `Effect.result` per job keeps a failure from cancelling its siblings.
     const results = yield* withWriteOptions(
@@ -290,7 +294,7 @@ function runAllGenerationTasks(config: Config) {
     return {
       logs: results.map(({ job, result }) =>
         Result.isSuccess(result)
-          ? `✅ ${job.name}${job.split ? '(split)' : ''} -> ${job.output}`
+          ? `✅ ${job.name}${job.split ? '(split)' : ''} -> ${path.normalize(job.output)}`
           : `❌ ${job.name}: ${result.failure.message}`,
       ),
       // Only the direct .ts children were cleared before the jobs ran. Other files
