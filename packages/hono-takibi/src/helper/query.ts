@@ -7,7 +7,7 @@ import { emit } from '../emit/index.js'
 import { GenerateError } from '../error/index.js'
 import { hasNoContentResponse, isOpenAPIPaths, isOperationLike, isRecord } from '../guard/index.js'
 import type { OpenAPI, OpenAPIPaths } from '../openapi/index.js'
-import { capitalize, makeStringLiteral, toHonoPath } from '../utils/index.js'
+import { capitalize, makeStringLiteral } from '../utils/index.js'
 import { makeGroupClientName, operationTags } from './group.js'
 import type { Grouping } from './group.js'
 import { routeName, toIdentifierPascalCase } from './identifier.js'
@@ -131,23 +131,17 @@ function queryHookStem(
   return collides ? (`Get${stem}` as const) : stem
 }
 
-// The head every key shares: the first path segment, e.g. '/pet/findByStatus' → 'pet', then
-// the path. Both come from the document, and an OData path such as
-// `/messages/getDetails(address='{address}')` carries a `'`, so they are written as escaped
-// literals rather than between bare quotes.
-function makeKeyHead(honoPath: string) {
-  return `${makeStringLiteral(firstSegment(honoPath))},${makeStringLiteral(honoPath)}` as const
-}
-
+// Consume a complete template expression before looking for a path separator.
+// In `/{a/b}/c` the first segment is `{a/b}`. An unmatched brace stays literal.
 function firstSegment(route: string) {
-  return route.replace(/^\//u, '').split('/')[0] ?? ''
+  return /^\/?((?:\{[^{}]+\}|[^/])*)/u.exec(route)?.[1] ?? ''
 }
 
 // Mutations keep the method in their key — several methods share a path — and, like the query
 // side, expose the key through a getter so `useIsMutating` / `setMutationDefaults` callers do not
 // have to reach into the options factory for it.
-function makeMutationKeyGetterCode(keyGetterName: string, method: string, honoPath: string) {
-  return `export function ${keyGetterName}(){return[${makeKeyHead(honoPath)},'${method.toUpperCase()}']as const}`
+function makeMutationKeyGetterCode(keyGetterName: string, method: string, keyHead: string) {
+  return `export function ${keyGetterName}(){return[${keyHead},'${method.toUpperCase()}']as const}`
 }
 
 // Vue hooks take `args` as `MaybeRefOrGetter`, so the key has to follow it: a plain getter call
@@ -182,7 +176,7 @@ function makeQueryKeyGetterCode(
   keyGetterName: string,
   hasArgs: boolean,
   argsType: string,
-  honoPath: string,
+  keyHead: string,
   config: {
     readonly frameworkName: string
     readonly isVueQuery?: boolean
@@ -193,14 +187,14 @@ function makeQueryKeyGetterCode(
 ) {
   const methodKey = method === 'get' ? '' : `,'${method.toUpperCase()}'`
   if (!hasArgs) {
-    return `export function ${keyGetterName}(){return[${makeKeyHead(honoPath)}${methodKey}]as const}`
+    return `export function ${keyGetterName}(){return[${keyHead}${methodKey}]as const}`
   }
   if (config.isVueQuery === true) {
     const { declaration, value } = makeKeyArgs(excluded, 'toValue(args)')
-    return `export function ${keyGetterName}(args:MaybeRefOrGetter<${argsType}>){${declaration}return[${makeKeyHead(honoPath)}${methodKey},${value}]as const}`
+    return `export function ${keyGetterName}(args:MaybeRefOrGetter<${argsType}>){${declaration}return[${keyHead}${methodKey},${value}]as const}`
   }
   const { declaration, value } = makeKeyArgs(excluded, 'args')
-  return `export function ${keyGetterName}(args:${argsType}){${declaration}return[${makeKeyHead(honoPath)}${methodKey},${value}]as const}`
+  return `export function ${keyGetterName}(args:${argsType}){${declaration}return[${keyHead}${methodKey},${value}]as const}`
 }
 
 // Same as makeQueryKeyGetterCode with an 'infinite' segment after the path and before the args:
@@ -211,21 +205,21 @@ function makeInfiniteQueryKeyGetterCode(
   keyGetterName: string,
   hasArgs: boolean,
   argsType: string,
-  honoPath: string,
+  keyHead: string,
   config: { readonly frameworkName: string; readonly isVueQuery?: boolean },
   excluded: readonly KeyExcludedArg[] = [],
   method = 'get',
 ) {
   const methodKey = method === 'get' ? '' : `,'${method.toUpperCase()}'`
   if (!hasArgs) {
-    return `export function ${keyGetterName}(){return[${makeKeyHead(honoPath)}${methodKey},'infinite']as const}` as const
+    return `export function ${keyGetterName}(){return[${keyHead}${methodKey},'infinite']as const}` as const
   }
   if (config.isVueQuery === true) {
     const { declaration, value } = makeKeyArgs(excluded, 'toValue(args)')
-    return `export function ${keyGetterName}(args:MaybeRefOrGetter<${argsType}>){${declaration}return[${makeKeyHead(honoPath)}${methodKey},'infinite',${value}]as const}` as const
+    return `export function ${keyGetterName}(args:MaybeRefOrGetter<${argsType}>){${declaration}return[${keyHead}${methodKey},'infinite',${value}]as const}` as const
   }
   const { declaration, value } = makeKeyArgs(excluded, 'args')
-  return `export function ${keyGetterName}(args:${argsType}){${declaration}return[${makeKeyHead(honoPath)}${methodKey},'infinite',${value}]as const}` as const
+  return `export function ${keyGetterName}(args:${argsType}){${declaration}return[${keyHead}${methodKey},'infinite',${value}]as const}` as const
 }
 
 /**
@@ -802,23 +796,10 @@ function makeInfiniteQueryHookCode(
  * `routeName` numbers a path whose name is taken.
  */
 function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): readonly string[] {
-  // A getter is named after the first segment of the OpenAPI path and returns the head of the
-  // keys under it, the first segment of the Hono path (`/{tenant}/reports` → `:tenant`). The
-  // head is taken from the whole path, since a parameter may hold a `/` (`/{a/b}/c` → `:a`), and
-  // so one segment can open paths with different heads (`/{a` → `{a`).
-  const heads = new Map<string, Set<string>>()
-  for (const p of Object.keys(paths)) {
-    const prefix = firstSegment(p)
-    if (prefix === '') continue
-    heads.set(prefix, (heads.get(prefix) ?? new Set<string>()).add(firstSegment(toHonoPath(p))))
-  }
-  const pairs = [...heads.keys()]
-    .toSorted()
-    .flatMap((prefix) =>
-      [...(heads.get(prefix) ?? [])].toSorted().map((head) => [prefix, head] as const),
-    )
+  const prefixes = new Set(Object.keys(paths).map(firstSegment))
+  prefixes.delete('')
   const used = new Set(taken)
-  return pairs.map(([prefix, head]) => {
+  return [...prefixes].toSorted().map((prefix) => {
     const base = `get${toIdentifierPascalCase(prefix)}Key` as const
     let funcName: string = base
     let ordinal = 1
@@ -830,7 +811,7 @@ function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): re
     // The getter of a prefix key, `['prefix']`: one key for broad cache invalidation across all
     // methods and paths of a resource, `invalidateQueries({ queryKey: getTodosKey() })`.
     // https://tkdodo.eu/blog/effective-react-query-keys
-    return `export function ${funcName}(){return[${makeStringLiteral(head)}]as const}` as const
+    return `export function ${funcName}(){return[${makeStringLiteral(prefix)}]as const}` as const
   })
 }
 
@@ -1035,8 +1016,10 @@ function makeHookCode(
     `Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<${makeTypeAccess(clientName, method, pathStr, hasBasePath)}>>>>>` as const
   // parseResponse returns undefined for 204/205 No Content responses
   const hasNoContent = hasNoContentResponse(op)
-  // Convert {param} to :param for key path display
-  const honoPath = toHonoPath(pathStr)
+  // Keep the OpenAPI template in every key. Only the client access above uses Hono syntax.
+  // Both literals can contain quotes, e.g. `/messages/getDetails(address='{address}')`.
+  const keyHead =
+    `${makeStringLiteral(firstSegment(pathStr))},${makeStringLiteral(pathStr)}` as const
   // SWR: simpler pattern without options getter
   if (config.isSWR === true) {
     if (isQuery) {
@@ -1045,7 +1028,7 @@ function makeHookCode(
         keyGetterName,
         hasArgs,
         argsType,
-        honoPath,
+        keyHead,
         config,
         excludedArgs,
         method,
@@ -1082,7 +1065,7 @@ function makeHookCode(
             infiniteKeyGetterName,
             hasArgs,
             argsType,
-            honoPath,
+            keyHead,
             config,
             excludedArgs,
             method,
@@ -1119,7 +1102,7 @@ function makeHookCode(
     }
     // SWR mutation
     const mutationKeyGetterName = `get${methodName}Key` as const
-    const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, honoPath)
+    const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, keyHead)
     const hookCode = makeSWRMutationHookCode(
       hookName,
       `${mutationKeyGetterName}()` as const,
@@ -1159,7 +1142,7 @@ function makeHookCode(
       keyGetterName,
       hasArgs,
       argsType,
-      honoPath,
+      keyHead,
       config,
       excludedArgs,
       method,
@@ -1205,7 +1188,7 @@ function makeHookCode(
           infiniteKeyGetterName,
           hasArgs,
           argsType,
-          honoPath,
+          keyHead,
           config,
           excludedArgs,
           method,
@@ -1355,7 +1338,7 @@ function makeHookCode(
   // Mutation: emit factory + hook
   const optionsGetterName = `get${methodName}MutationOptions` as const
   const mutationKeyGetterName = `get${methodName}MutationKey` as const
-  const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, honoPath)
+  const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, keyHead)
   const optionsGetterCode = makeMutationOptionsGetterCode(
     optionsGetterName,
     mutationKeyGetterName,

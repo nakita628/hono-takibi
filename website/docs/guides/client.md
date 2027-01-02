@@ -200,16 +200,45 @@ const { mutate } = usePostUsers()
 
 Add `x-pagination: true` to a GET operation to get an infinite query hook.
 
-Every hook has a key factory, `getUsersQueryKey(args)` for TanStack Query and `getGetUsersKey(args)` for SWR, and the key is `['users', '/users/:id', args]`: the first segment of the path, the route, and the arguments. With TanStack Query, `invalidateQueries({ queryKey: ['users'] })` invalidates every query under `/users` and `['users', '/users/:id', { param: { id: '1' } }]` every query of one user, because TanStack Query matches a key by its prefix. A `header` or `cookie` argument is left out of the key: a credential says who asks, not what is asked for, and a persisted cache or the devtools would otherwise show the token.
+### Query keys
+
+SWR and all six TanStack Query adapters start each operation key with the first path segment and the full path from OpenAPI `paths`. You can copy the path from DevTools to find the operation in your spec. The generated fetcher still calls `client[':tenant'].reports.$get` for `GET /{tenant}/reports`.
+
+```ts
+const args = { param: { tenant: 'acme' } }
+
+getTenantKey() // ['{tenant}'] in either library
+
+// TanStack Query
+getTenantReportsQueryKey(args) // ['{tenant}', '/{tenant}/reports', args]
+
+// SWR
+getGetTenantReportsKey(args) // ['{tenant}', '/{tenant}/reports', args]
+```
+
+The arguments keep the reports for `acme` and `beta` in separate cache entries. The key omits `header` and `cookie` so credentials stay out of DevTools and persisted caches. Mutation keys and HTTP `QUERY` keys include the method after the path. An infinite query adds `'infinite'` before the arguments.
+
+TanStack Query matches keys by prefix. The first call invalidates every query under `/{tenant}`, including the reports for both tenants, and leaves `/users` alone. The second targets only the reports for `acme`.
+
+```ts
+await queryClient.invalidateQueries({ queryKey: getTenantKey() })
+
+const queryKey = getTenantReportsQueryKey(args)
+await queryClient.invalidateQueries({ queryKey })
+```
 
 ### SWR keys
 
-SWR matches a key exactly, so `mutate(['users'])` revalidates nothing: no query has that key. To revalidate every query under `/users`, pass a filter ([Mutate Multiple Items](https://swr.vercel.app/docs/mutation#mutate-multiple-items)):
+SWR matches an array key exactly. To revalidate mounted queries for all tenants, pass a [filter](https://swr.vercel.app/docs/mutation#mutate-multiple-items) to the cache's `mutate` function. This reaches both `acme` and `beta` and skips `/users`.
 
 ```ts
-import { mutate } from 'swr'
+import { useSWRConfig } from 'swr'
 
-mutate((key) => Array.isArray(key) && key[0] === getGetUsersKey()[0])
+function useRefreshTenantQueries() {
+  const { mutate } = useSWRConfig()
+  const [prefix] = getTenantKey()
+  return () => mutate((key) => Array.isArray(key) && key[0] === prefix)
+}
 ```
 
 A mutation hook has a key of its own, such as `['posts', '/posts', 'POST']`, which no query has. `useSWRMutation` revalidates that key after `trigger`, and writes `optimisticData` and `populateCache` to it, so with the generated key no query is revalidated. Pass the key of the query the mutation changes:
@@ -226,6 +255,14 @@ import { unstable_serialize } from 'swr/infinite'
 
 mutate(unstable_serialize((index) => [...getGetUsersInfiniteKey(args), index]))
 ```
+
+### Migrating hook keys
+
+**Breaking change.** Compared with 0.38.10, `/{tenant}/reports` changes both the prefix (`':tenant'` to `'{tenant}'`) and the path (`'/:tenant/reports'` to `'/{tenant}/reports'`). For `/users/{id}`, the prefix stays `['users']` but the full key changes from `['users', '/users/:id', args]` to `['users', '/users/{id}', args]`.
+
+1. Regenerate all hooks together, including any used for prefetching.
+2. Replace hard-coded keys with generated getters such as `getUsersIdQueryKey(args)` or `getGetUsersIdKey(args)`. Derive tuple types with `ReturnType<typeof getUsersIdQueryKey>` or `ReturnType<typeof getGetUsersIdKey>`.
+3. Version or clear affected persisted caches so old keys cannot be restored.
 
 ### A header that changes the response
 
