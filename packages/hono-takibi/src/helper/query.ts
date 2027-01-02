@@ -111,34 +111,14 @@ function libraryValueImports(config: {
   )
 }
 
-// The part of a query operation's hook names after the prefix and the variant (`Suspense`,
-// `Infinite`, `SuspenseInfinite`). A GET leaves its method out, unless a hook would then take
-// the name of a library import, or the path has no name: `GET /` would be the bare prefix, and
-// `use` and `inject` are exports of React and `@angular/core`. A numbered `GET /` is a number
-// alone, and keeps its method the same way (`useGet2`).
-function queryHookStem(
-  method: string,
-  pathFuncName: string,
-  config: Parameters<typeof libraryValueImports>[0] & { readonly hookPrefix: string },
-) {
-  const stem = capitalize(pathFuncName)
-  if (method !== 'get') return stem
-  if (/^\d*$/u.test(pathFuncName)) return `Get${stem}` as const
-  const reserved = libraryValueImports(config)
-  const collides = ['', 'Suspense', 'Infinite', 'SuspenseInfinite'].some((variant) =>
-    reserved.has(`${config.hookPrefix}${variant}${stem}`),
-  )
-  return collides ? (`Get${stem}` as const) : stem
-}
-
 // Consume a complete template expression before looking for a path separator.
 // In `/{a/b}/c` the first segment is `{a/b}`. An unmatched brace stays literal.
 function firstSegment(route: string) {
   return /^\/?((?:\{[^{}]+\}|[^/])*)/u.exec(route)?.[1] ?? ''
 }
 
-// Resolve both getters together. GET /users/infinite can take the infinite getter
-// of GET /users, even when the hooks themselves have distinct names.
+// A hook variant such as useGetUsersSuspense can collide with a path. Resolve the
+// key getters separately so adapters without that variant export the same keys.
 function operationKeyNames(
   methodName: string,
   suffix: 'Key' | 'QueryKey' | 'MutationKey',
@@ -150,7 +130,7 @@ function operationKeyNames(
     const keyGetterName = `get${stem}${suffix}` as const
     const infiniteKeyGetterName = `get${stem}Infinite${suffix}` as const
     if (taken.has(keyGetterName) || (hasInfinite && taken.has(infiniteKeyGetterName))) continue
-    return { stem, keyGetterName, infiniteKeyGetterName } as const
+    return { keyGetterName, infiniteKeyGetterName } as const
   }
 }
 
@@ -507,7 +487,7 @@ function makeSWRInfiniteHookCode(
   method = 'get',
 ) {
   const argsSig = hasArgs ? (`args:${argsType},` as const) : ('' as const)
-  // TError generic enables custom error types: useInfiniteUsers<APIError>(...)
+  // TError generic enables custom error types: useGetUsersInfinite<APIError>(...)
   const tErrorGeneric = `<TError=${errorType}>` as const
   const keyCall = hasArgs
     ? (`${infiniteKeyGetterName}(args)` as const)
@@ -578,7 +558,7 @@ function makeQueryHookCode(
 ) {
   const errorType = config.errorType ?? 'unknown'
   // TData first so callers can override `select`'s output type without naming TError:
-  //   useUsers<string[]>(args, { query: { select: (data) => data.map(u => u.name) } })
+  //   useGetUsers<string[]>(args, { query: { select: (data) => data.map(u => u.name) } })
   const generics = `<TData=${responseType},TError=${errorType}>` as const
   const useFactory = config.hasQueryOptionsHelper === true && config.isVueQuery !== true
   // Vue spells out TQueryKey (via its 5-parameter form): left at the `QueryKey` default, the
@@ -1012,17 +992,16 @@ function makeHookCode(
     (config.isSWR === true || (infiniteQueryFn !== '' && useInfiniteQueryOptionsType !== ''))
   const baseName = capitalize(routeName(method, pathStr, paths))
   const keySuffix = config.isSWR === true ? 'Key' : isQuery ? 'QueryKey' : 'MutationKey'
-  const { stem, keyGetterName, infiniteKeyGetterName } = operationKeyNames(
+  const { keyGetterName, infiniteKeyGetterName } = operationKeyNames(
     baseName,
     keySuffix,
     hasInfinite,
     taken,
   )
-  // SWR hooks follow the operation key name. TanStack hooks and options can collide
-  // independently because GET usually drops its method there.
-  const numbered = (name: string) => (ordinal === 1 ? name : (`${name}${ordinal}` as const))
-  const methodName = numbered(config.isSWR === true ? stem : baseName)
+  // Hooks and options keep the HTTP method, just like the RPC function.
+  const methodName = ordinal === 1 ? baseName : (`${baseName}${ordinal}` as const)
   const hookName = `${config.hookPrefix}${methodName}` as const
+  const infiniteHookName = `${hookName}Infinite` as const
   // The parts of the arguments the key leaves out, when the operation takes them.
   const params = [
     ...deps.toParameterLikes(item.parameters),
@@ -1094,7 +1073,6 @@ function makeHookCode(
             )
           : null
       // Infinite query support (only when x-pagination: true)
-      const infiniteHookName = `${config.hookPrefix}Infinite${methodName}` as const
       const infiniteHookCode = hasInfinite
         ? makeSWRInfiniteHookCode(
             infiniteHookName,
@@ -1144,16 +1122,7 @@ function makeHookCode(
   }
   // TanStack Query / Vue Query / Svelte Query
   if (isQuery) {
-    // GET /users yields useUsers and getUsersQueryOptions. HTTP QUERY keeps its
-    // method in useQueryUsers and getQueryUsersQueryOptions even on the same path.
-    const pathFuncName = numbered(routeName(method === 'get' ? '' : method, pathStr, paths))
-    // The hook names, unless one of them would be a name the file imports from the library
-    // (`GET /query` → `useQuery`, `useSuspenseQuery`): then all of them keep the method, the way
-    // mutation hooks do (`useGetQuery`, `useSuspenseGetQuery`). So do the hooks of `GET /`, whose
-    // path gives no name (`useGet`, `useSuspenseGet`).
-    const hookStem = queryHookStem(method, pathFuncName, config)
-    const queryHookName = `${config.hookPrefix}${hookStem}` as const
-    const optionsGetterName = `get${capitalize(pathFuncName)}QueryOptions`
+    const optionsGetterName = `get${methodName}QueryOptions` as const
     // TanStack Query treats a queryFn resolving undefined as failed; 204/205 queries return null.
     const queryResponseType = hasNoContent
       ? (`Exclude<${responseType},undefined>|null` as const)
@@ -1169,7 +1138,7 @@ function makeHookCode(
       hasNoContent,
     )
     const hookCode = makeQueryHookCode(
-      queryHookName,
+      hookName,
       keyGetterName,
       optionsGetterName,
       runtimeAccess,
@@ -1179,7 +1148,7 @@ function makeHookCode(
       config,
       hasNoContent,
     )
-    const infiniteOptionsGetterName = `get${capitalize(pathFuncName)}InfiniteQueryOptions` as const
+    const infiniteOptionsGetterName = `get${methodName}InfiniteQueryOptions` as const
     const infiniteOptionsGetterCode = hasInfinite
       ? makeInfiniteQueryOptionsGetterCode(
           infiniteOptionsGetterName,
@@ -1200,7 +1169,7 @@ function makeHookCode(
           hasNoContent,
         )
       : null
-    const suspenseHookName = `${config.hookPrefix}Suspense${hookStem}` as const
+    const suspenseHookName = `${hookName}Suspense` as const
     const suspenseHookCode =
       config.suspenseQueryFn !== undefined &&
       config.suspenseQueryFn !== '' &&
@@ -1235,7 +1204,6 @@ function makeHookCode(
             hasNoContent,
           )
         : null
-    const infiniteHookName = `${config.hookPrefix}Infinite${hookStem}` as const
     const infiniteHookCode = hasInfinite
       ? makeInfiniteQueryHookCode(
           infiniteHookName,
@@ -1266,7 +1234,7 @@ function makeHookCode(
           hasNoContent,
         )
       : null
-    const suspenseInfiniteHookName = `${config.hookPrefix}SuspenseInfinite${hookStem}` as const
+    const suspenseInfiniteHookName = `${suspenseHookName}Infinite` as const
     const suspenseInfiniteHookCode =
       hasInfinite &&
       config.suspenseInfiniteQueryFn !== undefined &&
@@ -1306,7 +1274,7 @@ function makeHookCode(
     const parts = [
       { name: keyGetterName, code: keyGetterCode },
       { name: optionsGetterName, code: optionsGetterCode },
-      { name: queryHookName, code: hookCode },
+      { name: hookName, code: hookCode },
       { name: suspenseHookName, code: suspenseHookCode },
       { name: infiniteKeyGetterName, code: infiniteKeyGetterCode },
       { name: infiniteOptionsGetterName, code: infiniteOptionsGetterCode },
@@ -1354,9 +1322,8 @@ function makeHookCode(
 /**
  * Generates the hooks of every operation, each under names no earlier operation declares.
  *
- * The first operation in document order keeps its names. For example, after POST /users,
- * GET /post/users may need usePostUsers2 and getPostUsers2QueryOptions. Its key getter
- * stays getGetPostUsersQueryKey because the POST getter is getPostUsersMutationKey.
+ * The first operation in document order keeps its names. For example, a paginated
+ * GET /users and GET /users/infinite can both declare useGetUsersInfinite.
  */
 function makeHookCodes(
   paths: OpenAPIPaths,
@@ -1387,7 +1354,8 @@ function makeHookCodes(
   clientOf: (path: string, tags: readonly string[] | undefined, method: string) => string,
   hasBasePath = false,
 ) {
-  const taken = new Set<string>()
+  // Even with a method prefix, QUERY / would otherwise shadow useQuery.
+  const taken = libraryValueImports(config)
   return Object.entries(paths)
     .filter((entry): entry is [string, { [k: string]: unknown }] => isRecord(entry[1]))
     .flatMap(([p, rawItem]) => {

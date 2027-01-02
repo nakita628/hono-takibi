@@ -56,7 +56,7 @@ Per-request options (`headers`, `init`, `fetch`) go in the last argument, everyw
 ```ts
 await client.users.$get(undefined, { headers: { Authorization: `Bearer ${token}` } })
 await getUsers({ headers: { Authorization: `Bearer ${token}` } }) // rpc
-useUsers({ options: { headers: { Authorization: `Bearer ${token}` } } }) // hooks
+useGetUsers({ options: { headers: { Authorization: `Bearer ${token}` } } }) // hooks
 ```
 
 ### Base URL
@@ -179,7 +179,7 @@ Per-request options, headers for example, are passed to each generated function 
 
 Supported: `swr`, `tanstack-query`, `preact-query`, `solid-query`, `vue-query`, `svelte-query`, `angular-query`.
 
-`angular-query` generates for `@tanstack/angular-query`, the stable package that replaces `@tanstack/angular-query-experimental`. Its hooks take no `{ injector }` argument: call them in an injection context, or wrap the call in `runInInjectionContext(injector, () => injectUsers())`.
+`angular-query` generates for `@tanstack/angular-query`, the stable package that replaces `@tanstack/angular-query-experimental`. Its hooks take no `{ injector }` argument: call them in an injection context, or wrap the call in `runInInjectionContext(injector, () => injectGetUsers())`.
 
 ```ts
 export default defineConfig({
@@ -194,11 +194,22 @@ export default defineConfig({
 ```
 
 ```ts
-const { data } = useUsersId({ param: { id: '1' } })
+const { data } = useGetUsersId({ param: { id: '1' } })
 const { mutate } = usePostUsers()
 ```
 
-Add `x-pagination: true` to a GET operation to get an infinite query hook.
+Hooks keep the HTTP method and path from the generated RPC function. React, Preact, Vue and SWR use the `use` prefix. Solid and Svelte use `create`, and Angular uses `inject`.
+
+| Operation                              | TanStack Query (React) | SWR                   |
+| -------------------------------------- | ---------------------- | --------------------- |
+| `GET /users`                           | `useGetUsers`          | `useGetUsers`         |
+| `GET /users/{id}`                      | `useGetUsersId`        | `useGetUsersId`       |
+| `POST /users`                          | `usePostUsers`         | `usePostUsers`        |
+| `GET /users` with `x-pagination: true` | `useGetUsersInfinite`  | `useGetUsersInfinite` |
+
+React and Preact also generate `useGetUsersSuspense` and, for paginated operations, `useGetUsersSuspenseInfinite`. SWR provides `useImmutableGetUsers` for immutable data.
+
+TanStack Query options follow the same operation name. For example, `useGetUsers` uses `getGetUsersQueryOptions` and `usePostUsers` uses `getPostUsersMutationOptions` in React.
 
 ### Query keys
 

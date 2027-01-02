@@ -286,7 +286,7 @@ export function getGetItemsInfiniteKey(args: InferRequestType<typeof client.item
   return ['items', '/items', 'infinite', args] as const
 }
 
-export function useInfiniteGetItems<TError = unknown>(
+export function useGetItemsInfinite<TError = unknown>(
   args: InferRequestType<typeof client.items.$get>,
   options: {
     swr?: SWRInfiniteConfiguration<
@@ -420,7 +420,7 @@ export function getGetUsersQueryKey() {
   return ['users', '/users'] as const
 }
 
-export function getUsersQueryOptions<
+export function getGetUsersQueryOptions<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
   TError = DefaultError,
 >(options?: ClientRequestOptions) {
@@ -439,7 +439,7 @@ export function getUsersQueryOptions<
   })
 }
 
-export function useUsers<
+export function useGetUsers<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
   TError = DefaultError,
 >(
@@ -459,12 +459,12 @@ export function useUsers<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getUsersQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetUsersQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseUsers<
+export function useGetUsersSuspense<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
   TError = DefaultError,
 >(
@@ -484,7 +484,7 @@ export function useSuspenseUsers<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getUsersQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetUsersQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
@@ -543,7 +543,7 @@ export function getGetUsersIdQueryKey(
   return ['users', '/users/{id}', keyArgs] as const
 }
 
-export function getUsersIdQueryOptions<
+export function getGetUsersIdQueryOptions<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<(typeof client.users)[':id']['$get']>>>>
   >,
@@ -566,7 +566,7 @@ export function getUsersIdQueryOptions<
   })
 }
 
-export function useUsersId<
+export function useGetUsersId<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<(typeof client.users)[':id']['$get']>>>>
   >,
@@ -593,12 +593,12 @@ export function useUsersId<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getUsersIdQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
+    { ...getGetUsersIdQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseUsersId<
+export function useGetUsersIdSuspense<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<(typeof client.users)[':id']['$get']>>>>
   >,
@@ -625,7 +625,7 @@ export function useSuspenseUsersId<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getUsersIdQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
+    { ...getGetUsersIdQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
     queryClient,
   )
 }
@@ -691,7 +691,7 @@ export function getGetItemsQueryKey(args: InferRequestType<typeof client.items.$
   return ['items', '/items', args] as const
 }
 
-export function getItemsQueryOptions<
+export function getGetItemsQueryOptions<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
   TError = DefaultError,
 >(args: InferRequestType<typeof client.items.$get>, options?: ClientRequestOptions) {
@@ -710,7 +710,7 @@ export function getItemsQueryOptions<
   })
 }
 
-export function useItems<
+export function useGetItems<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
   TError = DefaultError,
 >(
@@ -731,12 +731,12 @@ export function useItems<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getItemsQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
+    { ...getGetItemsQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseItems<
+export function useGetItemsSuspense<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
   TError = DefaultError,
 >(
@@ -757,7 +757,7 @@ export function useSuspenseItems<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getItemsQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
+    { ...getGetItemsQueryOptions<TData, TError>(args, clientOptions), ...queryOptions },
     queryClient,
   )
 }
@@ -766,7 +766,7 @@ export function getGetItemsInfiniteQueryKey(args: InferRequestType<typeof client
   return ['items', '/items', 'infinite', args] as const
 }
 
-export function getItemsInfiniteQueryOptions<
+export function getGetItemsInfiniteQueryOptions<
   TData = InfiniteData<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>
   >,
@@ -817,7 +817,7 @@ export function getItemsInfiniteQueryOptions<
   })
 }
 
-export function useInfiniteItems<
+export function useGetItemsInfinite<
   TData = InfiniteData<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>
   >,
@@ -860,14 +860,18 @@ export function useInfiniteItems<
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useInfiniteQuery(
     {
-      ...getItemsInfiniteQueryOptions<TData, TError, TPageParam>(args, pagination, clientOptions),
+      ...getGetItemsInfiniteQueryOptions<TData, TError, TPageParam>(
+        args,
+        pagination,
+        clientOptions,
+      ),
       ...queryOptions,
     },
     queryClient,
   )
 }
 
-export function useSuspenseInfiniteItems<
+export function useGetItemsSuspenseInfinite<
   TData = InfiniteData<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>
   >,
@@ -910,7 +914,11 @@ export function useSuspenseInfiniteItems<
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseInfiniteQuery(
     {
-      ...getItemsInfiniteQueryOptions<TData, TError, TPageParam>(args, pagination, clientOptions),
+      ...getGetItemsInfiniteQueryOptions<TData, TError, TPageParam>(
+        args,
+        pagination,
+        clientOptions,
+      ),
       ...queryOptions,
     },
     queryClient,
@@ -921,7 +929,7 @@ export function getGetSlowQueryKey() {
   return ['slow', '/slow'] as const
 }
 
-export function getSlowQueryOptions<
+export function getGetSlowQueryOptions<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.slow.$get>>>>>,
   TError = DefaultError,
 >(options?: ClientRequestOptions) {
@@ -940,7 +948,7 @@ export function getSlowQueryOptions<
   })
 }
 
-export function useSlow<
+export function useGetSlow<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.slow.$get>>>>>,
   TError = DefaultError,
 >(
@@ -960,12 +968,12 @@ export function useSlow<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getSlowQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetSlowQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseSlow<
+export function useGetSlowSuspense<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.slow.$get>>>>>,
   TError = DefaultError,
 >(
@@ -985,7 +993,7 @@ export function useSuspenseSlow<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getSlowQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetSlowQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }

@@ -7,11 +7,11 @@ import type { InferRequestType, parseResponse } from 'hono/client'
 import { ref } from 'vue'
 
 import {
+  getGetItemsInfiniteQueryOptions,
   getGetItemsQueryKey,
-  getItemsInfiniteQueryOptions,
-  useInfiniteItems,
+  useGetItemsInfinite,
+  useGetUsers,
   usePostUsers,
-  useUsers,
 } from '../__generated__/vue-query/hooks'
 import type { client } from '../__generated__/vue-query/src/client'
 import { assertType } from './assert'
@@ -21,18 +21,18 @@ import type { Equal, HasKey, IsAssignable, NotAny } from './assert'
  * The options slot of the plain query hook, as the caller sees it.
  * 呼び出し側から見た、通常のクエリフックのオプション用スロット。
  */
-type QuerySlot = NonNullable<NonNullable<Parameters<typeof useUsers>[0]>['query']>
+type QuerySlot = NonNullable<NonNullable<Parameters<typeof useGetUsers>[0]>['query']>
 /**
  * The options slot of the infinite hook, as the caller sees it.
  * 呼び出し側から見た、無限クエリフックのオプション用スロット。
  */
-type InfiniteSlot = Parameters<typeof useInfiniteItems>[2]['query']
+type InfiniteSlot = Parameters<typeof useGetItemsInfinite>[2]['query']
 
 type ApiError = { readonly code: number }
 type Rollback = { readonly prev: readonly string[] }
 
 export function assertions() {
-  const query = useUsers<{ id: string; name: string }[], ApiError>()
+  const query = useGetUsers<{ id: string; name: string }[], ApiError>()
   assertType<NotAny<typeof query.data>>(true)
   assertType<NotAny<typeof query.error>>(true)
 
@@ -60,13 +60,13 @@ export function assertions() {
 // `options.query` がこれらを要求してはならない。ライブラリの型では `queryKey` が必須であり、
 // そのままでは、フックに上書きされるだけのキーを呼び出し側が渡す必要があった。
 export function queryOptionsAssertions() {
-  const disabled = useUsers({ query: { enabled: false } })
+  const disabled = useGetUsers({ query: { enabled: false } })
 
   // `select` binds TData through the slot — the usage documented in helper/query.ts.
   // `select` は、スロットを通じて TData を決定する。
   // helper/query.ts に記載されている使い方である。
-  const names = useUsers<string[]>({ query: { select: (data) => data.map((u) => u.name) } })
-  const selected = useUsers({ query: { select: (users) => users.length } })
+  const names = useGetUsers<string[]>({ query: { select: (data) => data.map((u) => u.name) } })
+  const selected = useGetUsers({ query: { select: (users) => users.length } })
   assertType<Equal<(typeof selected.data)['value'], number | undefined>>(true)
 
   // The options stay typed: a right-typed value is accepted, a wrong-typed one is not.
@@ -84,7 +84,7 @@ export function queryOptionsAssertions() {
   // Vue には infiniteQueryOptions ヘルパーがない。そのため、
   // ページパラメータ用の関数は `options.query` に含めて渡し、そこでは必須のままとなる。
   // フックが用意するのは、キーとクエリ関数だけである。
-  const infinite = useInfiniteItems(
+  const infinite = useGetItemsInfinite(
     { query: { page: '0' } },
     {
       getRequestArgs: (args, pageParam) => ({
@@ -144,7 +144,7 @@ export function infiniteAssertions() {
   // `data` is the pages container, not a single page, helper or not.
   // ヘルパーの有無にかかわらず、`data` は単一のページではなく、
   // ページ全体を保持するコンテナである。
-  const infinite = useInfiniteItems(
+  const infinite = useGetItemsInfinite(
     { query: { page: '0' } },
     { getRequestArgs: (args, page) => ({ query: { ...args.query, page: String(page) } }) },
     { query: { initialPageParam: 0, getNextPageParam: (last: ItemsPage) => last.nextPage } },
@@ -163,7 +163,7 @@ export function infiniteAssertions() {
   // それでもファクトリは `useInfiniteQuery` にスプレッドできなければならないため、
   // queryFn のコンテキストは広い型のままにしている。
   const composed = useInfiniteQuery({
-    ...getItemsInfiniteQueryOptions(ref({ query: { page: '0' } }), {
+    ...getGetItemsInfiniteQueryOptions(ref({ query: { page: '0' } }), {
       getRequestArgs: (args, page) => ({ query: { ...args.query, page: String(page) } }),
     }),
     initialPageParam: 0,
@@ -181,8 +181,8 @@ export function infiniteAssertions() {
 // フレームワーク固有の末尾の引数もそのまま渡すため、
 // 呼び出し側は別のクライアントやインジェクションコンテキストを指定できる。
 export function tailAssertions() {
-  const query = useUsers()
+  const query = useGetUsers()
   assertType<Equal<typeof query.error.value, Error | null>>(true)
-  assertType<Equal<Parameters<typeof useUsers>[1], QueryClient | undefined>>(true)
+  assertType<Equal<Parameters<typeof useGetUsers>[1], QueryClient | undefined>>(true)
   return { query }
 }

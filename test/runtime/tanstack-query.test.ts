@@ -21,13 +21,13 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   getDeleteUsersIdMutationOptions,
   getGetItemsInfiniteQueryKey,
-  getItemsInfiniteQueryOptions,
-  getItemsQueryOptions,
+  getGetItemsInfiniteQueryOptions,
+  getGetItemsQueryOptions,
+  getGetSlowQueryOptions,
+  getGetUsersIdQueryOptions,
+  getGetUsersQueryOptions,
   getPostUsersMutationOptions,
-  getSlowQueryOptions,
-  getUsersIdQueryOptions,
   getUsersKey,
-  getUsersQueryOptions,
 } from '../__generated__/tanstack-query/query'
 import { fetchOf } from '../hosts/fetch'
 import { abortLog, app as host, requestLog } from '../hosts/users-app'
@@ -64,7 +64,7 @@ describe('generated queryOptions', () => {
   // クエリは JSON ボディで resolve する。
   it('queryFn resolves with parsed data on 200', async () => {
     const queryClient = makeClient()
-    expect(await queryClient.query(getUsersQueryOptions())).toStrictEqual([
+    expect(await queryClient.query(getGetUsersQueryOptions())).toStrictEqual([
       { id: '1', name: 'Alice' },
       { id: '2', name: 'Bob' },
     ])
@@ -77,7 +77,7 @@ describe('generated queryOptions', () => {
   // このエラーが見える。
   it('queryFn rejects with DetailedError on 404 and the error reaches the cache', async () => {
     const queryClient = makeClient()
-    const opts = getUsersIdQueryOptions({ param: { id: '999' }, header: {} })
+    const opts = getGetUsersIdQueryOptions({ param: { id: '999' }, header: {} })
     const captured = await queryClient.query(opts).then(
       () => null,
       (error: unknown) => error,
@@ -99,9 +99,9 @@ describe('query key behavior (asserted through effects, not shapes)', () => {
   // 一覧と単一ユーザーの両方が無効化され、/items は影響を受けない。
   it('invalidating the resource prefix key invalidates every query under it, and nothing else', async () => {
     const queryClient = makeClient()
-    const listOpts = getUsersQueryOptions()
-    const singleOpts = getUsersIdQueryOptions({ param: { id: '1' }, header: {} })
-    const itemsOpts = getItemsQueryOptions({ query: { page: '0' } })
+    const listOpts = getGetUsersQueryOptions()
+    const singleOpts = getGetUsersIdQueryOptions({ param: { id: '1' }, header: {} })
+    const itemsOpts = getGetItemsQueryOptions({ query: { page: '0' } })
     await queryClient.query(listOpts)
     await queryClient.query(singleOpts)
     await queryClient.query(itemsOpts)
@@ -120,10 +120,10 @@ describe('query key behavior (asserted through effects, not shapes)', () => {
   it('a header-only difference hits the same cache entry', async () => {
     const queryClient = makeClient()
     await queryClient.query(
-      getUsersIdQueryOptions({ param: { id: '1' }, header: { 'x-trace': 'a' } }),
+      getGetUsersIdQueryOptions({ param: { id: '1' }, header: { 'x-trace': 'a' } }),
     )
     await queryClient.query(
-      getUsersIdQueryOptions({ param: { id: '1' }, header: { 'x-trace': 'b' } }),
+      getGetUsersIdQueryOptions({ param: { id: '1' }, header: { 'x-trace': 'b' } }),
     )
     expect(queryClient.getQueryCache().getAll()).toHaveLength(1)
   })
@@ -133,8 +133,8 @@ describe('query key behavior (asserted through effects, not shapes)', () => {
   // それぞれが自身のデータを保持する。
   it('a path-param difference creates distinct cache entries with their own data', async () => {
     const queryClient = makeClient()
-    const first = getUsersIdQueryOptions({ param: { id: '1' }, header: {} })
-    const second = getUsersIdQueryOptions({ param: { id: '2' }, header: {} })
+    const first = getGetUsersIdQueryOptions({ param: { id: '1' }, header: {} })
+    const second = getGetUsersIdQueryOptions({ param: { id: '2' }, header: {} })
     await queryClient.query(first)
     await queryClient.query(second)
     expect(queryClient.getQueryCache().getAll()).toHaveLength(2)
@@ -150,9 +150,9 @@ describe('query key behavior (asserted through effects, not shapes)', () => {
   // 無限クエリのプレフィックスは無限クエリにのみ一致する。
   it('infinite and non-infinite queries for the same endpoint are cached independently', async () => {
     const queryClient = makeClient()
-    await queryClient.query(getItemsQueryOptions({ query: { page: '0' } }))
+    await queryClient.query(getGetItemsQueryOptions({ query: { page: '0' } }))
     await queryClient.infiniteQuery(
-      getItemsInfiniteQueryOptions(
+      getGetItemsInfiniteQueryOptions(
         { query: { page: '0' } },
         {
           initialPageParam: 0,
@@ -176,7 +176,7 @@ describe('query key behavior (asserted through effects, not shapes)', () => {
     const cache = queryClient.getQueryCache()
     expect(cache.findAll({ queryKey: ['items', '/items', 'infinite'] })).toHaveLength(1)
     expect(
-      cache.findAll({ queryKey: getItemsQueryOptions({ query: { page: '0' } }).queryKey }),
+      cache.findAll({ queryKey: getGetItemsQueryOptions({ query: { page: '0' } }).queryKey }),
     ).toHaveLength(1)
   })
 })
@@ -192,7 +192,7 @@ describe('generated infiniteQueryOptions', () => {
   it('pages accumulate through getNextPageParam and getRequestArgs', async () => {
     const queryClient = makeClient()
     const data = await queryClient.infiniteQuery({
-      ...getItemsInfiniteQueryOptions(
+      ...getGetItemsInfiniteQueryOptions(
         { query: { page: '0' } },
         {
           initialPageParam: 0,
@@ -219,7 +219,7 @@ describe('generated infiniteQueryOptions', () => {
     const queryClient = makeClient()
     const seen: number[][] = []
     await queryClient.infiniteQuery({
-      ...getItemsInfiniteQueryOptions(
+      ...getGetItemsInfiniteQueryOptions(
         { query: { page: '0' } },
         {
           initialPageParam: 0,
@@ -323,7 +323,7 @@ describe('fetch cancellation', () => {
   // リクエストが中断されたかどうかを記録しているホスト側で、true が観測される。
   it('queryFn forwards the abort signal to the underlying request', async () => {
     const queryClient = makeClient()
-    const opts = getSlowQueryOptions()
+    const opts = getGetSlowQueryOptions()
     const pending = (async (): Promise<unknown> => {
       try {
         await queryClient.query(opts)

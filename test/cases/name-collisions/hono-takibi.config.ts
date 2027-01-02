@@ -4,7 +4,7 @@ import { defineConfig } from 'hono-takibi'
 // of a library import (`GET /query`), a path parameter inside a segment (`v{version}`,
 // `{section}.{format}`), a JSON string validated by a `contentSchema`, and key getters whose
 // names would collide (`GET /` next to `/get` or `/get-query`, `/_alias` next to `/{alias}`),
-// and operations whose hooks would share a name (`GET /post/users` next to `POST /users`).
+// and a path named like a pagination hook (`GET /users/infinite` next to `GET /users`).
 export default defineConfig({
   input: '../../specs/name-collisions.yaml',
   output: '../../__generated__/name-collisions/src/routes.ts',

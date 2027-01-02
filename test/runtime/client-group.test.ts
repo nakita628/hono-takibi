@@ -207,7 +207,7 @@ export function getGetSchemaQueryKey() {
   return ['schema', '/schema'] as const
 }
 
-export function getSchemaQueryOptions<
+export function getGetSchemaQueryOptions<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof schemaClient.schema.$get>>>>
   >,
@@ -228,7 +228,7 @@ export function getSchemaQueryOptions<
   })
 }
 
-export function useSchema<
+export function useGetSchema<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof schemaClient.schema.$get>>>>
   >,
@@ -252,12 +252,12 @@ export function useSchema<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getSchemaQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetSchemaQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseSchema<
+export function useGetSchemaSuspense<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof schemaClient.schema.$get>>>>
   >,
@@ -281,7 +281,7 @@ export function useSuspenseSchema<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getSchemaQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetSchemaQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
@@ -290,7 +290,7 @@ export function getGetDbCountsQueryKey() {
   return ['db', '/db/counts'] as const
 }
 
-export function getDbCountsQueryOptions<
+export function getGetDbCountsQueryOptions<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof dbClient.db.counts.$get>>>>
   >,
@@ -311,7 +311,7 @@ export function getDbCountsQueryOptions<
   })
 }
 
-export function useDbCounts<
+export function useGetDbCounts<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof dbClient.db.counts.$get>>>>
   >,
@@ -335,12 +335,12 @@ export function useDbCounts<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getDbCountsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetDbCountsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseDbCounts<
+export function useGetDbCountsSuspense<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof dbClient.db.counts.$get>>>>
   >,
@@ -364,7 +364,7 @@ export function useSuspenseDbCounts<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getDbCountsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetDbCountsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
@@ -373,7 +373,7 @@ export function getGetClientQueryKey() {
   return ['client', '/client'] as const
 }
 
-export function getClientQueryOptions<
+export function getGetClientQueryOptions<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof clientClient.client.$get>>>>
   >,
@@ -394,7 +394,7 @@ export function getClientQueryOptions<
   })
 }
 
-export function useClient<
+export function useGetClient<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof clientClient.client.$get>>>>
   >,
@@ -418,12 +418,12 @@ export function useClient<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getClientQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetClientQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseClient<
+export function useGetClientSuspense<
   TData = Awaited<
     ReturnType<typeof parseResponse<Awaited<ReturnType<typeof clientClient.client.$get>>>>
   >,
@@ -447,7 +447,7 @@ export function useSuspenseClient<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getClientQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetClientQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }

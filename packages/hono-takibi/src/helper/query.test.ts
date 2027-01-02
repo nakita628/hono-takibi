@@ -383,8 +383,8 @@ describe('Query Hook Generation Shared Module', () => {
     })
   })
 
-  // #596, #829: a hook collision depends on the adapter. The key getters keep the
-  // HTTP method and only need a number if another key getter takes the same name.
+  // #596, #829: keeping the method distinguishes POST /users from GET /post/users.
+  // A path ending in /infinite or /suspense can still match a hook variant.
   describe('makeQueryHooks - names shared between operations', () => {
     const testDir = 'test-query-hooks-operation-names'
     const ok = { responses: { '200': { description: 'ok' } } }
@@ -395,6 +395,7 @@ describe('Query Hook Generation Shared Module', () => {
         '/users': { get: { 'x-pagination': true, ...ok }, post: ok },
         '/post/users': { get: ok },
         '/suspense/users': { get: ok },
+        '/users/suspense': { get: ok },
         '/users/infinite': { get: { 'x-pagination': true, ...ok } },
       },
     } as OpenAPI
@@ -428,6 +429,7 @@ describe('Query Hook Generation Shared Module', () => {
           `getPostUsers${mutation} → ['users', '/users', 'POST']`,
           `getGetPostUsers${query} → ['post', '/post/users']`,
           `getGetSuspenseUsers${query} → ['suspense', '/suspense/users']`,
+          `getGetUsersSuspense${query} → ['users', '/users/suspense']`,
           `getGetUsersInfinite2${query} → ['users', '/users/infinite']`,
           `getGetUsersInfinite2Infinite${query} → ['users', '/users/infinite', 'infinite']`,
         ])
@@ -435,7 +437,7 @@ describe('Query Hook Generation Shared Module', () => {
     )
 
     it.each(hookLibraries)(
-      '%s numbers both getters when the infinite key is already taken',
+      '%s numbers the paginated hooks and getters when /users/infinite comes first',
       async (library) => {
         const output = `${testDir}/hooks.ts`
         const spec = {
@@ -451,7 +453,32 @@ describe('Query Hook Generation Shared Module', () => {
         )
         const query = library === 'swr' ? 'Key' : 'QueryKey'
         const mutation = library === 'swr' ? 'Key' : 'MutationKey'
-        expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
+        const code = fs.readFileSync(output, 'utf8')
+        const prefix =
+          library === 'angular-query'
+            ? 'inject'
+            : library === 'solid-query' || library === 'svelte-query'
+              ? 'create'
+              : 'use'
+        const suspense = library === 'tanstack-query' || library === 'preact-query'
+        const swr = library === 'swr'
+        expect(
+          declaredFunctions(code).filter((name) => name?.startsWith(prefix) === true),
+        ).toStrictEqual([
+          `${prefix}GetUsersInfinite`,
+          ...(suspense ? ['useGetUsersInfiniteSuspense'] : []),
+          ...(swr ? ['useImmutableGetUsersInfinite'] : []),
+          `${prefix}GetPostUsers`,
+          ...(suspense ? ['useGetPostUsersSuspense'] : []),
+          ...(swr ? ['useImmutableGetPostUsers'] : []),
+          `${prefix}GetUsers2`,
+          ...(suspense ? ['useGetUsers2Suspense'] : []),
+          ...(swr ? ['useImmutableGetUsers2'] : []),
+          `${prefix}GetUsers2Infinite`,
+          ...(suspense ? ['useGetUsers2SuspenseInfinite'] : []),
+          `${prefix}PostUsers`,
+        ])
+        expect(keyGetters(code)).toStrictEqual([
           "getPostKey → ['post']",
           "getUsersKey → ['users']",
           `getGetUsersInfinite${query} → ['users', '/users/infinite']`,
@@ -462,6 +489,24 @@ describe('Query Hook Generation Shared Module', () => {
         ])
       },
     )
+
+    it('keeps the imported useQuery available for QUERY /', async () => {
+      const output = `${testDir}/hooks.ts`
+      const spec = {
+        openapi: '3.2.0',
+        info: { title: 'Root', version: '1.0.0' },
+        paths: { '/': { query: ok } },
+      } as OpenAPI
+      await Effect.runPromise(
+        Effect.provide(hooks(spec, output, './client', 'tanstack-query'), NodeFileSystem.layer),
+      )
+      expect(declaredFunctions(fs.readFileSync(output, 'utf8'))).toStrictEqual([
+        'getQueryQueryKey',
+        'getQuery2QueryOptions',
+        'useQuery2',
+        'useQuery2Suspense',
+      ])
+    })
 
     it('numbers TanStack hooks and options independently of the key getters', async () => {
       const output = `${testDir}/hooks.ts`
@@ -482,34 +527,38 @@ describe('Query Hook Generation Shared Module', () => {
         'getSuspenseKey',
         'getUsersKey',
         'getGetUsersQueryKey',
-        'getUsersQueryOptions',
-        'useUsers',
-        'useSuspenseUsers',
+        'getGetUsersQueryOptions',
+        'useGetUsers',
+        'useGetUsersSuspense',
         'getGetUsersInfiniteQueryKey',
-        'getUsersInfiniteQueryOptions',
-        'useInfiniteUsers',
+        'getGetUsersInfiniteQueryOptions',
+        'useGetUsersInfinite',
         'getPostUsersMutationKey',
         'getPostUsersMutationOptions',
         'usePostUsers',
         'getGetPostUsersQueryKey',
-        'getPostUsers2QueryOptions',
-        'usePostUsers2',
-        'useSuspensePostUsers2',
+        'getGetPostUsersQueryOptions',
+        'useGetPostUsers',
+        'useGetPostUsersSuspense',
         'getGetSuspenseUsersQueryKey',
-        'getSuspenseUsers2QueryOptions',
-        'useSuspenseUsers2',
-        'useSuspenseSuspenseUsers2',
+        'getGetSuspenseUsersQueryOptions',
+        'useGetSuspenseUsers',
+        'useGetSuspenseUsersSuspense',
+        'getGetUsersSuspenseQueryKey',
+        'getGetUsersSuspense2QueryOptions',
+        'useGetUsersSuspense2',
+        'useGetUsersSuspense2Suspense',
         'getGetUsersInfinite2QueryKey',
-        'getUsersInfinite2QueryOptions',
-        'useUsersInfinite2',
-        'useSuspenseUsersInfinite2',
+        'getGetUsersInfinite2QueryOptions',
+        'useGetUsersInfinite2',
+        'useGetUsersInfinite2Suspense',
         'getGetUsersInfinite2InfiniteQueryKey',
-        'getUsersInfinite2InfiniteQueryOptions',
-        'useInfiniteUsersInfinite2',
+        'getGetUsersInfinite2InfiniteQueryOptions',
+        'useGetUsersInfinite2Infinite',
       ])
     })
 
-    it('for SWR, whose names all keep the method, numbers the path that reads as an infinite key', async () => {
+    it('numbers only the path matching the SWR infinite hook and key', async () => {
       const output = `${testDir}/hooks.ts`
       await Effect.runPromise(
         Effect.provide(
@@ -531,17 +580,19 @@ describe('Query Hook Generation Shared Module', () => {
         'getGetUsersKey',
         'useGetUsers',
         'getGetUsersInfiniteKey',
-        'useInfiniteGetUsers',
+        'useGetUsersInfinite',
         'getPostUsersKey',
         'usePostUsers',
         'getGetPostUsersKey',
         'useGetPostUsers',
         'getGetSuspenseUsersKey',
         'useGetSuspenseUsers',
+        'getGetUsersSuspenseKey',
+        'useGetUsersSuspense',
         'getGetUsersInfinite2Key',
         'useGetUsersInfinite2',
         'getGetUsersInfinite2InfiniteKey',
-        'useInfiniteGetUsersInfinite2',
+        'useGetUsersInfinite2Infinite',
       ])
     })
   })
@@ -618,7 +669,7 @@ export function getGetStarredRepoQueryKey(
   return ['starred', '/starred/{repo}', args] as const
 }
 
-export function getStarredRepoQueryOptions<
+export function getGetStarredRepoQueryOptions<
   TData = Exclude<
     Awaited<
       ReturnType<
@@ -656,7 +707,7 @@ export function getStarredRepoQueryOptions<
   })
 }
 
-export function useStarredRepo<
+export function useGetStarredRepo<
   TData = Exclude<
     Awaited<
       ReturnType<
@@ -690,7 +741,7 @@ export function useStarredRepo<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery({
-    ...getStarredRepoQueryOptions<TData, TError>(args, clientOptions),
+    ...getGetStarredRepoQueryOptions<TData, TError>(args, clientOptions),
     ...queryOptions,
   })
 }
@@ -752,7 +803,7 @@ export function getGetResetQueryKey() {
   return ['reset', '/reset'] as const
 }
 
-export function getResetQueryOptions<
+export function getGetResetQueryOptions<
   TData = Exclude<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
     undefined
@@ -779,7 +830,7 @@ export function getResetQueryOptions<
   })
 }
 
-export function useReset<
+export function useGetReset<
   TData = Exclude<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
     undefined
@@ -801,7 +852,7 @@ export function useReset<
   options?: ClientRequestOptions
 }) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
-  return useQuery({ ...getResetQueryOptions<TData, TError>(clientOptions), ...queryOptions })
+  return useQuery({ ...getGetResetQueryOptions<TData, TError>(clientOptions), ...queryOptions })
 }
 `)
   })
@@ -847,7 +898,7 @@ export function getGetStarredRepoQueryKey(
   return ['starred', '/starred/{repo}', toValue(args)] as const
 }
 
-export function getStarredRepoQueryOptions(
+export function getGetStarredRepoQueryOptions(
   args: MaybeRefOrGetter<InferRequestType<(typeof client.starred)[':repo']['$get']>>,
   options?: ClientRequestOptions,
 ) {
@@ -866,7 +917,7 @@ export function getStarredRepoQueryOptions(
   })
 }
 
-export function useStarredRepo<
+export function useGetStarredRepo<
   TData = Exclude<
     Awaited<
       ReturnType<
@@ -984,7 +1035,7 @@ export function getGetResetQueryKey() {
   return ['reset', '/reset'] as const
 }
 
-export function getResetQueryOptions(options?: ClientRequestOptions) {
+export function getGetResetQueryOptions(options?: ClientRequestOptions) {
   return queryOptions({
     queryKey: getGetResetQueryKey(),
     async queryFn({ signal }) {
@@ -997,7 +1048,7 @@ export function getResetQueryOptions(options?: ClientRequestOptions) {
   })
 }
 
-export function useReset<
+export function useGetReset<
   TData = Exclude<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
     undefined
@@ -1090,10 +1141,10 @@ describe('204 alongside a 200 JSON body on a paginated GET', () => {
 
   // Calls both infinite hooks the way a caller does: `allPages` is the array of pages
   // TanStack passes, `({ id: string } | null)[]` once a 204 page resolves to null.
-  const consumer = `import { useInfinitePages, useSuspenseInfinitePages } from './query'
+  const consumer = `import { useGetPagesInfinite, useGetPagesSuspenseInfinite } from './query'
 
 export function regular() {
-  return useInfinitePages(
+  return useGetPagesInfinite(
     { query: { page: 0 } },
     {
       initialPageParam: 0,
@@ -1107,7 +1158,7 @@ export function regular() {
 }
 
 export function suspense() {
-  return useSuspenseInfinitePages(
+  return useGetPagesSuspenseInfinite(
     { query: { page: 0 } },
     {
       initialPageParam: 0,

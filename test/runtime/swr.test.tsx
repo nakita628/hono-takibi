@@ -24,9 +24,9 @@ import {
   getGetItemsInfiniteKey,
   getGetUsersIdKey,
   useDeleteUsersId,
+  useGetItemsInfinite,
   useGetUsers,
   useGetUsersId,
-  useInfiniteGetItems,
   usePostUsers,
 } from '../__generated__/swr/hooks'
 import { fetchOf } from '../hosts/fetch'
@@ -289,7 +289,7 @@ describe('generated useSWRInfinite hooks', () => {
   it('the key loader appends the page index and getRequestArgs receives it', async () => {
     const { result } = renderHook(
       () =>
-        useInfiniteGetItems(
+        useGetItemsInfinite(
           { query: { page: '0' } },
           {
             pagination: {
@@ -321,7 +321,7 @@ describe('generated useSWRInfinite hooks', () => {
     const before = requestLog.length
     const { result } = renderHook(
       () =>
-        useInfiniteGetItems(
+        useGetItemsInfinite(
           { query: { page: '0' } },
           {
             swr: { enabled: false },
@@ -371,7 +371,7 @@ describe('generated useSWRInfinite hooks (custom key loader)', () => {
   it('a custom swrKey loader may return null to stop paging', async () => {
     const { result } = renderHook(
       () =>
-        useInfiniteGetItems(
+        useGetItemsInfinite(
           { query: { page: '0' } },
           {
             swr: {

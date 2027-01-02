@@ -105,9 +105,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Event'
-  # #596, #829: usePostUsers and useSuspenseUsers collide with hooks of /users.
-  # Only /users/infinite needs a numbered key getter, because its name is already
-  # taken by the infinite key getter of the paginated GET /users.
+  # #596, #829: GET /post/users and GET /suspense/users keep the method.
+  # GET /users/infinite still needs a number because the paginated GET /users
+  # already declares useGetUsersInfinite and its key getter.
   /users:
     get:
       x-pagination: true

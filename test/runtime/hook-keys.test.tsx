@@ -38,9 +38,9 @@ it('TanStack Query invalidates both mounted reports through the OpenAPI prefix',
   const requests = serveReports()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const { result } = renderHook(() => [
-    query.useTenantReports(acme, undefined, client).data,
-    query.useTenantReports(beta, undefined, client).data,
-    query.useUsers(undefined, client).data,
+    query.useGetTenantReports(acme, undefined, client).data,
+    query.useGetTenantReports(beta, undefined, client).data,
+    query.useGetUsers(undefined, client).data,
   ])
   await waitFor(() => {
     expect(result.current).toStrictEqual(['acme', 'beta', ['Alice']])

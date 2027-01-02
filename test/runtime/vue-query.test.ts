@@ -18,8 +18,8 @@ import { createApp, effectScope, nextTick, ref } from 'vue'
 import {
   getGetUsersIdQueryKey,
   getPostUsersMutationKey,
+  useGetUsersId,
   usePostUsers,
-  useUsersId,
 } from '../__generated__/vue-query/hooks'
 import { fetchOf } from '../hosts/fetch'
 import { app as host, requestLog } from '../hosts/users-app'
@@ -79,7 +79,7 @@ describe('generated useQuery hooks (vue)', () => {
   // 通常のオブジェクトだけでなく Ref も受け取れる。
   it('re-keys and refetches when a Ref argument changes', async () => {
     const args = ref({ param: { id: '1' }, header: {} })
-    const { queryClient, result: query, dispose } = withApp(() => useUsersId(args))
+    const { queryClient, result: query, dispose } = withApp(() => useGetUsersId(args))
     await settle()
     expect(query.data.value).toStrictEqual({ id: '1', name: 'Alice' })
 
@@ -116,7 +116,7 @@ describe('generated useQuery hooks (vue) with an explicit client', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const scope = effectScope()
     const query = scope.run(() =>
-      useUsersId({ param: { id: '1' }, header: {} }, undefined, queryClient),
+      useGetUsersId({ param: { id: '1' }, header: {} }, undefined, queryClient),
     )
     await settle()
     expect(query?.data.value).toStrictEqual({ id: '1', name: 'Alice' })
