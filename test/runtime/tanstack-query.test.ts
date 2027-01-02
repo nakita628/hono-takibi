@@ -27,7 +27,7 @@ import {
   getGetUsersIdQueryOptions,
   getGetUsersQueryOptions,
   getPostUsersMutationOptions,
-  getUsersKey,
+  getUsersKeyPrefix,
 } from '../__generated__/tanstack-query/query'
 import { fetchOf } from '../hosts/fetch'
 import { abortLog, app as host, requestLog } from '../hosts/users-app'
@@ -93,11 +93,11 @@ describe('generated queryOptions', () => {
 // Query keys, asserted through their effect on the cache.
 // クエリキー。キャッシュへの作用を通して検証する。
 describe('query key behavior (asserted through effects, not shapes)', () => {
-  // getUsersKey() is the prefix of every key under /users. Invalidating it marks the list and
+  // getUsersKeyPrefix() is the prefix of every key under /users. Invalidating it marks the list and
   // the single user, and leaves /items alone.
-  // getUsersKey() は /users 配下のすべてのキーのプレフィックスである。これを無効化すると、
+  // getUsersKeyPrefix() は /users 配下のすべてのキーのプレフィックスである。これを無効化すると、
   // 一覧と単一ユーザーの両方が無効化され、/items は影響を受けない。
-  it('invalidating the resource prefix key invalidates every query under it, and nothing else', async () => {
+  it('invalidating the resource key prefix invalidates every query under it, and nothing else', async () => {
     const queryClient = makeClient()
     const listOpts = getGetUsersQueryOptions()
     const singleOpts = getGetUsersIdQueryOptions({ param: { id: '1' }, header: {} })
@@ -106,7 +106,7 @@ describe('query key behavior (asserted through effects, not shapes)', () => {
     await queryClient.query(singleOpts)
     await queryClient.query(itemsOpts)
 
-    await queryClient.invalidateQueries({ queryKey: getUsersKey(), refetchType: 'none' })
+    await queryClient.invalidateQueries({ queryKey: getUsersKeyPrefix(), refetchType: 'none' })
 
     expect(queryClient.getQueryState(listOpts.queryKey)?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(singleOpts.queryKey)?.isInvalidated).toBe(true)

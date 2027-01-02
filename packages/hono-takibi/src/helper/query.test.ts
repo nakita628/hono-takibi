@@ -60,9 +60,9 @@ const minimalPostOpenAPI = {
 // The key getters that take no args, as `name → [key]`: every prefix getter and the
 // getters of the operations without parameters.
 function keyGetters(code: string) {
-  return [...code.matchAll(/export function (get\w*Key\d*)\(\)\s*\{\s*return \[([^\]]*)\]/gu)].map(
-    (match) => `${match[1]} → [${match[2]}]`,
-  )
+  return [
+    ...code.matchAll(/export function (get\w*Key(?:Prefix)?\d*)\(\)\s*\{\s*return \[([^\]]*)\]/gu),
+  ].map((match) => `${match[1]} → [${match[2]}]`)
 }
 
 // The first two elements shared by an operation's keys, in document order.
@@ -210,9 +210,8 @@ describe('Query Hook Generation Shared Module', () => {
     })
   })
 
-  // #536: the prefix getters (`get<Prefix>Key`) and the operations' key getters share the
-  // `get…Key` names. The operations keep theirs; a prefix getter whose name is taken is
-  // numbered, so the hooks file declares each name once.
+  // #536: /get and /get-query have the same prefix names in every library,
+  // even when GET / generates getGetKey or getGetQueryKey.
   describe('makeQueryHooks - key getter names', () => {
     const testDir = 'test-query-hooks-key-names'
     const collidingOpenAPI = {
@@ -242,7 +241,7 @@ describe('Query Hook Generation Shared Module', () => {
     })
 
     it.each(hookLibraries)(
-      '%s numbers prefixes that collide with operations or other prefixes',
+      '%s keeps key prefixes distinct from operation keys and numbers duplicate prefixes',
       async (library) => {
         const output = `${testDir}/hooks.ts`
         await Effect.runPromise(
@@ -253,11 +252,11 @@ describe('Query Hook Generation Shared Module', () => {
         )
         const suffix = library === 'swr' ? 'Key' : 'QueryKey'
         expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
-          "getAliasKey → ['_alias']",
-          library === 'swr' ? "getGetKey2 → ['get']" : "getGetKey → ['get']",
-          library === 'swr' ? "getGetQueryKey → ['get-query']" : "getGetQueryKey2 → ['get-query']",
-          "getQueryKey → ['query']",
-          "getAliasKey2 → ['{alias}']",
+          "getAliasKeyPrefix → ['_alias']",
+          "getGetKeyPrefix → ['get']",
+          "getGetQueryKeyPrefix → ['get-query']",
+          "getQueryKeyPrefix → ['query']",
+          "getAliasKeyPrefix2 → ['{alias}']",
           `getGet${suffix} → ['', '/']`,
           `getGetGetAst${suffix} → ['get', '/get/ast']`,
           `getGetGetQueryAst${suffix} → ['get-query', '/get-query/ast']`,
@@ -270,7 +269,7 @@ describe('Query Hook Generation Shared Module', () => {
 
   // #771, #828: a prefix getter and the operations under it share the first segment
   // of the original OpenAPI path, including every template expression.
-  describe('makeQueryHooks - prefix key values', () => {
+  describe('makeQueryHooks - key prefix values', () => {
     const testDir = 'test-query-hooks-prefix-values'
     const openAPI = {
       openapi: '3.1.0' as const,
@@ -327,10 +326,10 @@ describe('Query Hook Generation Shared Module', () => {
         )
         const code = fs.readFileSync(output, 'utf8')
         expect(keyGetters(code)).toStrictEqual([
-          "getUsersKey → ['users']",
-          "getVVersionKey → ['v{version}']",
-          "getSectionFormatKey → ['{section}.{format}']",
-          "getTenantKey → ['{tenant}']",
+          "getUsersKeyPrefix → ['users']",
+          "getVVersionKeyPrefix → ['v{version}']",
+          "getSectionFormatKeyPrefix → ['{section}.{format}']",
+          "getTenantKeyPrefix → ['{tenant}']",
         ])
         expect(operationKeyHeads(code)).toStrictEqual([
           ['{tenant}', '/{tenant}/reports'],
@@ -370,9 +369,9 @@ describe('Query Hook Generation Shared Module', () => {
       )
       const code = fs.readFileSync(output, 'utf8')
       expect(keyGetters(code)).toStrictEqual([
-        "getAKey → ['{a']",
-        "getABKey → ['{a/b}']",
-        "getADKey → ['{a/d}']",
+        "getAKeyPrefix → ['{a']",
+        "getABKeyPrefix → ['{a/b}']",
+        "getADKeyPrefix → ['{a/d}']",
         "getGetAQueryKey → ['{a', '/{a']",
       ])
       expect(operationKeyHeads(code)).toStrictEqual([
@@ -421,9 +420,9 @@ describe('Query Hook Generation Shared Module', () => {
         const query = library === 'swr' ? 'Key' : 'QueryKey'
         const mutation = library === 'swr' ? 'Key' : 'MutationKey'
         expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
-          "getPostKey → ['post']",
-          "getSuspenseKey → ['suspense']",
-          "getUsersKey → ['users']",
+          "getPostKeyPrefix → ['post']",
+          "getSuspenseKeyPrefix → ['suspense']",
+          "getUsersKeyPrefix → ['users']",
           `getGetUsers${query} → ['users', '/users']`,
           `getGetUsersInfinite${query} → ['users', '/users', 'infinite']`,
           `getPostUsers${mutation} → ['users', '/users', 'POST']`,
@@ -479,8 +478,8 @@ describe('Query Hook Generation Shared Module', () => {
           `${prefix}PostUsers`,
         ])
         expect(keyGetters(code)).toStrictEqual([
-          "getPostKey → ['post']",
-          "getUsersKey → ['users']",
+          "getPostKeyPrefix → ['post']",
+          "getUsersKeyPrefix → ['users']",
           `getGetUsersInfinite${query} → ['users', '/users/infinite']`,
           `getGetPostUsers${query} → ['post', '/post/users']`,
           `getGetUsers2${query} → ['users', '/users']`,
@@ -523,9 +522,9 @@ describe('Query Hook Generation Shared Module', () => {
         ),
       )
       expect(declaredFunctions(fs.readFileSync(output, 'utf8'))).toStrictEqual([
-        'getPostKey',
-        'getSuspenseKey',
-        'getUsersKey',
+        'getPostKeyPrefix',
+        'getSuspenseKeyPrefix',
+        'getUsersKeyPrefix',
         'getGetUsersQueryKey',
         'getGetUsersQueryOptions',
         'useGetUsers',
@@ -574,9 +573,9 @@ describe('Query Hook Generation Shared Module', () => {
         ),
       )
       expect(declaredFunctions(fs.readFileSync(output, 'utf8'))).toStrictEqual([
-        'getPostKey',
-        'getSuspenseKey',
-        'getUsersKey',
+        'getPostKeyPrefix',
+        'getSuspenseKeyPrefix',
+        'getUsersKeyPrefix',
         'getGetUsersKey',
         'useGetUsers',
         'getGetUsersInfiniteKey',
@@ -655,11 +654,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './client'
 
-export function getResetKey() {
+export function getResetKeyPrefix() {
   return ['reset'] as const
 }
 
-export function getStarredKey() {
+export function getStarredKeyPrefix() {
   return ['starred'] as const
 }
 
@@ -884,11 +883,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './client'
 
-export function getResetKey() {
+export function getResetKeyPrefix() {
   return ['reset'] as const
 }
 
-export function getStarredKey() {
+export function getStarredKeyPrefix() {
   return ['starred'] as const
 }
 

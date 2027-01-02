@@ -2,8 +2,8 @@ import { defineConfig } from 'hono-takibi'
 
 // Names the generators derive that must still type-check: a GET hook that would take the name
 // of a library import (`GET /query`), a path parameter inside a segment (`v{version}`,
-// `{section}.{format}`), a JSON string validated by a `contentSchema`, and key getters whose
-// names would collide (`GET /` next to `/get` or `/get-query`, `/_alias` next to `/{alias}`),
+// `{section}.{format}`), a JSON string validated by a `contentSchema`, key prefixes that
+// could overlap with operation names or each other (`/get`, `/get-query`, `/_alias`, `/{alias}`),
 // and a path named like a pagination hook (`GET /users/infinite` next to `GET /users`).
 export default defineConfig({
   input: '../../specs/name-collisions.yaml',

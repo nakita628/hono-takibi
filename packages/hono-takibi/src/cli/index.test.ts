@@ -1239,7 +1239,7 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './lib'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
@@ -1305,7 +1305,7 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '@packages/client'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 

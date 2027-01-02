@@ -30,8 +30,8 @@ paths:
       responses:
         '200':
           description: ok
-  # #536, #829: GET / takes getGetKey in SWR and getGetQueryKey in TanStack Query.
-  # The colliding prefix getter takes the next number in each library.
+  # #536, #829: getGetKeyPrefix and getGetQueryKeyPrefix stay distinct from
+  # the GET / key in both SWR (getGetKey) and TanStack Query (getGetQueryKey).
   /get:
     get:
       responses:
@@ -43,7 +43,7 @@ paths:
         '200':
           description: ok
   # #536: `_alias` and `{alias}` both read as `Alias`, so both prefixes would name
-  # `getAliasKey`.
+  # `getAliasKeyPrefix`.
   /_alias:
     get:
       responses:

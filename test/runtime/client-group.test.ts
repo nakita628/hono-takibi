@@ -191,15 +191,15 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { schemaClient, dbClient, clientClient } from '../client'
 
-export function getClientKey() {
+export function getClientKeyPrefix() {
   return ['client'] as const
 }
 
-export function getDbKey() {
+export function getDbKeyPrefix() {
   return ['db'] as const
 }
 
-export function getSchemaKey() {
+export function getSchemaKeyPrefix() {
   return ['schema'] as const
 }
 

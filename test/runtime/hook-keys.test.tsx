@@ -51,7 +51,7 @@ it('TanStack Query invalidates both mounted reports through the OpenAPI prefix',
     acme,
   ])
   requests.length = 0
-  await act(() => client.invalidateQueries({ queryKey: query.getTenantKey() }))
+  await act(() => client.invalidateQueries({ queryKey: query.getTenantKeyPrefix() }))
   expect(requests.sort()).toStrictEqual(['/acme/reports', '/beta/reports'])
   expect(result.current).toStrictEqual(['acme', 'beta', ['Alice']])
 })
@@ -78,9 +78,8 @@ it('SWR revalidates both mounted reports through the OpenAPI prefix', async () =
   })
   expect(swr.getGetTenantReportsKey(acme)).toStrictEqual(['{tenant}', '/{tenant}/reports', acme])
   requests.length = 0
-  await act(() =>
-    result.current.mutate((key) => Array.isArray(key) && key[0] === swr.getTenantKey()[0]),
-  )
+  const [prefix] = swr.getTenantKeyPrefix()
+  await act(() => result.current.mutate((key) => Array.isArray(key) && key[0] === prefix))
   expect(requests.sort()).toStrictEqual(['/acme/reports', '/beta/reports'])
   expect(result.current.data).toStrictEqual(['acme', 'beta', ['Alice']])
 })

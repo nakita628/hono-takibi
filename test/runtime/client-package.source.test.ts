@@ -44,15 +44,15 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './lib'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
-export function getSlowKey() {
+export function getSlowKeyPrefix() {
   return ['slow'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -404,15 +404,15 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '@fixtures/client-package-client'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
-export function getSlowKey() {
+export function getSlowKeyPrefix() {
   return ['slow'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 

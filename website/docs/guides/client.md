@@ -213,10 +213,13 @@ TanStack Query options follow the same operation name. For example, `useGetUsers
 
 ### Query keys
 
-In `getGetUsersQueryKey()`, the first `get` means “return the key” and the second `Get` identifies the HTTP method. All six TanStack Query adapters use `QueryKey` for reads and `MutationKey` for mutations. SWR uses `Key` for both. In either library, `getUsersKey()` returns the resource prefix `['users']`.
+In `getGetUsersQueryKey()`, the first `get` means “return the key” and the second `Get` identifies the HTTP method. All six TanStack Query adapters use `QueryKey` for reads and `MutationKey` for mutations. SWR uses `Key` for both.
+
+In both clients, `getUsersKeyPrefix()` returns `['users']`. The keys for the user list, individual users and infinite lists all start with this prefix.
 
 | Target                                 | TanStack Query                  | SWR                        |
 | -------------------------------------- | ------------------------------- | -------------------------- |
+| Key prefix for `/users`                | `getUsersKeyPrefix()`           | `getUsersKeyPrefix()`      |
 | `GET /users`                           | `getGetUsersQueryKey()`         | `getGetUsersKey()`         |
 | `GET /users` with `x-pagination: true` | `getGetUsersInfiniteQueryKey()` | `getGetUsersInfiniteKey()` |
 | `QUERY /users` with a request body     | `getQueryUsersQueryKey(args)`   | `getQueryUsersKey(args)`   |
@@ -227,7 +230,7 @@ Each operation key starts with the first path segment and the full path from Ope
 ```ts
 const args = { param: { tenant: 'acme' } }
 
-getTenantKey() // ['{tenant}'] in either library
+getTenantKeyPrefix() // ['{tenant}'] in either library
 
 // TanStack Query
 getGetTenantReportsQueryKey(args) // ['{tenant}', '/{tenant}/reports', args]
@@ -241,7 +244,7 @@ The arguments keep the reports for `acme` and `beta` in separate cache entries. 
 TanStack Query matches keys by prefix. The first call invalidates every query under `/{tenant}`, including the reports for both tenants, and leaves `/users` alone. The second targets only the reports for `acme`.
 
 ```ts
-await queryClient.invalidateQueries({ queryKey: getTenantKey() })
+await queryClient.invalidateQueries({ queryKey: getTenantKeyPrefix() })
 
 const queryKey = getGetTenantReportsQueryKey(args)
 await queryClient.invalidateQueries({ queryKey })
@@ -256,7 +259,7 @@ import { useSWRConfig } from 'swr'
 
 function useRefreshTenantQueries() {
   const { mutate } = useSWRConfig()
-  const [prefix] = getTenantKey()
+  const [prefix] = getTenantKeyPrefix()
   return () => mutate((key) => Array.isArray(key) && key[0] === prefix)
 }
 ```

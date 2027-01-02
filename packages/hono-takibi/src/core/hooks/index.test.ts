@@ -71,11 +71,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -329,7 +329,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { authClient } from '../api'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -464,7 +464,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPingKey() {
+export function getPingKeyPrefix() {
   return ['ping'] as const
 }
 
@@ -618,7 +618,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoXKey() {
+export function getHonoXKeyPrefix() {
   return ['hono-x'] as const
 }
 
@@ -770,7 +770,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -989,7 +989,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
@@ -1118,7 +1118,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -1242,7 +1242,7 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
@@ -1342,7 +1342,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -1569,11 +1569,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -2138,7 +2138,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { authClient } from '../api'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -2436,7 +2436,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPingKey() {
+export function getPingKeyPrefix() {
   return ['ping'] as const
 }
 
@@ -2759,7 +2759,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoXKey() {
+export function getHonoXKeyPrefix() {
   return ['hono-x'] as const
 }
 
@@ -3072,7 +3072,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -3489,7 +3489,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -3792,7 +3792,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -4193,11 +4193,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -4758,7 +4758,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -5068,11 +5068,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -5404,11 +5404,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -5783,7 +5783,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { authClient } from '../api'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -5974,7 +5974,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPingKey() {
+export function getPingKeyPrefix() {
   return ['ping'] as const
 }
 
@@ -6197,7 +6197,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoXKey() {
+export function getHonoXKeyPrefix() {
   return ['hono-x'] as const
 }
 
@@ -6399,7 +6399,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -6711,7 +6711,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -6874,7 +6874,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -7113,7 +7113,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPetsKey() {
+export function getPetsKeyPrefix() {
   return ['pets'] as const
 }
 
@@ -7675,7 +7675,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { authClient } from '../api'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -7890,7 +7890,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPingKey() {
+export function getPingKeyPrefix() {
   return ['ping'] as const
 }
 
@@ -8135,7 +8135,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoXKey() {
+export function getHonoXKeyPrefix() {
   return ['hono-x'] as const
 }
 
@@ -8363,7 +8363,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -8679,7 +8679,7 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -8906,11 +8906,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -9195,7 +9195,7 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getHonoKey() {
+export function getHonoKeyPrefix() {
   return ['hono'] as const
 }
 
@@ -9312,11 +9312,11 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { __rootClient, booksClient, v2PublicClient } from './client'
 
-export function getBooksKey() {
+export function getBooksKeyPrefix() {
   return ['books'] as const
 }
 
-export function getV2PublicKey() {
+export function getV2PublicKeyPrefix() {
   return ['v2-public'] as const
 }
 
@@ -9661,11 +9661,11 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { __rootClient, libraryClient, booksClient, v2PublicClient } from './client'
 
-export function getBooksKey() {
+export function getBooksKeyPrefix() {
   return ['books'] as const
 }
 
-export function getV2PublicKey() {
+export function getV2PublicKeyPrefix() {
   return ['v2-public'] as const
 }
 
@@ -10025,15 +10025,15 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { schemaClient, dbClient, clientClient } from './client'
 
-export function getClientKey() {
+export function getClientKeyPrefix() {
   return ['client'] as const
 }
 
-export function getDbKey() {
+export function getDbKeyPrefix() {
   return ['db'] as const
 }
 
-export function getSchemaKey() {
+export function getSchemaKeyPrefix() {
   return ['schema'] as const
 }
 
@@ -10357,11 +10357,11 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { booksClient, itemsClient } from './client'
 
-export function getBooksKey() {
+export function getBooksKeyPrefix() {
   return ['books'] as const
 }
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
@@ -10549,11 +10549,11 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './client'
 
-export function getBooksKey() {
+export function getBooksKeyPrefix() {
   return ['books'] as const
 }
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
@@ -10733,11 +10733,11 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { __rootClient, booksClient, v2PublicClient } from './client'
 
-export function getBooksKey() {
+export function getBooksKeyPrefix() {
   return ['books'] as const
 }
 
-export function getV2PublicKey() {
+export function getV2PublicKeyPrefix() {
   return ['v2-public'] as const
 }
 
@@ -11341,11 +11341,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -11693,11 +11693,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -11867,11 +11867,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
@@ -12120,9 +12120,9 @@ describe('hooks: GET paths that match library imports', () => {
     [
       'tanstack-query',
       [
-        'getMutationKey',
-        'getQueryKey',
-        'getUsersKey',
+        'getMutationKeyPrefix',
+        'getQueryKeyPrefix',
+        'getUsersKeyPrefix',
         'getGetQueryQueryKey',
         'getGetQueryQueryOptions',
         'useGetQuery',
@@ -12144,9 +12144,9 @@ describe('hooks: GET paths that match library imports', () => {
     [
       'vue-query',
       [
-        'getMutationKey',
-        'getQueryKey',
-        'getUsersKey',
+        'getMutationKeyPrefix',
+        'getQueryKeyPrefix',
+        'getUsersKeyPrefix',
         'getGetQueryQueryKey',
         'getGetQueryQueryOptions',
         'useGetQuery',
@@ -12164,9 +12164,9 @@ describe('hooks: GET paths that match library imports', () => {
     [
       'solid-query',
       [
-        'getMutationKey',
-        'getQueryKey',
-        'getUsersKey',
+        'getMutationKeyPrefix',
+        'getQueryKeyPrefix',
+        'getUsersKeyPrefix',
         'getGetQueryQueryKey',
         'getGetQueryQueryOptions',
         'createGetQuery',
@@ -12184,9 +12184,9 @@ describe('hooks: GET paths that match library imports', () => {
     [
       'angular-query',
       [
-        'getMutationKey',
-        'getQueryKey',
-        'getUsersKey',
+        'getMutationKeyPrefix',
+        'getQueryKeyPrefix',
+        'getUsersKeyPrefix',
         'getGetQueryQueryKey',
         'getGetQueryQueryOptions',
         'injectGetQuery',
@@ -12235,7 +12235,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'tanstack-query',
       [
-        'getUsersKey',
+        'getUsersKeyPrefix',
         'getGetQueryKey',
         'getGetQueryOptions',
         'useGet',
@@ -12253,7 +12253,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'preact-query',
       [
-        'getUsersKey',
+        'getUsersKeyPrefix',
         'getGetQueryKey',
         'getGetQueryOptions',
         'useGet',
@@ -12271,7 +12271,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'vue-query',
       [
-        'getUsersKey',
+        'getUsersKeyPrefix',
         'getGetQueryKey',
         'getGetQueryOptions',
         'useGet',
@@ -12286,7 +12286,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'solid-query',
       [
-        'getUsersKey',
+        'getUsersKeyPrefix',
         'getGetQueryKey',
         'getGetQueryOptions',
         'createGet',
@@ -12301,7 +12301,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'svelte-query',
       [
-        'getUsersKey',
+        'getUsersKeyPrefix',
         'getGetQueryKey',
         'getGetQueryOptions',
         'createGet',
@@ -12316,7 +12316,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'angular-query',
       [
-        'getUsersKey',
+        'getUsersKeyPrefix',
         'getGetQueryKey',
         'getGetQueryOptions',
         'injectGet',
@@ -12331,7 +12331,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'swr',
       [
-        'getUsersKey',
+        'getUsersKeyPrefix',
         'getGetKey',
         'useGet',
         'useImmutableGet',
@@ -12355,7 +12355,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'tanstack-query',
       [
-        'getGetKey',
+        'getGetKeyPrefix',
         'getGetGetQueryKey',
         'getGetGetQueryOptions',
         'useGetGet',
@@ -12369,7 +12369,7 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'angular-query',
       [
-        'getGetKey',
+        'getGetKeyPrefix',
         'getGetGetQueryKey',
         'getGetGetQueryOptions',
         'injectGetGet',
@@ -12427,11 +12427,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPackagesIdIdKey() {
+export function getPackagesIdIdKeyPrefix() {
   return ["Packages(Id='{id}')"] as const
 }
 
-export function getMessagesKey() {
+export function getMessagesKeyPrefix() {
   return ['messages'] as const
 }
 
@@ -12740,11 +12740,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPackagesIdIdKey() {
+export function getPackagesIdIdKeyPrefix() {
   return ["Packages(Id='{id}')"] as const
 }
 
-export function getMessagesKey() {
+export function getMessagesKeyPrefix() {
   return ['messages'] as const
 }
 
@@ -13319,11 +13319,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPackagesIdIdKey() {
+export function getPackagesIdIdKeyPrefix() {
   return ["Packages(Id='{id}')"] as const
 }
 
-export function getMessagesKey() {
+export function getMessagesKeyPrefix() {
   return ['messages'] as const
 }
 
@@ -13894,11 +13894,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPackagesIdIdKey() {
+export function getPackagesIdIdKeyPrefix() {
   return ["Packages(Id='{id}')"] as const
 }
 
-export function getMessagesKey() {
+export function getMessagesKeyPrefix() {
   return ['messages'] as const
 }
 
@@ -14316,11 +14316,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPackagesIdIdKey() {
+export function getPackagesIdIdKeyPrefix() {
   return ["Packages(Id='{id}')"] as const
 }
 
-export function getMessagesKey() {
+export function getMessagesKeyPrefix() {
   return ['messages'] as const
 }
 
@@ -14721,11 +14721,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPackagesIdIdKey() {
+export function getPackagesIdIdKeyPrefix() {
   return ["Packages(Id='{id}')"] as const
 }
 
-export function getMessagesKey() {
+export function getMessagesKeyPrefix() {
   return ['messages'] as const
 }
 
@@ -15137,11 +15137,11 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '../client'
 
-export function getPackagesIdIdKey() {
+export function getPackagesIdIdKeyPrefix() {
   return ["Packages(Id='{id}')"] as const
 }
 
-export function getMessagesKey() {
+export function getMessagesKeyPrefix() {
   return ['messages'] as const
 }
 
@@ -15535,7 +15535,7 @@ export function injectGetPackagesIdId<
         Effect.provide(hooks(openapi, out, '../client', kind), NodeFileSystem.layer),
       )
       const code = fs.readFileSync(out, 'utf8')
-      // The prefix key, the query key (no args), the mutation key, and — after the args are
+      // The key prefix, the query key (no args), the mutation key, and — after the args are
       // destructured or passed — the query and infinite keys write the path as a string.
       expect(code).toBe(expected)
     } finally {

@@ -776,21 +776,17 @@ function makeInfiniteQueryHookCode(
 }
 
 /**
- * Extracts unique prefixes from OpenAPI paths and generates prefix key functions.
- *
- * GET / takes the name of the /get prefix in SWR (`getGetKey`) and the /get-query
- * prefix in TanStack Query (`getGetQueryKey`). Two prefixes can also read as the
- * same word, e.g. `/_alias` and `/{alias}` both give `getAliasKey`.
- * The operations keep their names, which every hook calls; a prefix getter whose name is
- * taken, by an operation or by an earlier prefix, is numbered (`getAliasKey2`), as
- * `routeName` numbers a path whose name is taken.
+ * Generate one key prefix per distinct first path segment. The KeyPrefix suffix
+ * separates these helpers from operation keys, even for GET / and the path /get.
+ * Segments that normalize to the same identifier still need a number. For example,
+ * /_alias and /{alias} produce getAliasKeyPrefix and getAliasKeyPrefix2.
  */
-function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): readonly string[] {
+function makeKeyPrefixCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): readonly string[] {
   const prefixes = new Set(Object.keys(paths).map(firstSegment))
   prefixes.delete('')
   const used = new Set(taken)
   return [...prefixes].toSorted().map((prefix) => {
-    const base = `get${toIdentifierPascalCase(prefix)}Key` as const
+    const base = `get${toIdentifierPascalCase(prefix)}KeyPrefix` as const
     let funcName: string = base
     let ordinal = 1
     while (used.has(funcName)) {
@@ -798,8 +794,7 @@ function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): re
       funcName = `${base}${ordinal}`
     }
     used.add(funcName)
-    // The getter of a prefix key, `['prefix']`: one key for broad cache invalidation across all
-    // methods and paths of a resource, `invalidateQueries({ queryKey: getTodosKey() })`.
+    // For /todos and /todos/{id}, getTodosKeyPrefix() returns ['todos'].
     // https://tkdodo.eu/blog/effective-react-query-keys
     return `export function ${funcName}(){return[${makeStringLiteral(prefix)}]as const}` as const
   })
@@ -1605,12 +1600,12 @@ export function makeQueryHooks(
       basePath !== undefined && basePath !== '/',
     )
     const clientNames = [...new Set(hookCodes.map(({ client }) => client))]
-    const prefixKeyCodes = makePrefixKeyCodes(
+    const keyPrefixCodes = makeKeyPrefixCodes(
       pathsMaybe,
       new Set(hookCodes.flatMap(({ names }) => names)),
     )
     const hasAnyArgs = hookCodes.some(({ hasArgs }) => hasArgs)
-    const prefixBody = prefixKeyCodes.join('\n\n')
+    const prefixBody = keyPrefixCodes.join('\n\n')
     const hookBody = hookCodes.map(({ code }) => code).join('\n\n')
     const body = prefixBody + (prefixBody && hookBody ? '\n\n' : '') + hookBody
     const hasQuery = hookCodes.some(({ isQuery }) => isQuery)
