@@ -4,9 +4,9 @@
 import type { injectQuery } from '@tanstack/angular-query'
 
 import {
-  injectInfiniteItems,
+  injectGetItemsInfinite,
+  injectGetUsers,
   injectPostUsers,
-  injectUsers,
 } from '../__generated__/angular-query/hooks'
 import { assertType } from './assert'
 import type { Equal, HasKey, IsAssignable, NotAny } from './assert'
@@ -15,13 +15,13 @@ import type { Equal, HasKey, IsAssignable, NotAny } from './assert'
  * The options slot of the plain query hook, as the caller sees it.
  * 呼び出し側から見た、通常のクエリフックのオプション用スロット。
  */
-type QuerySlot = NonNullable<ReturnType<NonNullable<Parameters<typeof injectUsers>[0]>>['query']>
+type QuerySlot = NonNullable<ReturnType<NonNullable<Parameters<typeof injectGetUsers>[0]>>['query']>
 
 type ApiError = { readonly code: number }
 type Rollback = { readonly prev: readonly string[] }
 
 export function assertions() {
-  const query = injectUsers<{ id: string; name: string }[], ApiError>()
+  const query = injectGetUsers<{ id: string; name: string }[], ApiError>()
   assertType<NotAny<typeof query.data>>(true)
   assertType<NotAny<typeof query.error>>(true)
 
@@ -49,15 +49,15 @@ export function assertions() {
 // `options.query` がこれらを要求してはならない。ライブラリの型では `queryKey` が必須であり、
 // そのままでは、フックに上書きされるだけのキーを呼び出し側が渡す必要があった。
 export function queryOptionsAssertions() {
-  const disabled = injectUsers(() => ({ query: { enabled: false } }))
+  const disabled = injectGetUsers(() => ({ query: { enabled: false } }))
 
   // `select` binds TData through the slot — the usage documented in helper/query.ts.
   // `select` は、スロットを通じて TData を決定する。
   // helper/query.ts に記載されている使い方である。
-  const names = injectUsers<string[]>(() => ({
+  const names = injectGetUsers<string[]>(() => ({
     query: { select: (data) => data.map((u) => u.name) },
   }))
-  const selected = injectUsers(() => ({ query: { select: (users) => users.length } }))
+  const selected = injectGetUsers(() => ({ query: { select: (users) => users.length } }))
   assertType<Equal<ReturnType<typeof selected.data>, number | undefined>>(true)
 
   // The options stay typed: a right-typed value is accepted, a wrong-typed one is not.
@@ -72,7 +72,7 @@ export function queryOptionsAssertions() {
 
   // The infinite hook also supplies both page-param functions, from `pagination`.
   // 無限クエリフックは、ページパラメータ用の2つの関数も `pagination` から用意する。
-  const infinite = injectInfiniteItems(
+  const infinite = injectGetItemsInfinite(
     () => ({ query: { page: '0' } }),
     {
       initialPageParam: 0,
@@ -118,18 +118,18 @@ export function mutationOptionsAssertions() {
 // The hooks default TError to the library's `DefaultError` (an `Error`, and whatever a global
 // `Register` augmentation says), so `error` is usable without a type argument. They take no
 // trailing argument: `@tanstack/angular-query` dropped `{ injector }`, and a caller reaches
-// another injection context with `runInInjectionContext(injector, () => injectUsers())`.
+// another injection context with `runInInjectionContext(injector, () => injectGetUsers())`.
 // フックの TError のデフォルトは、ライブラリの `DefaultError`(`Error`、
 // またはグローバルな `Register` 拡張で指定された型)である。そのため、
 // 型引数を指定しなくても `error` を利用できる。末尾の引数は取らない。
 // `@tanstack/angular-query` は `{ injector }` を廃止しており、別のインジェクション
-// コンテキストは `runInInjectionContext(injector, () => injectUsers())` で指定する。
+// コンテキストは `runInInjectionContext(injector, () => injectGetUsers())` で指定する。
 export function tailAssertions() {
-  const query = injectUsers()
+  const query = injectGetUsers()
   assertType<Equal<ReturnType<typeof query.error>, Error | null>>(true)
   // The library takes the options alone, so the hook has nothing to forward after its own.
   // ライブラリはオプションのみを受け取るため、フックがその後ろに渡す引数はない。
   assertType<Equal<Parameters<typeof injectQuery>['length'], 1>>(true)
-  assertType<Equal<Parameters<typeof injectUsers>['length'], 0 | 1>>(true)
+  assertType<Equal<Parameters<typeof injectGetUsers>['length'], 0 | 1>>(true)
   return { query }
 }

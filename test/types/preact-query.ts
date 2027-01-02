@@ -4,10 +4,10 @@
 import type { QueryClient } from '@tanstack/preact-query'
 
 import {
-  useInfiniteItems,
+  useGetItemsInfinite,
+  useGetUsers,
+  useGetUsersSuspense,
   usePostUsers,
-  useSuspenseUsers,
-  useUsers,
 } from '../__generated__/preact-query/hooks'
 import { assertType } from './assert'
 import type { Equal, HasKey, IsAssignable, NotAny } from './assert'
@@ -16,13 +16,13 @@ import type { Equal, HasKey, IsAssignable, NotAny } from './assert'
  * The options slot of the plain query hook, as the caller sees it.
  * 呼び出し側から見た、通常のクエリフックのオプション用スロット。
  */
-type QuerySlot = NonNullable<NonNullable<Parameters<typeof useUsers>[0]>['query']>
+type QuerySlot = NonNullable<NonNullable<Parameters<typeof useGetUsers>[0]>['query']>
 
 type ApiError = { readonly code: number }
 type Rollback = { readonly prev: readonly string[] }
 
 export function assertions() {
-  const query = useUsers<{ id: string; name: string }[], ApiError>()
+  const query = useGetUsers<{ id: string; name: string }[], ApiError>()
   assertType<NotAny<typeof query.data>>(true)
   assertType<NotAny<typeof query.error>>(true)
 
@@ -50,13 +50,13 @@ export function assertions() {
 // `options.query` がこれらを要求してはならない。ライブラリの型では `queryKey` が必須であり、
 // そのままでは、フックに上書きされるだけのキーを呼び出し側が渡す必要があった。
 export function queryOptionsAssertions() {
-  const disabled = useUsers({ query: { enabled: false } })
+  const disabled = useGetUsers({ query: { enabled: false } })
 
   // `select` binds TData through the slot — the usage documented in helper/query.ts.
   // `select` は、スロットを通じて TData を決定する。
   // helper/query.ts に記載されている使い方である。
-  const names = useUsers<string[]>({ query: { select: (data) => data.map((u) => u.name) } })
-  const selected = useUsers({ query: { select: (users) => users.length } })
+  const names = useGetUsers<string[]>({ query: { select: (data) => data.map((u) => u.name) } })
+  const selected = useGetUsers({ query: { select: (users) => users.length } })
   assertType<Equal<typeof selected.data, number | undefined>>(true)
 
   // The options stay typed: a right-typed value is accepted, a wrong-typed one is not.
@@ -71,7 +71,7 @@ export function queryOptionsAssertions() {
 
   // The infinite hook also supplies both page-param functions, from `pagination`.
   // 無限クエリフックは、ページパラメータ用の2つの関数も `pagination` から用意する。
-  const infinite = useInfiniteItems(
+  const infinite = useGetItemsInfinite(
     { query: { page: '0' } },
     {
       initialPageParam: 0,
@@ -84,7 +84,7 @@ export function queryOptionsAssertions() {
     { query: { staleTime: 1000 } },
   )
 
-  const suspense = useSuspenseUsers({ query: { select: (users) => users.length } })
+  const suspense = useGetUsersSuspense({ query: { select: (users) => users.length } })
   assertType<Equal<typeof suspense.data, number>>(true)
   return { disabled, names, selected, infinite, suspense }
 }
@@ -124,8 +124,8 @@ export function mutationOptionsAssertions() {
 // フレームワーク固有の末尾の引数もそのまま渡すため、
 // 呼び出し側は別のクライアントやインジェクションコンテキストを指定できる。
 export function tailAssertions() {
-  const query = useUsers()
+  const query = useGetUsers()
   assertType<Equal<typeof query.error, Error | null>>(true)
-  assertType<Equal<Parameters<typeof useUsers>[1], QueryClient | undefined>>(true)
+  assertType<Equal<Parameters<typeof useGetUsers>[1], QueryClient | undefined>>(true)
   return { query }
 }
