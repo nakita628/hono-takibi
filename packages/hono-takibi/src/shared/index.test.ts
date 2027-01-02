@@ -2133,7 +2133,7 @@ export function getUsersKey() {
 export function getGetUsersIdKey(
   args: InferRequestType<(typeof healthClient.users)[':id']['$get']>,
 ) {
-  return ['users', '/users/:id', args] as const
+  return ['users', '/users/{id}', args] as const
 }
 
 export function useGetUsersId<TError = unknown>(

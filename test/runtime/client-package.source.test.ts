@@ -135,7 +135,7 @@ export function usePostUsers<TError = unknown>(options?: {
 
 export function getGetUsersIdKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
   const { header: _, ...keyArgs } = args
-  return ['users', '/users/:id', keyArgs] as const
+  return ['users', '/users/{id}', keyArgs] as const
 }
 
 export function useGetUsersId<TError = unknown>(
@@ -201,7 +201,7 @@ export function useImmutableGetUsersId<TError = unknown>(
 }
 
 export function getDeleteUsersIdKey() {
-  return ['users', '/users/:id', 'DELETE'] as const
+  return ['users', '/users/{id}', 'DELETE'] as const
 }
 
 export function useDeleteUsersId<TError = unknown>(options?: {
@@ -538,7 +538,7 @@ export function usePostUsers<TError = DefaultError, TOnMutateResult = unknown>(
 
 export function getUsersIdQueryKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
   const { header: _, ...keyArgs } = args
-  return ['users', '/users/:id', keyArgs] as const
+  return ['users', '/users/{id}', keyArgs] as const
 }
 
 export function getUsersIdQueryOptions<
@@ -629,7 +629,7 @@ export function useSuspenseUsersId<
 }
 
 export function getDeleteUsersIdMutationKey() {
-  return ['users', '/users/:id', 'DELETE'] as const
+  return ['users', '/users/{id}', 'DELETE'] as const
 }
 
 export function getDeleteUsersIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(

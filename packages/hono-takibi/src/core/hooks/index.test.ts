@@ -775,7 +775,7 @@ export function getUsersKey() {
 }
 
 export function getGetUsersIdKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
-  return ['users', '/users/:id', args] as const
+  return ['users', '/users/{id}', args] as const
 }
 
 export function useGetUsersId<TError = unknown>(
@@ -843,7 +843,7 @@ export function useImmutableGetUsersId<TError = unknown>(
 export function getGetUsersIdInfiniteKey(
   args: InferRequestType<(typeof client.users)[':id']['$get']>,
 ) {
-  return ['users', '/users/:id', 'infinite', args] as const
+  return ['users', '/users/{id}', 'infinite', args] as const
 }
 
 export function useInfiniteGetUsersId<TError = unknown>(
@@ -892,7 +892,7 @@ export function useInfiniteGetUsersId<TError = unknown>(
 }
 
 export function getDeleteUsersIdKey() {
-  return ['users', '/users/:id', 'DELETE'] as const
+  return ['users', '/users/{id}', 'DELETE'] as const
 }
 
 export function useDeleteUsersId<TError = unknown>(options?: {
@@ -3069,7 +3069,7 @@ export function getUsersKey() {
 }
 
 export function getUsersIdQueryKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
-  return ['users', '/users/:id', args] as const
+  return ['users', '/users/{id}', args] as const
 }
 
 export function getUsersIdQueryOptions<
@@ -3162,7 +3162,7 @@ export function useSuspenseUsersId<
 export function getUsersIdInfiniteQueryKey(
   args: InferRequestType<(typeof client.users)[':id']['$get']>,
 ) {
-  return ['users', '/users/:id', 'infinite', args] as const
+  return ['users', '/users/{id}', 'infinite', args] as const
 }
 
 export function getUsersIdInfiniteQueryOptions<
@@ -3333,7 +3333,7 @@ export function useSuspenseInfiniteUsersId<
 }
 
 export function getDeleteUsersIdMutationKey() {
-  return ['users', '/users/:id', 'DELETE'] as const
+  return ['users', '/users/{id}', 'DELETE'] as const
 }
 
 export function getDeleteUsersIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(
@@ -6360,7 +6360,7 @@ export function getUsersKey() {
 export function getUsersIdQueryKey(
   args: MaybeRefOrGetter<InferRequestType<(typeof client.users)[':id']['$get']>>,
 ) {
-  return ['users', '/users/:id', toValue(args)] as const
+  return ['users', '/users/{id}', toValue(args)] as const
 }
 
 export function getUsersIdQueryOptions(
@@ -6438,7 +6438,7 @@ export function useUsersId<
 export function getUsersIdInfiniteQueryKey(
   args: MaybeRefOrGetter<InferRequestType<(typeof client.users)[':id']['$get']>>,
 ) {
-  return ['users', '/users/:id', 'infinite', toValue(args)] as const
+  return ['users', '/users/{id}', 'infinite', toValue(args)] as const
 }
 
 export function getUsersIdInfiniteQueryOptions<TPageParam = unknown>(
@@ -6521,7 +6521,7 @@ export function useInfiniteUsersId<
 }
 
 export function getDeleteUsersIdMutationKey() {
-  return ['users', '/users/:id', 'DELETE'] as const
+  return ['users', '/users/{id}', 'DELETE'] as const
 }
 
 export function getDeleteUsersIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(
@@ -6670,7 +6670,7 @@ export function getUsersKey() {
 }
 
 export function getPutUsersIdMutationKey() {
-  return ['users', '/users/:id', 'PUT'] as const
+  return ['users', '/users/{id}', 'PUT'] as const
 }
 
 export function getPutUsersIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(
@@ -6726,7 +6726,7 @@ export function usePutUsersId<TError = DefaultError, TOnMutateResult = unknown>(
 }
 
 export function getPatchUsersIdMutationKey() {
-  return ['users', '/users/:id', 'PATCH'] as const
+  return ['users', '/users/{id}', 'PATCH'] as const
 }
 
 export function getPatchUsersIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(
@@ -7272,7 +7272,7 @@ export function createPostPets<TError = DefaultError, TOnMutateResult = unknown>
 export function getPetsPetIdQueryKey(
   args: InferRequestType<(typeof client.pets)[':petId']['$get']>,
 ) {
-  return ['pets', '/pets/:petId', args] as const
+  return ['pets', '/pets/{petId}', args] as const
 }
 
 export function getPetsPetIdQueryOptions<
@@ -7332,7 +7332,7 @@ export function createPetsPetId<
 export function getPetsPetIdInfiniteQueryKey(
   args: InferRequestType<(typeof client.pets)[':petId']['$get']>,
 ) {
-  return ['pets', '/pets/:petId', 'infinite', args] as const
+  return ['pets', '/pets/{petId}', 'infinite', args] as const
 }
 
 export function getPetsPetIdInfiniteQueryOptions<
@@ -7458,7 +7458,7 @@ export function createInfinitePetsPetId<
 }
 
 export function getPutPetsPetIdMutationKey() {
-  return ['pets', '/pets/:petId', 'PUT'] as const
+  return ['pets', '/pets/{petId}', 'PUT'] as const
 }
 
 export function getPutPetsPetIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(
@@ -7510,7 +7510,7 @@ export function createPutPetsPetId<TError = DefaultError, TOnMutateResult = unkn
 }
 
 export function getDeletePetsPetIdMutationKey() {
-  return ['pets', '/pets/:petId', 'DELETE'] as const
+  return ['pets', '/pets/{petId}', 'DELETE'] as const
 }
 
 export function getDeletePetsPetIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(
@@ -8318,7 +8318,7 @@ export function getUsersKey() {
 }
 
 export function getUsersIdQueryKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
-  return ['users', '/users/:id', args] as const
+  return ['users', '/users/{id}', args] as const
 }
 
 export function getUsersIdQueryOptions<
@@ -8378,7 +8378,7 @@ export function createUsersId<
 export function getUsersIdInfiniteQueryKey(
   args: InferRequestType<(typeof client.users)[':id']['$get']>,
 ) {
-  return ['users', '/users/:id', 'infinite', args] as const
+  return ['users', '/users/{id}', 'infinite', args] as const
 }
 
 export function getUsersIdInfiniteQueryOptions<
@@ -8496,7 +8496,7 @@ export function createInfiniteUsersId<
 }
 
 export function getDeleteUsersIdMutationKey() {
-  return ['users', '/users/:id', 'DELETE'] as const
+  return ['users', '/users/{id}', 'DELETE'] as const
 }
 
 export function getDeleteUsersIdMutationOptions<TError = DefaultError, TOnMutateResult = unknown>(

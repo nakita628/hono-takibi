@@ -6,6 +6,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { Effect } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
+import { hooks } from '../core/hooks/index.js'
 import { generate } from '../generate/index.js'
 import type { OpenAPI } from '../openapi/index.js'
 import { makeQueryHooks } from './query.js'
@@ -52,6 +53,14 @@ function keyGetters(code: string) {
   return [...code.matchAll(/export function (get\w*Key\d*)\(\)\s*\{\s*return \[([^\]]*)\]/gu)].map(
     (match) => `${match[1]} → [${match[2]}]`,
   )
+}
+
+// The first two elements shared by an operation's keys, in document order.
+function operationKeyHeads(code: string) {
+  return [...code.matchAll(/return \['([^']*)', '([^']*)'/gu)].map(([, prefix, route]) => [
+    prefix,
+    route,
+  ])
 }
 
 // Every function the file declares at its top level, in the order it declares them.
@@ -231,7 +240,7 @@ describe('Query Hook Generation Shared Module', () => {
       expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
         "getAliasKey → ['_alias']",
         "getQueryKey2 → ['query']",
-        "getAliasKey2 → [':alias']",
+        "getAliasKey2 → ['{alias}']",
         "getQueryKey → ['', '/']",
         "getQueryAstQueryKey → ['query', '/query/ast']",
         "getAliasQueryKey → ['_alias', '/_alias']",
@@ -256,7 +265,7 @@ describe('Query Hook Generation Shared Module', () => {
       expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
         "getAliasKey → ['_alias']",
         "getQueryKey → ['query']",
-        "getAliasKey2 → [':alias']",
+        "getAliasKey2 → ['{alias}']",
         "getGetKey → ['', '/']",
         "getGetQueryAstKey → ['query', '/query/ast']",
         "getGetAliasKey → ['_alias', '/_alias']",
@@ -264,8 +273,8 @@ describe('Query Hook Generation Shared Module', () => {
     })
   })
 
-  // #771: a prefix getter returns the first element of the keys under its path, which comes
-  // from the Hono path, so a path that opens with a parameter is keyed under `':tenant'`.
+  // #771, #828: a prefix getter and the operations under it share the first segment
+  // of the original OpenAPI path, including every template expression.
   describe('makeQueryHooks - prefix key values', () => {
     const testDir = 'test-query-hooks-prefix-values'
     const openAPI = {
@@ -314,27 +323,35 @@ describe('Query Hook Generation Shared Module', () => {
       fs.rmSync(testDir, { recursive: true, force: true })
     })
 
-    it('returns the head of the keys of the operations under it', async () => {
+    it.each([
+      'swr',
+      'tanstack-query',
+      'preact-query',
+      'solid-query',
+      'vue-query',
+      'svelte-query',
+      'angular-query',
+    ] as const)('%s keeps OpenAPI templates in prefix and operation keys', async (library) => {
       const output = `${testDir}/hooks.ts`
       await Effect.runPromise(
-        Effect.provide(
-          makeQueryHooks(openAPI, output, './client', defaultConfig),
-          NodeFileSystem.layer,
-        ),
+        Effect.provide(hooks(openAPI, output, './client', library), NodeFileSystem.layer),
       )
       const code = fs.readFileSync(output, 'utf8')
       expect(keyGetters(code)).toStrictEqual([
         "getUsersKey → ['users']",
         "getVVersionKey → ['v{version}']",
-        "getSectionFormatKey → [':section.{format}']",
-        "getTenantKey → [':tenant']",
+        "getSectionFormatKey → ['{section}.{format}']",
+        "getTenantKey → ['{tenant}']",
       ])
-      expect(
-        [...code.matchAll(/return \[('[^']*'), '\//gu)].map((match) => match[1]),
-      ).toStrictEqual(["':tenant'", "':section.{format}'", "'v{version}'", "'users'"])
+      expect(operationKeyHeads(code)).toStrictEqual([
+        ['{tenant}', '/{tenant}/reports'],
+        ['{section}.{format}', '/{section}.{format}'],
+        ['v{version}', '/v{version}/items'],
+        ['users', '/users/{id}'],
+      ])
     })
 
-    it('takes the head from the whole path when a parameter holds a slash', async () => {
+    it('keeps distinct prefixes when a parameter holds a slash', async () => {
       const output = `${testDir}/hooks.ts`
       const slashOpenAPI = {
         openapi: '3.1.0' as const,
@@ -363,13 +380,16 @@ describe('Query Hook Generation Shared Module', () => {
       )
       const code = fs.readFileSync(output, 'utf8')
       expect(keyGetters(code)).toStrictEqual([
-        "getAKey → [':a']",
-        "getAKey2 → ['{a']",
+        "getAKey → ['{a']",
+        "getABKey → ['{a/b}']",
+        "getADKey → ['{a/d}']",
         "getAQueryKey → ['{a', '/{a']",
       ])
-      expect(
-        [...code.matchAll(/return \[('[^']*'), '\//gu)].map((match) => match[1]),
-      ).toStrictEqual(["':a'", "':a'", "'{a'"])
+      expect(operationKeyHeads(code)).toStrictEqual([
+        ['{a/b}', '/{a/b}/c'],
+        ['{a/d}', '/{a/d}/e'],
+        ['{a', '/{a'],
+      ])
     })
   })
 
@@ -550,7 +570,7 @@ export function getStarredKey() {
 export function getStarredRepoQueryKey(
   args: InferRequestType<(typeof client.starred)[':repo']['$get']>,
 ) {
-  return ['starred', '/starred/:repo', args] as const
+  return ['starred', '/starred/{repo}', args] as const
 }
 
 export function getStarredRepoQueryOptions<
@@ -631,7 +651,7 @@ export function useStarredRepo<
 }
 
 export function getDeleteStarredRepoMutationKey() {
-  return ['starred', '/starred/:repo', 'DELETE'] as const
+  return ['starred', '/starred/{repo}', 'DELETE'] as const
 }
 
 export function getDeleteStarredRepoMutationOptions<TError = unknown, TOnMutateResult = unknown>(
@@ -779,7 +799,7 @@ export function getStarredKey() {
 export function getStarredRepoQueryKey(
   args: MaybeRefOrGetter<InferRequestType<(typeof client.starred)[':repo']['$get']>>,
 ) {
-  return ['starred', '/starred/:repo', toValue(args)] as const
+  return ['starred', '/starred/{repo}', toValue(args)] as const
 }
 
 export function getStarredRepoQueryOptions(
@@ -874,7 +894,7 @@ export function useStarredRepo<
 }
 
 export function getDeleteStarredRepoMutationKey() {
-  return ['starred', '/starred/:repo', 'DELETE'] as const
+  return ['starred', '/starred/{repo}', 'DELETE'] as const
 }
 
 export function getDeleteStarredRepoMutationOptions(options?: ClientRequestOptions) {
