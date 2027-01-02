@@ -203,7 +203,7 @@ export function getSchemaKey() {
   return ['schema'] as const
 }
 
-export function getSchemaQueryKey() {
+export function getGetSchemaKey() {
   return ['schema', '/schema'] as const
 }
 
@@ -217,9 +217,9 @@ export function getSchemaQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof schemaClient.schema.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getSchemaQueryKey>
+    ReturnType<typeof getGetSchemaKey>
   >({
-    queryKey: getSchemaQueryKey(),
+    queryKey: getGetSchemaKey(),
     queryFn({ signal }) {
       return parseResponse(
         schemaClient.schema.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -242,7 +242,7 @@ export function useSchema<
         >,
         TError,
         TData,
-        ReturnType<typeof getSchemaQueryKey>
+        ReturnType<typeof getGetSchemaKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -271,7 +271,7 @@ export function useSuspenseSchema<
         >,
         TError,
         TData,
-        ReturnType<typeof getSchemaQueryKey>
+        ReturnType<typeof getGetSchemaKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -286,7 +286,7 @@ export function useSuspenseSchema<
   )
 }
 
-export function getDbCountsQueryKey() {
+export function getGetDbCountsKey() {
   return ['db', '/db/counts'] as const
 }
 
@@ -300,9 +300,9 @@ export function getDbCountsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof dbClient.db.counts.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getDbCountsQueryKey>
+    ReturnType<typeof getGetDbCountsKey>
   >({
-    queryKey: getDbCountsQueryKey(),
+    queryKey: getGetDbCountsKey(),
     queryFn({ signal }) {
       return parseResponse(
         dbClient.db.counts.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -325,7 +325,7 @@ export function useDbCounts<
         >,
         TError,
         TData,
-        ReturnType<typeof getDbCountsQueryKey>
+        ReturnType<typeof getGetDbCountsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -354,7 +354,7 @@ export function useSuspenseDbCounts<
         >,
         TError,
         TData,
-        ReturnType<typeof getDbCountsQueryKey>
+        ReturnType<typeof getGetDbCountsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -369,7 +369,7 @@ export function useSuspenseDbCounts<
   )
 }
 
-export function getClientQueryKey() {
+export function getGetClientKey() {
   return ['client', '/client'] as const
 }
 
@@ -383,9 +383,9 @@ export function getClientQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof clientClient.client.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getClientQueryKey>
+    ReturnType<typeof getGetClientKey>
   >({
-    queryKey: getClientQueryKey(),
+    queryKey: getGetClientKey(),
     queryFn({ signal }) {
       return parseResponse(
         clientClient.client.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -408,7 +408,7 @@ export function useClient<
         >,
         TError,
         TData,
-        ReturnType<typeof getClientQueryKey>
+        ReturnType<typeof getGetClientKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -437,7 +437,7 @@ export function useSuspenseClient<
         >,
         TError,
         TData,
-        ReturnType<typeof getClientQueryKey>
+        ReturnType<typeof getGetClientKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -452,7 +452,7 @@ export function useSuspenseClient<
   )
 }
 
-export function getPostClientRunMutationKey() {
+export function getPostClientRunKey() {
   return ['client', '/client/run', 'POST'] as const
 }
 
@@ -467,7 +467,7 @@ export function getPostClientRunMutationOptions<TError = DefaultError, TOnMutate
     InferRequestType<typeof clientClient.client.run.$post>,
     TOnMutateResult
   >({
-    mutationKey: getPostClientRunMutationKey(),
+    mutationKey: getPostClientRunKey(),
     async mutationFn(args: InferRequestType<typeof clientClient.client.run.$post>) {
       return parseResponse(clientClient.client.run.$post(args, options))
     },

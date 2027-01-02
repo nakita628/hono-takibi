@@ -45,11 +45,7 @@ it('TanStack Query invalidates both mounted reports through the OpenAPI prefix',
   await waitFor(() => {
     expect(result.current).toStrictEqual(['acme', 'beta', ['Alice']])
   })
-  expect(query.getTenantReportsQueryKey(acme)).toStrictEqual([
-    '{tenant}',
-    '/{tenant}/reports',
-    acme,
-  ])
+  expect(query.getGetTenantReportsKey(acme)).toStrictEqual(['{tenant}', '/{tenant}/reports', acme])
   requests.length = 0
   await act(() => client.invalidateQueries({ queryKey: query.getTenantKey() }))
   expect(requests.sort()).toStrictEqual(['/acme/reports', '/beta/reports'])

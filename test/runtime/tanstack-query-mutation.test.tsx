@@ -19,7 +19,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
-  getPostUsersMutationKey,
+  getPostUsersKey,
   getPostUsersMutationOptions,
   usePostUsers,
 } from '../__generated__/tanstack-query/query'
@@ -40,7 +40,7 @@ function makeWrapper(queryClient: QueryClient) {
   )
 }
 
-const generatedKey = getPostUsersMutationKey()
+const generatedKey = getPostUsersKey()
 
 // The host records every request it serves. Each test starts from an empty log.
 // ホストは、処理したすべてのリクエストを記録する。各テストは空のログから開始する。

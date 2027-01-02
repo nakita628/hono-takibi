@@ -1577,7 +1577,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getHonoQueryKey() {
+export function getGetHonoKey() {
   return ['hono', '/hono'] as const
 }
 
@@ -1589,9 +1589,9 @@ export function getHonoQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoQueryKey>
+    ReturnType<typeof getGetHonoKey>
   >({
-    queryKey: getHonoQueryKey(),
+    queryKey: getGetHonoKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.hono.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -1610,7 +1610,7 @@ export function useHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoQueryKey>
+        ReturnType<typeof getGetHonoKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -1635,7 +1635,7 @@ export function useSuspenseHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoQueryKey>
+        ReturnType<typeof getGetHonoKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -1650,7 +1650,7 @@ export function useSuspenseHono<
   )
 }
 
-export function getHonoInfiniteQueryKey() {
+export function getGetHonoInfiniteKey() {
   return ['hono', '/hono', 'infinite'] as const
 }
 
@@ -1681,14 +1681,14 @@ export function getHonoInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoInfiniteQueryKey>,
+    ReturnType<typeof getGetHonoInfiniteKey>,
     TPageParam
   >({
-    queryKey: getHonoInfiniteQueryKey(),
+    queryKey: getGetHonoInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getHonoInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetHonoInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.hono.$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -1728,7 +1728,7 @@ export function useInfiniteHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoInfiniteQueryKey>,
+        ReturnType<typeof getGetHonoInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -1774,7 +1774,7 @@ export function useSuspenseInfiniteHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoInfiniteQueryKey>,
+        ReturnType<typeof getGetHonoInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -1793,7 +1793,7 @@ export function useSuspenseInfiniteHono<
   )
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', args] as const
 }
 
@@ -1805,9 +1805,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -1827,7 +1827,7 @@ export function useUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -1853,7 +1853,7 @@ export function useSuspenseUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -1868,7 +1868,7 @@ export function useSuspenseUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', 'infinite', args] as const
 }
 
@@ -1903,14 +1903,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -1954,7 +1954,7 @@ export function useInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -2004,7 +2004,7 @@ export function useSuspenseInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -2023,7 +2023,7 @@ export function useSuspenseInfiniteUsers<
   )
 }
 
-export function getPostUsersMutationKey() {
+export function getPostUsersKey() {
   return ['users', '/users', 'POST'] as const
 }
 
@@ -2036,7 +2036,7 @@ export function getPostUsersMutationOptions<TError = DefaultError, TOnMutateResu
     InferRequestType<typeof client.users.$post>,
     TOnMutateResult
   >({
-    mutationKey: getPostUsersMutationKey(),
+    mutationKey: getPostUsersKey(),
     async mutationFn(args: InferRequestType<typeof client.users.$post>) {
       return parseResponse(client.users.$post(args, options))
     },
@@ -2134,7 +2134,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey() {
+export function getGetUsersKey() {
   return ['users', '/users'] as const
 }
 
@@ -2148,9 +2148,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof authClient.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(),
+    queryKey: getGetUsersKey(),
     queryFn({ signal }) {
       return parseResponse(
         authClient.users.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -2173,7 +2173,7 @@ export function useUsers<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -2202,7 +2202,7 @@ export function useSuspenseUsers<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -2217,7 +2217,7 @@ export function useSuspenseUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey() {
+export function getGetUsersInfiniteKey() {
   return ['users', '/users', 'infinite'] as const
 }
 
@@ -2248,14 +2248,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof authClient.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(),
+    queryKey: getGetUsersInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         authClient.users.$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -2297,7 +2297,7 @@ export function useInfiniteUsers<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -2345,7 +2345,7 @@ export function useSuspenseInfiniteUsers<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -2432,7 +2432,7 @@ export function getPingKey() {
   return ['ping'] as const
 }
 
-export function getPingQueryKey() {
+export function getGetPingKey() {
   return ['ping', '/ping'] as const
 }
 
@@ -2444,9 +2444,9 @@ export function getPingQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getPingQueryKey>
+    ReturnType<typeof getGetPingKey>
   >({
-    queryKey: getPingQueryKey(),
+    queryKey: getGetPingKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.ping.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -2465,7 +2465,7 @@ export function usePing<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPingQueryKey>
+        ReturnType<typeof getGetPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -2490,7 +2490,7 @@ export function useSuspensePing<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPingQueryKey>
+        ReturnType<typeof getGetPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -2505,7 +2505,7 @@ export function useSuspensePing<
   )
 }
 
-export function getPingInfiniteQueryKey() {
+export function getGetPingInfiniteKey() {
   return ['ping', '/ping', 'infinite'] as const
 }
 
@@ -2536,14 +2536,14 @@ export function getPingInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getPingInfiniteQueryKey>,
+    ReturnType<typeof getGetPingInfiniteKey>,
     TPageParam
   >({
-    queryKey: getPingInfiniteQueryKey(),
+    queryKey: getGetPingInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getPingInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetPingInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.ping.$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -2583,7 +2583,7 @@ export function useInfinitePing<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPingInfiniteQueryKey>,
+        ReturnType<typeof getGetPingInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -2629,7 +2629,7 @@ export function useSuspenseInfinitePing<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPingInfiniteQueryKey>,
+        ReturnType<typeof getGetPingInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -2648,7 +2648,7 @@ export function useSuspenseInfinitePing<
   )
 }
 
-export function getPostPingMutationKey() {
+export function getPostPingKey() {
   return ['ping', '/ping', 'POST'] as const
 }
 
@@ -2661,7 +2661,7 @@ export function getPostPingMutationOptions<TError = DefaultError, TOnMutateResul
     void,
     TOnMutateResult
   >({
-    mutationKey: getPostPingMutationKey(),
+    mutationKey: getPostPingKey(),
     async mutationFn() {
       return parseResponse(client.ping.$post(undefined, options))
     },
@@ -2755,7 +2755,7 @@ export function getHonoXKey() {
   return ['hono-x'] as const
 }
 
-export function getHonoXQueryKey() {
+export function getGetHonoXKey() {
   return ['hono-x', '/hono-x'] as const
 }
 
@@ -2771,9 +2771,9 @@ export function getHonoXQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getHonoXQueryKey>
+    ReturnType<typeof getGetHonoXKey>
   >({
-    queryKey: getHonoXQueryKey(),
+    queryKey: getGetHonoXKey(),
     queryFn({ signal }) {
       return parseResponse(
         client['hono-x'].$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -2796,7 +2796,7 @@ export function useHonoX<
         >,
         TError,
         TData,
-        ReturnType<typeof getHonoXQueryKey>
+        ReturnType<typeof getGetHonoXKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -2825,7 +2825,7 @@ export function useSuspenseHonoX<
         >,
         TError,
         TData,
-        ReturnType<typeof getHonoXQueryKey>
+        ReturnType<typeof getGetHonoXKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -2840,7 +2840,7 @@ export function useSuspenseHonoX<
   )
 }
 
-export function getHonoXInfiniteQueryKey() {
+export function getGetHonoXInfiniteKey() {
   return ['hono-x', '/hono-x', 'infinite'] as const
 }
 
@@ -2875,14 +2875,14 @@ export function getHonoXInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getHonoXInfiniteQueryKey>,
+    ReturnType<typeof getGetHonoXInfiniteKey>,
     TPageParam
   >({
-    queryKey: getHonoXInfiniteQueryKey(),
+    queryKey: getGetHonoXInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getHonoXInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetHonoXInfiniteKey>, TPageParam>) {
       return parseResponse(
         client['hono-x'].$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -2926,7 +2926,7 @@ export function useInfiniteHonoX<
         >,
         TError,
         TData,
-        ReturnType<typeof getHonoXInfiniteQueryKey>,
+        ReturnType<typeof getGetHonoXInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -2976,7 +2976,7 @@ export function useSuspenseInfiniteHonoX<
         >,
         TError,
         TData,
-        ReturnType<typeof getHonoXInfiniteQueryKey>,
+        ReturnType<typeof getGetHonoXInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -3068,7 +3068,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersIdQueryKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
+export function getGetUsersIdKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
   return ['users', '/users/{id}', args] as const
 }
 
@@ -3084,9 +3084,9 @@ export function getUsersIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getUsersIdQueryKey>
+    ReturnType<typeof getGetUsersIdKey>
   >({
-    queryKey: getUsersIdQueryKey(args),
+    queryKey: getGetUsersIdKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users[':id'].$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -3112,7 +3112,7 @@ export function useUsersId<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersIdQueryKey>
+        ReturnType<typeof getGetUsersIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3144,7 +3144,7 @@ export function useSuspenseUsersId<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersIdQueryKey>
+        ReturnType<typeof getGetUsersIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3159,7 +3159,7 @@ export function useSuspenseUsersId<
   )
 }
 
-export function getUsersIdInfiniteQueryKey(
+export function getGetUsersIdInfiniteKey(
   args: InferRequestType<(typeof client.users)[':id']['$get']>,
 ) {
   return ['users', '/users/{id}', 'infinite', args] as const
@@ -3200,14 +3200,14 @@ export function getUsersIdInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getUsersIdInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersIdInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersIdInfiniteQueryKey(args),
+    queryKey: getGetUsersIdInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersIdInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersIdInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users[':id'].$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -3257,7 +3257,7 @@ export function useInfiniteUsersId<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersIdInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersIdInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -3313,7 +3313,7 @@ export function useSuspenseInfiniteUsersId<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersIdInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersIdInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -3332,7 +3332,7 @@ export function useSuspenseInfiniteUsersId<
   )
 }
 
-export function getDeleteUsersIdMutationKey() {
+export function getDeleteUsersIdKey() {
   return ['users', '/users/{id}', 'DELETE'] as const
 }
 
@@ -3350,7 +3350,7 @@ export function getDeleteUsersIdMutationOptions<TError = DefaultError, TOnMutate
     InferRequestType<(typeof client.users)[':id']['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteUsersIdMutationKey(),
+    mutationKey: getDeleteUsersIdKey(),
     async mutationFn(args: InferRequestType<(typeof client.users)[':id']['$delete']>) {
       return parseResponse(client.users[':id'].$delete(args, options))
     },
@@ -3475,7 +3475,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, ...keyArgs } = args
   return ['users', '/users', keyArgs] as const
 }
@@ -3488,9 +3488,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -3510,7 +3510,7 @@ export function useUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3536,7 +3536,7 @@ export function useSuspenseUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3551,7 +3551,7 @@ export function useSuspenseUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, ...keyArgs } = args
   return ['users', '/users', 'infinite', keyArgs] as const
 }
@@ -3587,14 +3587,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -3638,7 +3638,7 @@ export function useInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -3688,7 +3688,7 @@ export function useSuspenseInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -3770,7 +3770,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey() {
+export function getGetUsersKey() {
   return ['users', '/users'] as const
 }
 
@@ -3782,9 +3782,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(),
+    queryKey: getGetUsersKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -3803,7 +3803,7 @@ export function useUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3828,7 +3828,7 @@ export function useSuspenseUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3843,7 +3843,7 @@ export function useSuspenseUsers<
   )
 }
 
-export function getQueryUsersQueryKey(args: InferRequestType<typeof client.users.$query>) {
+export function getQueryUsersKey(args: InferRequestType<typeof client.users.$query>) {
   return ['users', '/users', 'QUERY', args] as const
 }
 
@@ -3857,9 +3857,9 @@ export function getQueryUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$query>>>>>,
     TError,
     TData,
-    ReturnType<typeof getQueryUsersQueryKey>
+    ReturnType<typeof getQueryUsersKey>
   >({
-    queryKey: getQueryUsersQueryKey(args),
+    queryKey: getQueryUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$query(args, { ...options, init: { ...options?.init, signal } }),
@@ -3881,7 +3881,7 @@ export function useQueryUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$query>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryUsersQueryKey>
+        ReturnType<typeof getQueryUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3909,7 +3909,7 @@ export function useSuspenseQueryUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$query>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryUsersQueryKey>
+        ReturnType<typeof getQueryUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -3924,7 +3924,7 @@ export function useSuspenseQueryUsers<
   )
 }
 
-export function getQueryUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$query>) {
+export function getQueryUsersInfiniteKey(args: InferRequestType<typeof client.users.$query>) {
   return ['users', '/users', 'QUERY', 'infinite', args] as const
 }
 
@@ -3959,14 +3959,14 @@ export function getQueryUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$query>>>>>,
     TError,
     TData,
-    ReturnType<typeof getQueryUsersInfiniteQueryKey>,
+    ReturnType<typeof getQueryUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getQueryUsersInfiniteQueryKey(args),
+    queryKey: getQueryUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getQueryUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getQueryUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$query(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -4010,7 +4010,7 @@ export function useInfiniteQueryUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$query>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryUsersInfiniteQueryKey>,
+        ReturnType<typeof getQueryUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -4064,7 +4064,7 @@ export function useSuspenseInfiniteQueryUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$query>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryUsersInfiniteQueryKey>,
+        ReturnType<typeof getQueryUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -4175,7 +4175,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getHonoQueryKey() {
+export function getGetHonoKey() {
   return ['hono', '/hono'] as const
 }
 
@@ -4187,9 +4187,9 @@ export function getHonoQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoQueryKey>
+    ReturnType<typeof getGetHonoKey>
   >({
-    queryKey: getHonoQueryKey(),
+    queryKey: getGetHonoKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.hono.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -4208,7 +4208,7 @@ export function useHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoQueryKey>
+        ReturnType<typeof getGetHonoKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -4233,7 +4233,7 @@ export function useSuspenseHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoQueryKey>
+        ReturnType<typeof getGetHonoKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -4248,7 +4248,7 @@ export function useSuspenseHono<
   )
 }
 
-export function getHonoInfiniteQueryKey() {
+export function getGetHonoInfiniteKey() {
   return ['hono', '/hono', 'infinite'] as const
 }
 
@@ -4279,14 +4279,14 @@ export function getHonoInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoInfiniteQueryKey>,
+    ReturnType<typeof getGetHonoInfiniteKey>,
     TPageParam
   >({
-    queryKey: getHonoInfiniteQueryKey(),
+    queryKey: getGetHonoInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getHonoInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetHonoInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.hono.$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -4326,7 +4326,7 @@ export function useInfiniteHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoInfiniteQueryKey>,
+        ReturnType<typeof getGetHonoInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -4372,7 +4372,7 @@ export function useSuspenseInfiniteHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoInfiniteQueryKey>,
+        ReturnType<typeof getGetHonoInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -4391,7 +4391,7 @@ export function useSuspenseInfiniteHono<
   )
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', args] as const
 }
 
@@ -4403,9 +4403,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -4425,7 +4425,7 @@ export function useUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -4451,7 +4451,7 @@ export function useSuspenseUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -4466,7 +4466,7 @@ export function useSuspenseUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', 'infinite', args] as const
 }
 
@@ -4501,14 +4501,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -4552,7 +4552,7 @@ export function useInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -4602,7 +4602,7 @@ export function useSuspenseInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -4621,7 +4621,7 @@ export function useSuspenseInfiniteUsers<
   )
 }
 
-export function getPostUsersMutationKey() {
+export function getPostUsersKey() {
   return ['users', '/users', 'POST'] as const
 }
 
@@ -4634,7 +4634,7 @@ export function getPostUsersMutationOptions<TError = DefaultError, TOnMutateResu
     InferRequestType<typeof client.users.$post>,
     TOnMutateResult
   >({
-    mutationKey: getPostUsersMutationKey(),
+    mutationKey: getPostUsersKey(),
     async mutationFn(args: InferRequestType<typeof client.users.$post>) {
       return parseResponse(client.users.$post(args, options))
     },
@@ -4728,7 +4728,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, ...keyArgs } = args
   return ['users', '/users', keyArgs] as const
 }
@@ -4741,9 +4741,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -4763,7 +4763,7 @@ export function useUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -4789,7 +4789,7 @@ export function useSuspenseUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -4804,7 +4804,7 @@ export function useSuspenseUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, ...keyArgs } = args
   return ['users', '/users', 'infinite', keyArgs] as const
 }
@@ -4840,14 +4840,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -4891,7 +4891,7 @@ export function useInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -4941,7 +4941,7 @@ export function useSuspenseInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -5034,7 +5034,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getHonoQueryKey() {
+export function getGetHonoKey() {
   return ['hono', '/hono'] as const
 }
 
@@ -5046,9 +5046,9 @@ export function getHonoQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoQueryKey>
+    ReturnType<typeof getGetHonoKey>
   >({
-    queryKey: getHonoQueryKey(),
+    queryKey: getGetHonoKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.hono.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -5068,7 +5068,7 @@ export function createHono<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getHonoQueryKey>
+          ReturnType<typeof getGetHonoKey>
         >
       >,
       'queryKey' | 'queryFn'
@@ -5083,7 +5083,7 @@ export function createHono<
   }, queryClient)
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', args] as const
 }
 
@@ -5095,9 +5095,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -5118,7 +5118,7 @@ export function createUsers<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getUsersQueryKey>
+          ReturnType<typeof getGetUsersKey>
         >
       >,
       'queryKey' | 'queryFn'
@@ -5133,7 +5133,7 @@ export function createUsers<
   }, queryClient)
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', 'infinite', args] as const
 }
 
@@ -5168,14 +5168,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -5220,7 +5220,7 @@ export function createInfiniteUsers<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getUsersInfiniteQueryKey>,
+          ReturnType<typeof getGetUsersInfiniteKey>,
           TPageParam
         >
       >,
@@ -5239,7 +5239,7 @@ export function createInfiniteUsers<
   }, queryClient)
 }
 
-export function getPostUsersMutationKey() {
+export function getPostUsersKey() {
   return ['users', '/users', 'POST'] as const
 }
 
@@ -5252,7 +5252,7 @@ export function getPostUsersMutationOptions<TError = DefaultError, TOnMutateResu
     InferRequestType<typeof client.users.$post>,
     TOnMutateResult
   >({
-    mutationKey: getPostUsersMutationKey(),
+    mutationKey: getPostUsersKey(),
     async mutationFn(args: InferRequestType<typeof client.users.$post>) {
       return parseResponse(client.users.$post(args, options))
     },
@@ -5366,13 +5366,13 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getHonoQueryKey() {
+export function getGetHonoKey() {
   return ['hono', '/hono'] as const
 }
 
 export function getHonoQueryOptions(options?: ClientRequestOptions) {
   return {
-    queryKey: getHonoQueryKey(),
+    queryKey: getGetHonoKey(),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.hono.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -5393,7 +5393,7 @@ export function useHono<
           TError,
           TData,
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
-          ReturnType<typeof getHonoQueryKey>
+          ReturnType<typeof getGetHonoKey>
         >,
         { queryKey: unknown }
       >,
@@ -5408,11 +5408,11 @@ export function useHono<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoQueryKey>
+    ReturnType<typeof getGetHonoKey>
   >(
     {
       ...queryOptions,
-      queryKey: getHonoQueryKey(),
+      queryKey: getGetHonoKey(),
       queryFn({ signal }) {
         return parseResponse(
           client.hono.$get(undefined, {
@@ -5426,7 +5426,7 @@ export function useHono<
   )
 }
 
-export function getHonoInfiniteQueryKey() {
+export function getGetHonoInfiniteKey() {
   return ['hono', '/hono', 'infinite'] as const
 }
 
@@ -5435,7 +5435,7 @@ export function getHonoInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: getHonoInfiniteQueryKey(),
+    queryKey: getGetHonoInfiniteKey(),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client.hono.$get(pagination.getRequestArgs(pageParam), {
@@ -5462,7 +5462,7 @@ export function useInfiniteHono<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getHonoInfiniteQueryKey>,
+          ReturnType<typeof getGetHonoInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -5477,7 +5477,7 @@ export function useInfiniteHono<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: getHonoInfiniteQueryKey(),
+      queryKey: getGetHonoInfiniteKey(),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client.hono.$get(pagination.getRequestArgs(pageParam), {
@@ -5491,9 +5491,7 @@ export function useInfiniteHono<
   )
 }
 
-export function getUsersQueryKey(
-  args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>,
-) {
+export function getGetUsersKey(args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>) {
   return ['users', '/users', toValue(args)] as const
 }
 
@@ -5502,7 +5500,7 @@ export function getUsersQueryOptions(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersQueryKey(args)),
+    queryKey: computed(() => getGetUsersKey(args)),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.users.$get(toValue(args), { ...options, init: { ...options?.init, signal } }),
@@ -5524,7 +5522,7 @@ export function useUsers<
           TError,
           TData,
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
-          ReturnType<typeof getUsersQueryKey>
+          ReturnType<typeof getGetUsersKey>
         >,
         { queryKey: unknown }
       >,
@@ -5539,11 +5537,11 @@ export function useUsers<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersQueryKey(args)),
+      queryKey: computed(() => getGetUsersKey(args)),
       queryFn({ signal }) {
         return parseResponse(
           client.users.$get(toValue(args), {
@@ -5557,7 +5555,7 @@ export function useUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(
+export function getGetUsersInfiniteKey(
   args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>,
 ) {
   return ['users', '/users', 'infinite', toValue(args)] as const
@@ -5574,7 +5572,7 @@ export function getUsersInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersInfiniteQueryKey(args)),
+    queryKey: computed(() => getGetUsersInfiniteKey(args)),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -5607,7 +5605,7 @@ export function useInfiniteUsers<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getUsersInfiniteQueryKey>,
+          ReturnType<typeof getGetUsersInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -5622,7 +5620,7 @@ export function useInfiniteUsers<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersInfiniteQueryKey(args)),
+      queryKey: computed(() => getGetUsersInfiniteKey(args)),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client.users.$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -5636,7 +5634,7 @@ export function useInfiniteUsers<
   )
 }
 
-export function getPostUsersMutationKey() {
+export function getPostUsersKey() {
   return ['users', '/users', 'POST'] as const
 }
 
@@ -5649,7 +5647,7 @@ export function getPostUsersMutationOptions<TError = DefaultError, TOnMutateResu
     InferRequestType<typeof client.users.$post>,
     TOnMutateResult
   >({
-    mutationKey: getPostUsersMutationKey(),
+    mutationKey: getPostUsersKey(),
     async mutationFn(args: InferRequestType<typeof client.users.$post>) {
       return parseResponse(client.users.$post(args, options))
     },
@@ -5741,13 +5739,13 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey() {
+export function getGetUsersKey() {
   return ['users', '/users'] as const
 }
 
 export function getUsersQueryOptions(options?: ClientRequestOptions) {
   return {
-    queryKey: getUsersQueryKey(),
+    queryKey: getGetUsersKey(),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         authClient.users.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -5774,7 +5772,7 @@ export function useUsers<
           Awaited<
             ReturnType<typeof parseResponse<Awaited<ReturnType<typeof authClient.users.$get>>>>
           >,
-          ReturnType<typeof getUsersQueryKey>
+          ReturnType<typeof getGetUsersKey>
         >,
         { queryKey: unknown }
       >,
@@ -5789,11 +5787,11 @@ export function useUsers<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof authClient.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >(
     {
       ...queryOptions,
-      queryKey: getUsersQueryKey(),
+      queryKey: getGetUsersKey(),
       queryFn({ signal }) {
         return parseResponse(
           authClient.users.$get(undefined, {
@@ -5807,7 +5805,7 @@ export function useUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey() {
+export function getGetUsersInfiniteKey() {
   return ['users', '/users', 'infinite'] as const
 }
 
@@ -5818,7 +5816,7 @@ export function getUsersInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: getUsersInfiniteQueryKey(),
+    queryKey: getGetUsersInfiniteKey(),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         authClient.users.$get(pagination.getRequestArgs(pageParam), {
@@ -5849,7 +5847,7 @@ export function useInfiniteUsers<
           >,
           TError,
           TData,
-          ReturnType<typeof getUsersInfiniteQueryKey>,
+          ReturnType<typeof getGetUsersInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -5864,7 +5862,7 @@ export function useInfiniteUsers<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: getUsersInfiniteQueryKey(),
+      queryKey: getGetUsersInfiniteKey(),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           authClient.users.$get(pagination.getRequestArgs(pageParam), {
@@ -5932,13 +5930,13 @@ export function getPingKey() {
   return ['ping'] as const
 }
 
-export function getPingQueryKey() {
+export function getGetPingKey() {
   return ['ping', '/ping'] as const
 }
 
 export function getPingQueryOptions(options?: ClientRequestOptions) {
   return {
-    queryKey: getPingQueryKey(),
+    queryKey: getGetPingKey(),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.ping.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -5959,7 +5957,7 @@ export function usePing<
           TError,
           TData,
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
-          ReturnType<typeof getPingQueryKey>
+          ReturnType<typeof getGetPingKey>
         >,
         { queryKey: unknown }
       >,
@@ -5974,11 +5972,11 @@ export function usePing<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getPingQueryKey>
+    ReturnType<typeof getGetPingKey>
   >(
     {
       ...queryOptions,
-      queryKey: getPingQueryKey(),
+      queryKey: getGetPingKey(),
       queryFn({ signal }) {
         return parseResponse(
           client.ping.$get(undefined, {
@@ -5992,7 +5990,7 @@ export function usePing<
   )
 }
 
-export function getPingInfiniteQueryKey() {
+export function getGetPingInfiniteKey() {
   return ['ping', '/ping', 'infinite'] as const
 }
 
@@ -6001,7 +5999,7 @@ export function getPingInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: getPingInfiniteQueryKey(),
+    queryKey: getGetPingInfiniteKey(),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client.ping.$get(pagination.getRequestArgs(pageParam), {
@@ -6028,7 +6026,7 @@ export function useInfinitePing<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getPingInfiniteQueryKey>,
+          ReturnType<typeof getGetPingInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -6043,7 +6041,7 @@ export function useInfinitePing<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: getPingInfiniteQueryKey(),
+      queryKey: getGetPingInfiniteKey(),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client.ping.$get(pagination.getRequestArgs(pageParam), {
@@ -6057,7 +6055,7 @@ export function useInfinitePing<
   )
 }
 
-export function getPostPingMutationKey() {
+export function getPostPingKey() {
   return ['ping', '/ping', 'POST'] as const
 }
 
@@ -6070,7 +6068,7 @@ export function getPostPingMutationOptions<TError = DefaultError, TOnMutateResul
     void,
     TOnMutateResult
   >({
-    mutationKey: getPostPingMutationKey(),
+    mutationKey: getPostPingKey(),
     async mutationFn() {
       return parseResponse(client.ping.$post(undefined, options))
     },
@@ -6155,13 +6153,13 @@ export function getHonoXKey() {
   return ['hono-x'] as const
 }
 
-export function getHonoXQueryKey() {
+export function getGetHonoXKey() {
   return ['hono-x', '/hono-x'] as const
 }
 
 export function getHonoXQueryOptions(options?: ClientRequestOptions) {
   return {
-    queryKey: getHonoXQueryKey(),
+    queryKey: getGetHonoXKey(),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client['hono-x'].$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -6188,7 +6186,7 @@ export function useHonoX<
           Awaited<
             ReturnType<typeof parseResponse<Awaited<ReturnType<(typeof client)['hono-x']['$get']>>>>
           >,
-          ReturnType<typeof getHonoXQueryKey>
+          ReturnType<typeof getGetHonoXKey>
         >,
         { queryKey: unknown }
       >,
@@ -6205,11 +6203,11 @@ export function useHonoX<
     >,
     TError,
     TData,
-    ReturnType<typeof getHonoXQueryKey>
+    ReturnType<typeof getGetHonoXKey>
   >(
     {
       ...queryOptions,
-      queryKey: getHonoXQueryKey(),
+      queryKey: getGetHonoXKey(),
       queryFn({ signal }) {
         return parseResponse(
           client['hono-x'].$get(undefined, {
@@ -6223,7 +6221,7 @@ export function useHonoX<
   )
 }
 
-export function getHonoXInfiniteQueryKey() {
+export function getGetHonoXInfiniteKey() {
   return ['hono-x', '/hono-x', 'infinite'] as const
 }
 
@@ -6234,7 +6232,7 @@ export function getHonoXInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: getHonoXInfiniteQueryKey(),
+    queryKey: getGetHonoXInfiniteKey(),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client['hono-x'].$get(pagination.getRequestArgs(pageParam), {
@@ -6267,7 +6265,7 @@ export function useInfiniteHonoX<
           >,
           TError,
           TData,
-          ReturnType<typeof getHonoXInfiniteQueryKey>,
+          ReturnType<typeof getGetHonoXInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -6282,7 +6280,7 @@ export function useInfiniteHonoX<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: getHonoXInfiniteQueryKey(),
+      queryKey: getGetHonoXInfiniteKey(),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client['hono-x'].$get(pagination.getRequestArgs(pageParam), {
@@ -6357,7 +6355,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersIdQueryKey(
+export function getGetUsersIdKey(
   args: MaybeRefOrGetter<InferRequestType<(typeof client.users)[':id']['$get']>>,
 ) {
   return ['users', '/users/{id}', toValue(args)] as const
@@ -6368,7 +6366,7 @@ export function getUsersIdQueryOptions(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersIdQueryKey(args)),
+    queryKey: computed(() => getGetUsersIdKey(args)),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.users[':id'].$get(toValue(args), { ...options, init: { ...options?.init, signal } }),
@@ -6400,7 +6398,7 @@ export function useUsersId<
               typeof parseResponse<Awaited<ReturnType<(typeof client.users)[':id']['$get']>>>
             >
           >,
-          ReturnType<typeof getUsersIdQueryKey>
+          ReturnType<typeof getGetUsersIdKey>
         >,
         { queryKey: unknown }
       >,
@@ -6417,11 +6415,11 @@ export function useUsersId<
     >,
     TError,
     TData,
-    ReturnType<typeof getUsersIdQueryKey>
+    ReturnType<typeof getGetUsersIdKey>
   >(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersIdQueryKey(args)),
+      queryKey: computed(() => getGetUsersIdKey(args)),
       queryFn({ signal }) {
         return parseResponse(
           client.users[':id'].$get(toValue(args), {
@@ -6435,7 +6433,7 @@ export function useUsersId<
   )
 }
 
-export function getUsersIdInfiniteQueryKey(
+export function getGetUsersIdInfiniteKey(
   args: MaybeRefOrGetter<InferRequestType<(typeof client.users)[':id']['$get']>>,
 ) {
   return ['users', '/users/{id}', 'infinite', toValue(args)] as const
@@ -6452,7 +6450,7 @@ export function getUsersIdInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersIdInfiniteQueryKey(args)),
+    queryKey: computed(() => getGetUsersIdInfiniteKey(args)),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client.users[':id'].$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -6491,7 +6489,7 @@ export function useInfiniteUsersId<
           >,
           TError,
           TData,
-          ReturnType<typeof getUsersIdInfiniteQueryKey>,
+          ReturnType<typeof getGetUsersIdInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -6506,7 +6504,7 @@ export function useInfiniteUsersId<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersIdInfiniteQueryKey(args)),
+      queryKey: computed(() => getGetUsersIdInfiniteKey(args)),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client.users[':id'].$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -6520,7 +6518,7 @@ export function useInfiniteUsersId<
   )
 }
 
-export function getDeleteUsersIdMutationKey() {
+export function getDeleteUsersIdKey() {
   return ['users', '/users/{id}', 'DELETE'] as const
 }
 
@@ -6538,7 +6536,7 @@ export function getDeleteUsersIdMutationOptions<TError = DefaultError, TOnMutate
     InferRequestType<(typeof client.users)[':id']['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteUsersIdMutationKey(),
+    mutationKey: getDeleteUsersIdKey(),
     async mutationFn(args: InferRequestType<(typeof client.users)[':id']['$delete']>) {
       return parseResponse(client.users[':id'].$delete(args, options))
     },
@@ -6669,7 +6667,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getPutUsersIdMutationKey() {
+export function getPutUsersIdKey() {
   return ['users', '/users/{id}', 'PUT'] as const
 }
 
@@ -6684,7 +6682,7 @@ export function getPutUsersIdMutationOptions<TError = DefaultError, TOnMutateRes
     InferRequestType<(typeof client.users)[':id']['$put']>,
     TOnMutateResult
   >({
-    mutationKey: getPutUsersIdMutationKey(),
+    mutationKey: getPutUsersIdKey(),
     async mutationFn(args: InferRequestType<(typeof client.users)[':id']['$put']>) {
       return parseResponse(client.users[':id'].$put(args, options))
     },
@@ -6725,7 +6723,7 @@ export function usePutUsersId<TError = DefaultError, TOnMutateResult = unknown>(
   )
 }
 
-export function getPatchUsersIdMutationKey() {
+export function getPatchUsersIdKey() {
   return ['users', '/users/{id}', 'PATCH'] as const
 }
 
@@ -6740,7 +6738,7 @@ export function getPatchUsersIdMutationOptions<TError = DefaultError, TOnMutateR
     InferRequestType<(typeof client.users)[':id']['$patch']>,
     TOnMutateResult
   >({
-    mutationKey: getPatchUsersIdMutationKey(),
+    mutationKey: getPatchUsersIdKey(),
     async mutationFn(args: InferRequestType<(typeof client.users)[':id']['$patch']>) {
       return parseResponse(client.users[':id'].$patch(args, options))
     },
@@ -6832,9 +6830,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey(
-  args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>,
-) {
+export function getGetUsersKey(args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>) {
   const { header: _, ...keyArgs } = toValue(args)
   return ['users', '/users', keyArgs] as const
 }
@@ -6844,7 +6840,7 @@ export function getUsersQueryOptions(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersQueryKey(args)),
+    queryKey: computed(() => getGetUsersKey(args)),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.users.$get(toValue(args), { ...options, init: { ...options?.init, signal } }),
@@ -6866,7 +6862,7 @@ export function useUsers<
           TError,
           TData,
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
-          ReturnType<typeof getUsersQueryKey>
+          ReturnType<typeof getGetUsersKey>
         >,
         { queryKey: unknown }
       >,
@@ -6881,11 +6877,11 @@ export function useUsers<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersQueryKey(args)),
+      queryKey: computed(() => getGetUsersKey(args)),
       queryFn({ signal }) {
         return parseResponse(
           client.users.$get(toValue(args), {
@@ -6899,7 +6895,7 @@ export function useUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(
+export function getGetUsersInfiniteKey(
   args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>,
 ) {
   const { header: _, ...keyArgs } = toValue(args)
@@ -6917,7 +6913,7 @@ export function getUsersInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersInfiniteQueryKey(args)),
+    queryKey: computed(() => getGetUsersInfiniteKey(args)),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -6950,7 +6946,7 @@ export function useInfiniteUsers<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getUsersInfiniteQueryKey>,
+          ReturnType<typeof getGetUsersInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -6965,7 +6961,7 @@ export function useInfiniteUsers<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersInfiniteQueryKey(args)),
+      queryKey: computed(() => getGetUsersInfiniteKey(args)),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client.users.$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -7071,7 +7067,7 @@ export function getPetsKey() {
   return ['pets'] as const
 }
 
-export function getPetsQueryKey(args: InferRequestType<typeof client.pets.$get>) {
+export function getGetPetsKey(args: InferRequestType<typeof client.pets.$get>) {
   return ['pets', '/pets', args] as const
 }
 
@@ -7083,9 +7079,9 @@ export function getPetsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.pets.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getPetsQueryKey>
+    ReturnType<typeof getGetPetsKey>
   >({
-    queryKey: getPetsQueryKey(args),
+    queryKey: getGetPetsKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.pets.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -7105,7 +7101,7 @@ export function createPets<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.pets.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPetsQueryKey>
+        ReturnType<typeof getGetPetsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -7119,7 +7115,7 @@ export function createPets<
   }, queryClient)
 }
 
-export function getPetsInfiniteQueryKey(args: InferRequestType<typeof client.pets.$get>) {
+export function getGetPetsInfiniteKey(args: InferRequestType<typeof client.pets.$get>) {
   return ['pets', '/pets', 'infinite', args] as const
 }
 
@@ -7154,14 +7150,14 @@ export function getPetsInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.pets.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getPetsInfiniteQueryKey>,
+    ReturnType<typeof getGetPetsInfiniteKey>,
     TPageParam
   >({
-    queryKey: getPetsInfiniteQueryKey(args),
+    queryKey: getGetPetsInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getPetsInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetPetsInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.pets.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -7205,7 +7201,7 @@ export function createInfinitePets<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.pets.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPetsInfiniteQueryKey>,
+        ReturnType<typeof getGetPetsInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -7223,7 +7219,7 @@ export function createInfinitePets<
   }, queryClient)
 }
 
-export function getPostPetsMutationKey() {
+export function getPostPetsKey() {
   return ['pets', '/pets', 'POST'] as const
 }
 
@@ -7236,7 +7232,7 @@ export function getPostPetsMutationOptions<TError = DefaultError, TOnMutateResul
     InferRequestType<typeof client.pets.$post>,
     TOnMutateResult
   >({
-    mutationKey: getPostPetsMutationKey(),
+    mutationKey: getPostPetsKey(),
     async mutationFn(args: InferRequestType<typeof client.pets.$post>) {
       return parseResponse(client.pets.$post(args, options))
     },
@@ -7269,9 +7265,7 @@ export function createPostPets<TError = DefaultError, TOnMutateResult = unknown>
   }, queryClient)
 }
 
-export function getPetsPetIdQueryKey(
-  args: InferRequestType<(typeof client.pets)[':petId']['$get']>,
-) {
+export function getGetPetsPetIdKey(args: InferRequestType<(typeof client.pets)[':petId']['$get']>) {
   return ['pets', '/pets/{petId}', args] as const
 }
 
@@ -7287,9 +7281,9 @@ export function getPetsPetIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getPetsPetIdQueryKey>
+    ReturnType<typeof getGetPetsPetIdKey>
   >({
-    queryKey: getPetsPetIdQueryKey(args),
+    queryKey: getGetPetsPetIdKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.pets[':petId'].$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -7315,7 +7309,7 @@ export function createPetsPetId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPetsPetIdQueryKey>
+        ReturnType<typeof getGetPetsPetIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -7329,7 +7323,7 @@ export function createPetsPetId<
   }, queryClient)
 }
 
-export function getPetsPetIdInfiniteQueryKey(
+export function getGetPetsPetIdInfiniteKey(
   args: InferRequestType<(typeof client.pets)[':petId']['$get']>,
 ) {
   return ['pets', '/pets/{petId}', 'infinite', args] as const
@@ -7374,14 +7368,14 @@ export function getPetsPetIdInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getPetsPetIdInfiniteQueryKey>,
+    ReturnType<typeof getGetPetsPetIdInfiniteKey>,
     TPageParam
   >({
-    queryKey: getPetsPetIdInfiniteQueryKey(args),
+    queryKey: getGetPetsPetIdInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getPetsPetIdInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetPetsPetIdInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.pets[':petId'].$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -7435,7 +7429,7 @@ export function createInfinitePetsPetId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPetsPetIdInfiniteQueryKey>,
+        ReturnType<typeof getGetPetsPetIdInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -7457,7 +7451,7 @@ export function createInfinitePetsPetId<
   }, queryClient)
 }
 
-export function getPutPetsPetIdMutationKey() {
+export function getPutPetsPetIdKey() {
   return ['pets', '/pets/{petId}', 'PUT'] as const
 }
 
@@ -7472,7 +7466,7 @@ export function getPutPetsPetIdMutationOptions<TError = DefaultError, TOnMutateR
     InferRequestType<(typeof client.pets)[':petId']['$put']>,
     TOnMutateResult
   >({
-    mutationKey: getPutPetsPetIdMutationKey(),
+    mutationKey: getPutPetsPetIdKey(),
     async mutationFn(args: InferRequestType<(typeof client.pets)[':petId']['$put']>) {
       return parseResponse(client.pets[':petId'].$put(args, options))
     },
@@ -7509,7 +7503,7 @@ export function createPutPetsPetId<TError = DefaultError, TOnMutateResult = unkn
   }, queryClient)
 }
 
-export function getDeletePetsPetIdMutationKey() {
+export function getDeletePetsPetIdKey() {
   return ['pets', '/pets/{petId}', 'DELETE'] as const
 }
 
@@ -7527,7 +7521,7 @@ export function getDeletePetsPetIdMutationOptions<TError = DefaultError, TOnMuta
     InferRequestType<(typeof client.pets)[':petId']['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeletePetsPetIdMutationKey(),
+    mutationKey: getDeletePetsPetIdKey(),
     async mutationFn(args: InferRequestType<(typeof client.pets)[':petId']['$delete']>) {
       return parseResponse(client.pets[':petId'].$delete(args, options))
     },
@@ -7629,7 +7623,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey() {
+export function getGetUsersKey() {
   return ['users', '/users'] as const
 }
 
@@ -7643,9 +7637,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof authClient.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(),
+    queryKey: getGetUsersKey(),
     queryFn({ signal }) {
       return parseResponse(
         authClient.users.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -7668,7 +7662,7 @@ export function createUsers<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -7682,7 +7676,7 @@ export function createUsers<
   }, queryClient)
 }
 
-export function getUsersInfiniteQueryKey() {
+export function getGetUsersInfiniteKey() {
   return ['users', '/users', 'infinite'] as const
 }
 
@@ -7713,14 +7707,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof authClient.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(),
+    queryKey: getGetUsersInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         authClient.users.$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -7762,7 +7756,7 @@ export function createInfiniteUsers<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -7844,7 +7838,7 @@ export function getPingKey() {
   return ['ping'] as const
 }
 
-export function getPingQueryKey() {
+export function getGetPingKey() {
   return ['ping', '/ping'] as const
 }
 
@@ -7856,9 +7850,9 @@ export function getPingQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getPingQueryKey>
+    ReturnType<typeof getGetPingKey>
   >({
-    queryKey: getPingQueryKey(),
+    queryKey: getGetPingKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.ping.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -7877,7 +7871,7 @@ export function createPing<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPingQueryKey>
+        ReturnType<typeof getGetPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -7891,7 +7885,7 @@ export function createPing<
   }, queryClient)
 }
 
-export function getPingInfiniteQueryKey() {
+export function getGetPingInfiniteKey() {
   return ['ping', '/ping', 'infinite'] as const
 }
 
@@ -7922,14 +7916,14 @@ export function getPingInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getPingInfiniteQueryKey>,
+    ReturnType<typeof getGetPingInfiniteKey>,
     TPageParam
   >({
-    queryKey: getPingInfiniteQueryKey(),
+    queryKey: getGetPingInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getPingInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetPingInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.ping.$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -7969,7 +7963,7 @@ export function createInfinitePing<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.ping.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getPingInfiniteQueryKey>,
+        ReturnType<typeof getGetPingInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -7987,7 +7981,7 @@ export function createInfinitePing<
   }, queryClient)
 }
 
-export function getPostPingMutationKey() {
+export function getPostPingKey() {
   return ['ping', '/ping', 'POST'] as const
 }
 
@@ -8000,7 +7994,7 @@ export function getPostPingMutationOptions<TError = DefaultError, TOnMutateResul
     void,
     TOnMutateResult
   >({
-    mutationKey: getPostPingMutationKey(),
+    mutationKey: getPostPingKey(),
     async mutationFn() {
       return parseResponse(client.ping.$post(undefined, options))
     },
@@ -8089,7 +8083,7 @@ export function getHonoXKey() {
   return ['hono-x'] as const
 }
 
-export function getHonoXQueryKey() {
+export function getGetHonoXKey() {
   return ['hono-x', '/hono-x'] as const
 }
 
@@ -8105,9 +8099,9 @@ export function getHonoXQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getHonoXQueryKey>
+    ReturnType<typeof getGetHonoXKey>
   >({
-    queryKey: getHonoXQueryKey(),
+    queryKey: getGetHonoXKey(),
     queryFn({ signal }) {
       return parseResponse(
         client['hono-x'].$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -8130,7 +8124,7 @@ export function createHonoX<
         >,
         TError,
         TData,
-        ReturnType<typeof getHonoXQueryKey>
+        ReturnType<typeof getGetHonoXKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -8144,7 +8138,7 @@ export function createHonoX<
   }, queryClient)
 }
 
-export function getHonoXInfiniteQueryKey() {
+export function getGetHonoXInfiniteKey() {
   return ['hono-x', '/hono-x', 'infinite'] as const
 }
 
@@ -8179,14 +8173,14 @@ export function getHonoXInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getHonoXInfiniteQueryKey>,
+    ReturnType<typeof getGetHonoXInfiniteKey>,
     TPageParam
   >({
-    queryKey: getHonoXInfiniteQueryKey(),
+    queryKey: getGetHonoXInfiniteKey(),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getHonoXInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetHonoXInfiniteKey>, TPageParam>) {
       return parseResponse(
         client['hono-x'].$get(pagination.getRequestArgs(pageParam), {
           ...options,
@@ -8230,7 +8224,7 @@ export function createInfiniteHonoX<
         >,
         TError,
         TData,
-        ReturnType<typeof getHonoXInfiniteQueryKey>,
+        ReturnType<typeof getGetHonoXInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -8317,7 +8311,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersIdQueryKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
+export function getGetUsersIdKey(args: InferRequestType<(typeof client.users)[':id']['$get']>) {
   return ['users', '/users/{id}', args] as const
 }
 
@@ -8333,9 +8327,9 @@ export function getUsersIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getUsersIdQueryKey>
+    ReturnType<typeof getGetUsersIdKey>
   >({
-    queryKey: getUsersIdQueryKey(args),
+    queryKey: getGetUsersIdKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users[':id'].$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -8361,7 +8355,7 @@ export function createUsersId<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersIdQueryKey>
+        ReturnType<typeof getGetUsersIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -8375,7 +8369,7 @@ export function createUsersId<
   }, queryClient)
 }
 
-export function getUsersIdInfiniteQueryKey(
+export function getGetUsersIdInfiniteKey(
   args: InferRequestType<(typeof client.users)[':id']['$get']>,
 ) {
   return ['users', '/users/{id}', 'infinite', args] as const
@@ -8416,14 +8410,14 @@ export function getUsersIdInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getUsersIdInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersIdInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersIdInfiniteQueryKey(args),
+    queryKey: getGetUsersIdInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersIdInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersIdInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users[':id'].$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -8473,7 +8467,7 @@ export function createInfiniteUsersId<
         >,
         TError,
         TData,
-        ReturnType<typeof getUsersIdInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersIdInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -8495,7 +8489,7 @@ export function createInfiniteUsersId<
   }, queryClient)
 }
 
-export function getDeleteUsersIdMutationKey() {
+export function getDeleteUsersIdKey() {
   return ['users', '/users/{id}', 'DELETE'] as const
 }
 
@@ -8513,7 +8507,7 @@ export function getDeleteUsersIdMutationOptions<TError = DefaultError, TOnMutate
     InferRequestType<(typeof client.users)[':id']['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteUsersIdMutationKey(),
+    mutationKey: getDeleteUsersIdKey(),
     async mutationFn(args: InferRequestType<(typeof client.users)[':id']['$delete']>) {
       return parseResponse(client.users[':id'].$delete(args, options))
     },
@@ -8631,7 +8625,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, ...keyArgs } = args
   return ['users', '/users', keyArgs] as const
 }
@@ -8644,9 +8638,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -8666,7 +8660,7 @@ export function createUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -8680,7 +8674,7 @@ export function createUsers<
   }, queryClient)
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, ...keyArgs } = args
   return ['users', '/users', 'infinite', keyArgs] as const
 }
@@ -8716,14 +8710,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -8767,7 +8761,7 @@ export function createInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -8858,7 +8852,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getHonoQueryKey() {
+export function getGetHonoKey() {
   return ['hono', '/hono'] as const
 }
 
@@ -8870,9 +8864,9 @@ export function getHonoQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoQueryKey>
+    ReturnType<typeof getGetHonoKey>
   >({
-    queryKey: getHonoQueryKey(),
+    queryKey: getGetHonoKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.hono.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -8891,7 +8885,7 @@ export function injectHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoQueryKey>
+        ReturnType<typeof getGetHonoKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -8904,7 +8898,7 @@ export function injectHono<
   })
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', args] as const
 }
 
@@ -8916,9 +8910,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -8938,7 +8932,7 @@ export function injectUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -8951,7 +8945,7 @@ export function injectUsers<
   })
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   return ['users', '/users', 'infinite', args] as const
 }
 
@@ -8986,14 +8980,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -9037,7 +9031,7 @@ export function injectInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -9054,7 +9048,7 @@ export function injectInfiniteUsers<
   })
 }
 
-export function getPostUsersMutationKey() {
+export function getPostUsersKey() {
   return ['users', '/users', 'POST'] as const
 }
 
@@ -9067,7 +9061,7 @@ export function getPostUsersMutationOptions<TError = DefaultError, TOnMutateResu
     InferRequestType<typeof client.users.$post>,
     TOnMutateResult
   >({
-    mutationKey: getPostUsersMutationKey(),
+    mutationKey: getPostUsersKey(),
     async mutationFn(args: InferRequestType<typeof client.users.$post>) {
       return parseResponse(client.users.$post(args, options))
     },
@@ -9141,7 +9135,7 @@ export function getHonoKey() {
   return ['hono'] as const
 }
 
-export function getHonoQueryKey() {
+export function getGetHonoKey() {
   return ['hono', '/hono'] as const
 }
 
@@ -9153,9 +9147,9 @@ export function getHonoQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getHonoQueryKey>
+    ReturnType<typeof getGetHonoKey>
   >({
-    queryKey: getHonoQueryKey(),
+    queryKey: getGetHonoKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.hono.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -9174,7 +9168,7 @@ export function injectHono<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.hono.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getHonoQueryKey>
+        ReturnType<typeof getGetHonoKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9262,7 +9256,7 @@ export function getV2PublicKey() {
   return ['v2-public'] as const
 }
 
-export function getQueryKey() {
+export function getGetKey() {
   return ['', '/'] as const
 }
 
@@ -9274,9 +9268,9 @@ export function getQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getQueryKey>
+    ReturnType<typeof getGetKey>
   >({
-    queryKey: getQueryKey(),
+    queryKey: getGetKey(),
     queryFn({ signal }) {
       return parseResponse(
         __rootClient.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -9295,7 +9289,7 @@ export function useGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9320,7 +9314,7 @@ export function useSuspenseGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9335,7 +9329,7 @@ export function useSuspenseGet<
   )
 }
 
-export function getBooksQueryKey() {
+export function getGetBooksKey() {
   return ['books', '/books'] as const
 }
 
@@ -9349,9 +9343,9 @@ export function getBooksQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof booksClient.books.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getBooksQueryKey>
+    ReturnType<typeof getGetBooksKey>
   >({
-    queryKey: getBooksQueryKey(),
+    queryKey: getGetBooksKey(),
     queryFn({ signal }) {
       return parseResponse(
         booksClient.books.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -9374,7 +9368,7 @@ export function useBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9403,7 +9397,7 @@ export function useSuspenseBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9418,7 +9412,7 @@ export function useSuspenseBooks<
   )
 }
 
-export function getPostBooksMutationKey() {
+export function getPostBooksKey() {
   return ['books', '/books', 'POST'] as const
 }
 
@@ -9431,7 +9425,7 @@ export function getPostBooksMutationOptions<TError = DefaultError, TOnMutateResu
     void,
     TOnMutateResult
   >({
-    mutationKey: getPostBooksMutationKey(),
+    mutationKey: getPostBooksKey(),
     async mutationFn() {
       return parseResponse(booksClient.books.$post(undefined, options))
     },
@@ -9467,7 +9461,7 @@ export function usePostBooks<TError = DefaultError, TOnMutateResult = unknown>(
   )
 }
 
-export function getV2PublicPingQueryKey() {
+export function getGetV2PublicPingKey() {
   return ['v2-public', '/v2-public/ping'] as const
 }
 
@@ -9491,9 +9485,9 @@ export function getV2PublicPingQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getV2PublicPingQueryKey>
+    ReturnType<typeof getGetV2PublicPingKey>
   >({
-    queryKey: getV2PublicPingQueryKey(),
+    queryKey: getGetV2PublicPingKey(),
     queryFn({ signal }) {
       return parseResponse(
         v2PublicClient['v2-public'].ping.$get(undefined, {
@@ -9527,7 +9521,7 @@ export function useV2PublicPing<
         >,
         TError,
         TData,
-        ReturnType<typeof getV2PublicPingQueryKey>
+        ReturnType<typeof getGetV2PublicPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9564,7 +9558,7 @@ export function useSuspenseV2PublicPing<
         >,
         TError,
         TData,
-        ReturnType<typeof getV2PublicPingQueryKey>
+        ReturnType<typeof getGetV2PublicPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9611,7 +9605,7 @@ export function getV2PublicKey() {
   return ['v2-public'] as const
 }
 
-export function getQueryKey() {
+export function getGetKey() {
   return ['', '/'] as const
 }
 
@@ -9623,9 +9617,9 @@ export function getQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getQueryKey>
+    ReturnType<typeof getGetKey>
   >({
-    queryKey: getQueryKey(),
+    queryKey: getGetKey(),
     queryFn({ signal }) {
       return parseResponse(
         __rootClient.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -9644,7 +9638,7 @@ export function useGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9669,7 +9663,7 @@ export function useSuspenseGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9684,7 +9678,7 @@ export function useSuspenseGet<
   )
 }
 
-export function getBooksQueryKey() {
+export function getGetBooksKey() {
   return ['books', '/books'] as const
 }
 
@@ -9698,9 +9692,9 @@ export function getBooksQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof libraryClient.books.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getBooksQueryKey>
+    ReturnType<typeof getGetBooksKey>
   >({
-    queryKey: getBooksQueryKey(),
+    queryKey: getGetBooksKey(),
     queryFn({ signal }) {
       return parseResponse(
         libraryClient.books.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -9723,7 +9717,7 @@ export function useBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9752,7 +9746,7 @@ export function useSuspenseBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9767,7 +9761,7 @@ export function useSuspenseBooks<
   )
 }
 
-export function getPostBooksMutationKey() {
+export function getPostBooksKey() {
   return ['books', '/books', 'POST'] as const
 }
 
@@ -9780,7 +9774,7 @@ export function getPostBooksMutationOptions<TError = DefaultError, TOnMutateResu
     void,
     TOnMutateResult
   >({
-    mutationKey: getPostBooksMutationKey(),
+    mutationKey: getPostBooksKey(),
     async mutationFn() {
       return parseResponse(booksClient.books.$post(undefined, options))
     },
@@ -9816,7 +9810,7 @@ export function usePostBooks<TError = DefaultError, TOnMutateResult = unknown>(
   )
 }
 
-export function getV2PublicPingQueryKey() {
+export function getGetV2PublicPingKey() {
   return ['v2-public', '/v2-public/ping'] as const
 }
 
@@ -9840,9 +9834,9 @@ export function getV2PublicPingQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getV2PublicPingQueryKey>
+    ReturnType<typeof getGetV2PublicPingKey>
   >({
-    queryKey: getV2PublicPingQueryKey(),
+    queryKey: getGetV2PublicPingKey(),
     queryFn({ signal }) {
       return parseResponse(
         v2PublicClient['v2-public'].ping.$get(undefined, {
@@ -9876,7 +9870,7 @@ export function useV2PublicPing<
         >,
         TError,
         TData,
-        ReturnType<typeof getV2PublicPingQueryKey>
+        ReturnType<typeof getGetV2PublicPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9913,7 +9907,7 @@ export function useSuspenseV2PublicPing<
         >,
         TError,
         TData,
-        ReturnType<typeof getV2PublicPingQueryKey>
+        ReturnType<typeof getGetV2PublicPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -9979,7 +9973,7 @@ export function getSchemaKey() {
   return ['schema'] as const
 }
 
-export function getSchemaQueryKey() {
+export function getGetSchemaKey() {
   return ['schema', '/schema'] as const
 }
 
@@ -9993,9 +9987,9 @@ export function getSchemaQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof schemaClient.schema.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getSchemaQueryKey>
+    ReturnType<typeof getGetSchemaKey>
   >({
-    queryKey: getSchemaQueryKey(),
+    queryKey: getGetSchemaKey(),
     queryFn({ signal }) {
       return parseResponse(
         schemaClient.schema.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10018,7 +10012,7 @@ export function useSchema<
         >,
         TError,
         TData,
-        ReturnType<typeof getSchemaQueryKey>
+        ReturnType<typeof getGetSchemaKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10047,7 +10041,7 @@ export function useSuspenseSchema<
         >,
         TError,
         TData,
-        ReturnType<typeof getSchemaQueryKey>
+        ReturnType<typeof getGetSchemaKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10062,7 +10056,7 @@ export function useSuspenseSchema<
   )
 }
 
-export function getDbCountsQueryKey() {
+export function getGetDbCountsKey() {
   return ['db', '/db/counts'] as const
 }
 
@@ -10076,9 +10070,9 @@ export function getDbCountsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof dbClient.db.counts.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getDbCountsQueryKey>
+    ReturnType<typeof getGetDbCountsKey>
   >({
-    queryKey: getDbCountsQueryKey(),
+    queryKey: getGetDbCountsKey(),
     queryFn({ signal }) {
       return parseResponse(
         dbClient.db.counts.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10101,7 +10095,7 @@ export function useDbCounts<
         >,
         TError,
         TData,
-        ReturnType<typeof getDbCountsQueryKey>
+        ReturnType<typeof getGetDbCountsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10130,7 +10124,7 @@ export function useSuspenseDbCounts<
         >,
         TError,
         TData,
-        ReturnType<typeof getDbCountsQueryKey>
+        ReturnType<typeof getGetDbCountsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10145,7 +10139,7 @@ export function useSuspenseDbCounts<
   )
 }
 
-export function getClientQueryKey() {
+export function getGetClientKey() {
   return ['client', '/client'] as const
 }
 
@@ -10159,9 +10153,9 @@ export function getClientQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof clientClient.client.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getClientQueryKey>
+    ReturnType<typeof getGetClientKey>
   >({
-    queryKey: getClientQueryKey(),
+    queryKey: getGetClientKey(),
     queryFn({ signal }) {
       return parseResponse(
         clientClient.client.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10184,7 +10178,7 @@ export function useClient<
         >,
         TError,
         TData,
-        ReturnType<typeof getClientQueryKey>
+        ReturnType<typeof getGetClientKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10213,7 +10207,7 @@ export function useSuspenseClient<
         >,
         TError,
         TData,
-        ReturnType<typeof getClientQueryKey>
+        ReturnType<typeof getGetClientKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10228,7 +10222,7 @@ export function useSuspenseClient<
   )
 }
 
-export function getPostClientRunMutationKey() {
+export function getPostClientRunKey() {
   return ['client', '/client/run', 'POST'] as const
 }
 
@@ -10243,7 +10237,7 @@ export function getPostClientRunMutationOptions<TError = DefaultError, TOnMutate
     void,
     TOnMutateResult
   >({
-    mutationKey: getPostClientRunMutationKey(),
+    mutationKey: getPostClientRunKey(),
     async mutationFn() {
       return parseResponse(clientClient.client.run.$post(undefined, options))
     },
@@ -10307,7 +10301,7 @@ export function getItemsKey() {
   return ['items'] as const
 }
 
-export function getBooksQueryKey() {
+export function getGetBooksKey() {
   return ['books', '/books'] as const
 }
 
@@ -10321,9 +10315,9 @@ export function getBooksQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof booksClient.books.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getBooksQueryKey>
+    ReturnType<typeof getGetBooksKey>
   >({
-    queryKey: getBooksQueryKey(),
+    queryKey: getGetBooksKey(),
     queryFn({ signal }) {
       return parseResponse(
         booksClient.books.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10346,7 +10340,7 @@ export function useBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10375,7 +10369,7 @@ export function useSuspenseBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10390,7 +10384,7 @@ export function useSuspenseBooks<
   )
 }
 
-export function getItemsQueryKey() {
+export function getGetItemsKey() {
   return ['items', '/items'] as const
 }
 
@@ -10404,9 +10398,9 @@ export function getItemsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof itemsClient.items.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getItemsQueryKey>
+    ReturnType<typeof getGetItemsKey>
   >({
-    queryKey: getItemsQueryKey(),
+    queryKey: getGetItemsKey(),
     queryFn({ signal }) {
       return parseResponse(
         itemsClient.items.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10429,7 +10423,7 @@ export function useItems<
         >,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10458,7 +10452,7 @@ export function useSuspenseItems<
         >,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10499,7 +10493,7 @@ export function getItemsKey() {
   return ['items'] as const
 }
 
-export function getBooksQueryKey() {
+export function getGetBooksKey() {
   return ['books', '/books'] as const
 }
 
@@ -10511,9 +10505,9 @@ export function getBooksQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.books.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getBooksQueryKey>
+    ReturnType<typeof getGetBooksKey>
   >({
-    queryKey: getBooksQueryKey(),
+    queryKey: getGetBooksKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.books.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10532,7 +10526,7 @@ export function useBooks<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.books.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10557,7 +10551,7 @@ export function useSuspenseBooks<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.books.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10572,7 +10566,7 @@ export function useSuspenseBooks<
   )
 }
 
-export function getItemsQueryKey() {
+export function getGetItemsKey() {
   return ['items', '/items'] as const
 }
 
@@ -10584,9 +10578,9 @@ export function getItemsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getItemsQueryKey>
+    ReturnType<typeof getGetItemsKey>
   >({
-    queryKey: getItemsQueryKey(),
+    queryKey: getGetItemsKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.items.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10605,7 +10599,7 @@ export function useItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10630,7 +10624,7 @@ export function useSuspenseItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10683,7 +10677,7 @@ export function getV2PublicKey() {
   return ['v2-public'] as const
 }
 
-export function getQueryKey() {
+export function getGetKey() {
   return ['', '/'] as const
 }
 
@@ -10695,9 +10689,9 @@ export function getQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getQueryKey>
+    ReturnType<typeof getGetKey>
   >({
-    queryKey: getQueryKey(),
+    queryKey: getGetKey(),
     queryFn({ signal }) {
       return parseResponse(
         __rootClient.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10716,7 +10710,7 @@ export function useGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10741,7 +10735,7 @@ export function useSuspenseGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof __rootClient.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10756,7 +10750,7 @@ export function useSuspenseGet<
   )
 }
 
-export function getBooksQueryKey() {
+export function getGetBooksKey() {
   return ['books', '/books'] as const
 }
 
@@ -10770,9 +10764,9 @@ export function getBooksQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof booksClient.books.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getBooksQueryKey>
+    ReturnType<typeof getGetBooksKey>
   >({
-    queryKey: getBooksQueryKey(),
+    queryKey: getGetBooksKey(),
     queryFn({ signal }) {
       return parseResponse(
         booksClient.books.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -10795,7 +10789,7 @@ export function useBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10824,7 +10818,7 @@ export function useSuspenseBooks<
         >,
         TError,
         TData,
-        ReturnType<typeof getBooksQueryKey>
+        ReturnType<typeof getGetBooksKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10839,7 +10833,7 @@ export function useSuspenseBooks<
   )
 }
 
-export function getPostBooksMutationKey() {
+export function getPostBooksKey() {
   return ['books', '/books', 'POST'] as const
 }
 
@@ -10852,7 +10846,7 @@ export function getPostBooksMutationOptions<TError = DefaultError, TOnMutateResu
     void,
     TOnMutateResult
   >({
-    mutationKey: getPostBooksMutationKey(),
+    mutationKey: getPostBooksKey(),
     async mutationFn() {
       return parseResponse(booksClient.books.$post(undefined, options))
     },
@@ -10888,7 +10882,7 @@ export function usePostBooks<TError = DefaultError, TOnMutateResult = unknown>(
   )
 }
 
-export function getV2PublicPingQueryKey() {
+export function getGetV2PublicPingKey() {
   return ['v2-public', '/v2-public/ping'] as const
 }
 
@@ -10912,9 +10906,9 @@ export function getV2PublicPingQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getV2PublicPingQueryKey>
+    ReturnType<typeof getGetV2PublicPingKey>
   >({
-    queryKey: getV2PublicPingQueryKey(),
+    queryKey: getGetV2PublicPingKey(),
     queryFn({ signal }) {
       return parseResponse(
         v2PublicClient['v2-public'].ping.$get(undefined, {
@@ -10948,7 +10942,7 @@ export function useV2PublicPing<
         >,
         TError,
         TData,
-        ReturnType<typeof getV2PublicPingQueryKey>
+        ReturnType<typeof getGetV2PublicPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -10985,7 +10979,7 @@ export function useSuspenseV2PublicPing<
         >,
         TError,
         TData,
-        ReturnType<typeof getV2PublicPingQueryKey>
+        ReturnType<typeof getGetV2PublicPingKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11033,7 +11027,7 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './client'
 
-export function getQueryKey() {
+export function getGetKey() {
   return ['', '/'] as const
 }
 
@@ -11045,9 +11039,9 @@ export function getQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.index.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getQueryKey>
+    ReturnType<typeof getGetKey>
   >({
-    queryKey: getQueryKey(),
+    queryKey: getGetKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.index.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -11066,7 +11060,7 @@ export function useGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.index.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11091,7 +11085,7 @@ export function useSuspenseGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.index.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11125,7 +11119,7 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './client'
 
-export function getQueryKey() {
+export function getGetKey() {
   return ['', '/'] as const
 }
 
@@ -11137,9 +11131,9 @@ export function getQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getQueryKey>
+    ReturnType<typeof getGetKey>
   >({
-    queryKey: getQueryKey(),
+    queryKey: getGetKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -11158,7 +11152,7 @@ export function useGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11183,7 +11177,7 @@ export function useSuspenseGet<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getQueryKey>
+        ReturnType<typeof getGetKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11291,7 +11285,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, cookie: __, ...keyArgs } = args
   return ['users', '/users', keyArgs] as const
 }
@@ -11304,9 +11298,9 @@ export function getUsersQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >({
-    queryKey: getUsersQueryKey(args),
+    queryKey: getGetUsersKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.users.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -11326,7 +11320,7 @@ export function useUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11352,7 +11346,7 @@ export function useSuspenseUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersQueryKey>
+        ReturnType<typeof getGetUsersKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11367,7 +11361,7 @@ export function useSuspenseUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(args: InferRequestType<typeof client.users.$get>) {
+export function getGetUsersInfiniteKey(args: InferRequestType<typeof client.users.$get>) {
   const { header: _, cookie: __, ...keyArgs } = args
   return ['users', '/users', 'infinite', keyArgs] as const
 }
@@ -11403,14 +11397,14 @@ export function getUsersInfiniteQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersInfiniteQueryKey>,
+    ReturnType<typeof getGetUsersInfiniteKey>,
     TPageParam
   >({
-    queryKey: getUsersInfiniteQueryKey(args),
+    queryKey: getGetUsersInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
-    }: QueryFunctionContext<ReturnType<typeof getUsersInfiniteQueryKey>, TPageParam>) {
+    }: QueryFunctionContext<ReturnType<typeof getGetUsersInfiniteKey>, TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(args, pageParam), {
           ...options,
@@ -11454,7 +11448,7 @@ export function useInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -11504,7 +11498,7 @@ export function useSuspenseInfiniteUsers<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getUsersInfiniteQueryKey>,
+        ReturnType<typeof getGetUsersInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -11523,7 +11517,7 @@ export function useSuspenseInfiniteUsers<
   )
 }
 
-export function getItemsQueryKey(args: InferRequestType<typeof client.items.$get>) {
+export function getGetItemsKey(args: InferRequestType<typeof client.items.$get>) {
   const { cookie: _, ...keyArgs } = args
   return ['items', '/items', keyArgs] as const
 }
@@ -11536,9 +11530,9 @@ export function getItemsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getItemsQueryKey>
+    ReturnType<typeof getGetItemsKey>
   >({
-    queryKey: getItemsQueryKey(args),
+    queryKey: getGetItemsKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.items.$get(args, { ...options, init: { ...options?.init, signal } }),
@@ -11558,7 +11552,7 @@ export function useItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11584,7 +11578,7 @@ export function useSuspenseItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -11809,9 +11803,7 @@ export function getUsersKey() {
   return ['users'] as const
 }
 
-export function getUsersQueryKey(
-  args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>,
-) {
+export function getGetUsersKey(args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>) {
   const { header: _, cookie: __, ...keyArgs } = toValue(args)
   return ['users', '/users', keyArgs] as const
 }
@@ -11821,7 +11813,7 @@ export function getUsersQueryOptions(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersQueryKey(args)),
+    queryKey: computed(() => getGetUsersKey(args)),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.users.$get(toValue(args), { ...options, init: { ...options?.init, signal } }),
@@ -11843,7 +11835,7 @@ export function useUsers<
           TError,
           TData,
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
-          ReturnType<typeof getUsersQueryKey>
+          ReturnType<typeof getGetUsersKey>
         >,
         { queryKey: unknown }
       >,
@@ -11858,11 +11850,11 @@ export function useUsers<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getUsersQueryKey>
+    ReturnType<typeof getGetUsersKey>
   >(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersQueryKey(args)),
+      queryKey: computed(() => getGetUsersKey(args)),
       queryFn({ signal }) {
         return parseResponse(
           client.users.$get(toValue(args), {
@@ -11876,7 +11868,7 @@ export function useUsers<
   )
 }
 
-export function getUsersInfiniteQueryKey(
+export function getGetUsersInfiniteKey(
   args: MaybeRefOrGetter<InferRequestType<typeof client.users.$get>>,
 ) {
   const { header: _, cookie: __, ...keyArgs } = toValue(args)
@@ -11894,7 +11886,7 @@ export function getUsersInfiniteQueryOptions<TPageParam = unknown>(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getUsersInfiniteQueryKey(args)),
+    queryKey: computed(() => getGetUsersInfiniteKey(args)),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client.users.$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -11927,7 +11919,7 @@ export function useInfiniteUsers<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.users.$get>>>>>,
           TError,
           TData,
-          ReturnType<typeof getUsersInfiniteQueryKey>,
+          ReturnType<typeof getGetUsersInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -11942,7 +11934,7 @@ export function useInfiniteUsers<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: computed(() => getUsersInfiniteQueryKey(args)),
+      queryKey: computed(() => getGetUsersInfiniteKey(args)),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client.users.$get(pagination.getRequestArgs(toValue(args), pageParam), {
@@ -11956,9 +11948,7 @@ export function useInfiniteUsers<
   )
 }
 
-export function getItemsQueryKey(
-  args: MaybeRefOrGetter<InferRequestType<typeof client.items.$get>>,
-) {
+export function getGetItemsKey(args: MaybeRefOrGetter<InferRequestType<typeof client.items.$get>>) {
   const { cookie: _, ...keyArgs } = toValue(args)
   return ['items', '/items', keyArgs] as const
 }
@@ -11968,7 +11958,7 @@ export function getItemsQueryOptions(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getItemsQueryKey(args)),
+    queryKey: computed(() => getGetItemsKey(args)),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.items.$get(toValue(args), { ...options, init: { ...options?.init, signal } }),
@@ -11990,7 +11980,7 @@ export function useItems<
           TError,
           TData,
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
-          ReturnType<typeof getItemsQueryKey>
+          ReturnType<typeof getGetItemsKey>
         >,
         { queryKey: unknown }
       >,
@@ -12005,11 +11995,11 @@ export function useItems<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getItemsQueryKey>
+    ReturnType<typeof getGetItemsKey>
   >(
     {
       ...queryOptions,
-      queryKey: computed(() => getItemsQueryKey(args)),
+      queryKey: computed(() => getGetItemsKey(args)),
       queryFn({ signal }) {
         return parseResponse(
           client.items.$get(toValue(args), {
@@ -12062,19 +12052,19 @@ describe('hooks: a GET hook named like a library import', () => {
         'getMutationKey',
         'getQueryKey',
         'getUsersKey',
-        'getQueryQueryKey',
+        'getGetQueryKey',
         'getQueryQueryOptions',
         'useGetQuery',
         'useSuspenseGetQuery',
-        'getQueryInfiniteQueryKey',
+        'getGetQueryInfiniteKey',
         'getQueryInfiniteQueryOptions',
         'useInfiniteGetQuery',
         'useSuspenseInfiniteGetQuery',
-        'getMutationQueryKey',
+        'getGetMutationKey',
         'getMutationQueryOptions',
         'useGetMutation',
         'useSuspenseGetMutation',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'useUsers',
         'useSuspenseUsers',
@@ -12086,16 +12076,16 @@ describe('hooks: a GET hook named like a library import', () => {
         'getMutationKey',
         'getQueryKey',
         'getUsersKey',
-        'getQueryQueryKey',
+        'getGetQueryKey',
         'getQueryQueryOptions',
         'useGetQuery',
-        'getQueryInfiniteQueryKey',
+        'getGetQueryInfiniteKey',
         'getQueryInfiniteQueryOptions',
         'useInfiniteGetQuery',
-        'getMutationQueryKey',
+        'getGetMutationKey',
         'getMutationQueryOptions',
         'useGetMutation',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'useUsers',
       ],
@@ -12106,16 +12096,16 @@ describe('hooks: a GET hook named like a library import', () => {
         'getMutationKey',
         'getQueryKey',
         'getUsersKey',
-        'getQueryQueryKey',
+        'getGetQueryKey',
         'getQueryQueryOptions',
         'createGetQuery',
-        'getQueryInfiniteQueryKey',
+        'getGetQueryInfiniteKey',
         'getQueryInfiniteQueryOptions',
         'createInfiniteGetQuery',
-        'getMutationQueryKey',
+        'getGetMutationKey',
         'getMutationQueryOptions',
         'createGetMutation',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'createUsers',
       ],
@@ -12126,16 +12116,16 @@ describe('hooks: a GET hook named like a library import', () => {
         'getMutationKey',
         'getQueryKey',
         'getUsersKey',
-        'getQueryQueryKey',
+        'getGetQueryKey',
         'getQueryQueryOptions',
         'injectGetQuery',
-        'getQueryInfiniteQueryKey',
+        'getGetQueryInfiniteKey',
         'getQueryInfiniteQueryOptions',
         'injectInfiniteGetQuery',
-        'getMutationQueryKey',
+        'getGetMutationKey',
         'getMutationQueryOptions',
         'injectGetMutation',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'injectUsers',
       ],
@@ -12179,15 +12169,15 @@ describe('hooks: a GET hook of the root path', () => {
       'tanstack-query',
       [
         'getUsersKey',
-        'getQueryKey',
+        'getGetKey',
         'getQueryOptions',
         'useGet',
         'useSuspenseGet',
-        'getInfiniteQueryKey',
+        'getGetInfiniteKey',
         'getInfiniteQueryOptions',
         'useInfiniteGet',
         'useSuspenseInfiniteGet',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'useUsers',
         'useSuspenseUsers',
@@ -12197,15 +12187,15 @@ describe('hooks: a GET hook of the root path', () => {
       'preact-query',
       [
         'getUsersKey',
-        'getQueryKey',
+        'getGetKey',
         'getQueryOptions',
         'useGet',
         'useSuspenseGet',
-        'getInfiniteQueryKey',
+        'getGetInfiniteKey',
         'getInfiniteQueryOptions',
         'useInfiniteGet',
         'useSuspenseInfiniteGet',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'useUsers',
         'useSuspenseUsers',
@@ -12215,13 +12205,13 @@ describe('hooks: a GET hook of the root path', () => {
       'vue-query',
       [
         'getUsersKey',
-        'getQueryKey',
+        'getGetKey',
         'getQueryOptions',
         'useGet',
-        'getInfiniteQueryKey',
+        'getGetInfiniteKey',
         'getInfiniteQueryOptions',
         'useInfiniteGet',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'useUsers',
       ],
@@ -12230,13 +12220,13 @@ describe('hooks: a GET hook of the root path', () => {
       'solid-query',
       [
         'getUsersKey',
-        'getQueryKey',
+        'getGetKey',
         'getQueryOptions',
         'createGet',
-        'getInfiniteQueryKey',
+        'getGetInfiniteKey',
         'getInfiniteQueryOptions',
         'createInfiniteGet',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'createUsers',
       ],
@@ -12245,13 +12235,13 @@ describe('hooks: a GET hook of the root path', () => {
       'svelte-query',
       [
         'getUsersKey',
-        'getQueryKey',
+        'getGetKey',
         'getQueryOptions',
         'createGet',
-        'getInfiniteQueryKey',
+        'getGetInfiniteKey',
         'getInfiniteQueryOptions',
         'createInfiniteGet',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'createUsers',
       ],
@@ -12260,13 +12250,13 @@ describe('hooks: a GET hook of the root path', () => {
       'angular-query',
       [
         'getUsersKey',
-        'getQueryKey',
+        'getGetKey',
         'getQueryOptions',
         'injectGet',
-        'getInfiniteQueryKey',
+        'getGetInfiniteKey',
         'getInfiniteQueryOptions',
         'injectInfiniteGet',
-        'getUsersQueryKey',
+        'getGetUsersKey',
         'getUsersQueryOptions',
         'injectUsers',
       ],
@@ -12293,17 +12283,17 @@ describe('hooks: a GET hook of the root path', () => {
     expect(names).toStrictEqual(hookNames)
   })
 
-  // `GET /get` is `useGet` by its path and comes first, so the root is numbered.
+  // `GET /get` is `useGet` by its path and comes first, so the root hook and options are numbered.
   it.concurrent.each([
     [
       'tanstack-query',
       [
-        'getGetKey',
-        'getGetQueryKey',
+        'getGetKey2',
+        'getGetGetKey',
         'getGetQueryOptions',
         'useGet',
         'useSuspenseGet',
-        'get2QueryKey',
+        'getGetKey',
         'get2QueryOptions',
         'useGet2',
         'useSuspenseGet2',
@@ -12312,11 +12302,11 @@ describe('hooks: a GET hook of the root path', () => {
     [
       'angular-query',
       [
-        'getGetKey',
-        'getGetQueryKey',
+        'getGetKey2',
+        'getGetGetKey',
         'getGetQueryOptions',
         'injectGet',
-        'get2QueryKey',
+        'getGetKey',
         'get2QueryOptions',
         'injectGet2',
       ],
@@ -12691,7 +12681,7 @@ export function getMessagesKey() {
   return ['messages'] as const
 }
 
-export function getMessagesGetDetailsAddressAddressQueryKey(
+export function getGetMessagesGetDetailsAddressAddressKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", args] as const
@@ -12720,9 +12710,9 @@ export function getMessagesGetDetailsAddressAddressQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
   >({
-    queryKey: getMessagesGetDetailsAddressAddressQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.messages["getDetails(address='{address}')"].$get(args, {
@@ -12759,7 +12749,7 @@ export function useMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -12802,7 +12792,7 @@ export function useSuspenseMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -12820,7 +12810,7 @@ export function useSuspenseMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getMessagesGetDetailsAddressAddressInfiniteQueryKey(
+export function getGetMessagesGetDetailsAddressAddressInfiniteKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", 'infinite', args] as const
@@ -12877,15 +12867,15 @@ export function getMessagesGetDetailsAddressAddressInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
     TPageParam
   >({
-    queryKey: getMessagesGetDetailsAddressAddressInfiniteQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
     }: QueryFunctionContext<
-      ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+      ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
       TPageParam
     >) {
       return parseResponse(
@@ -12953,7 +12943,7 @@ export function useInfiniteMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -13029,7 +13019,7 @@ export function useSuspenseInfiniteMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -13052,7 +13042,7 @@ export function useSuspenseInfiniteMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getDeleteMessagesGetDetailsAddressAddressMutationKey() {
+export function getDeleteMessagesGetDetailsAddressAddressKey() {
   return ['messages', "/messages/getDetails(address='{address}')", 'DELETE'] as const
 }
 
@@ -13075,7 +13065,7 @@ export function getDeleteMessagesGetDetailsAddressAddressMutationOptions<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteMessagesGetDetailsAddressAddressMutationKey(),
+    mutationKey: getDeleteMessagesGetDetailsAddressAddressKey(),
     async mutationFn(
       args: InferRequestType<
         (typeof client.messages)["getDetails(address='{address}')"]['$delete']
@@ -13130,7 +13120,7 @@ export function useDeleteMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getPackagesIdIdQueryKey() {
+export function getGetPackagesIdIdKey() {
   return ["Packages(Id='{id}')", "/Packages(Id='{id}')"] as const
 }
 
@@ -13150,9 +13140,9 @@ export function getPackagesIdIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getPackagesIdIdQueryKey>
+    ReturnType<typeof getGetPackagesIdIdKey>
   >({
-    queryKey: getPackagesIdIdQueryKey(),
+    queryKey: getGetPackagesIdIdKey(),
     queryFn({ signal }) {
       return parseResponse(
         client["Packages(Id='{id}')"].$get(undefined, {
@@ -13184,7 +13174,7 @@ export function usePackagesIdId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPackagesIdIdQueryKey>
+        ReturnType<typeof getGetPackagesIdIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -13219,7 +13209,7 @@ export function useSuspensePackagesIdId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPackagesIdIdQueryKey>
+        ReturnType<typeof getGetPackagesIdIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -13270,7 +13260,7 @@ export function getMessagesKey() {
   return ['messages'] as const
 }
 
-export function getMessagesGetDetailsAddressAddressQueryKey(
+export function getGetMessagesGetDetailsAddressAddressKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", args] as const
@@ -13299,9 +13289,9 @@ export function getMessagesGetDetailsAddressAddressQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
   >({
-    queryKey: getMessagesGetDetailsAddressAddressQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.messages["getDetails(address='{address}')"].$get(args, {
@@ -13338,7 +13328,7 @@ export function useMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -13381,7 +13371,7 @@ export function useSuspenseMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -13399,7 +13389,7 @@ export function useSuspenseMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getMessagesGetDetailsAddressAddressInfiniteQueryKey(
+export function getGetMessagesGetDetailsAddressAddressInfiniteKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", 'infinite', args] as const
@@ -13456,15 +13446,15 @@ export function getMessagesGetDetailsAddressAddressInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
     TPageParam
   >({
-    queryKey: getMessagesGetDetailsAddressAddressInfiniteQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
     }: QueryFunctionContext<
-      ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+      ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
       TPageParam
     >) {
       return parseResponse(
@@ -13532,7 +13522,7 @@ export function useInfiniteMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -13608,7 +13598,7 @@ export function useSuspenseInfiniteMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -13631,7 +13621,7 @@ export function useSuspenseInfiniteMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getDeleteMessagesGetDetailsAddressAddressMutationKey() {
+export function getDeleteMessagesGetDetailsAddressAddressKey() {
   return ['messages', "/messages/getDetails(address='{address}')", 'DELETE'] as const
 }
 
@@ -13654,7 +13644,7 @@ export function getDeleteMessagesGetDetailsAddressAddressMutationOptions<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteMessagesGetDetailsAddressAddressMutationKey(),
+    mutationKey: getDeleteMessagesGetDetailsAddressAddressKey(),
     async mutationFn(
       args: InferRequestType<
         (typeof client.messages)["getDetails(address='{address}')"]['$delete']
@@ -13709,7 +13699,7 @@ export function useDeleteMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getPackagesIdIdQueryKey() {
+export function getGetPackagesIdIdKey() {
   return ["Packages(Id='{id}')", "/Packages(Id='{id}')"] as const
 }
 
@@ -13729,9 +13719,9 @@ export function getPackagesIdIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getPackagesIdIdQueryKey>
+    ReturnType<typeof getGetPackagesIdIdKey>
   >({
-    queryKey: getPackagesIdIdQueryKey(),
+    queryKey: getGetPackagesIdIdKey(),
     queryFn({ signal }) {
       return parseResponse(
         client["Packages(Id='{id}')"].$get(undefined, {
@@ -13763,7 +13753,7 @@ export function usePackagesIdId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPackagesIdIdQueryKey>
+        ReturnType<typeof getGetPackagesIdIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -13798,7 +13788,7 @@ export function useSuspensePackagesIdId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPackagesIdIdQueryKey>
+        ReturnType<typeof getGetPackagesIdIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -13845,7 +13835,7 @@ export function getMessagesKey() {
   return ['messages'] as const
 }
 
-export function getMessagesGetDetailsAddressAddressQueryKey(
+export function getGetMessagesGetDetailsAddressAddressKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", args] as const
@@ -13874,9 +13864,9 @@ export function getMessagesGetDetailsAddressAddressQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
   >({
-    queryKey: getMessagesGetDetailsAddressAddressQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.messages["getDetails(address='{address}')"].$get(args, {
@@ -13914,7 +13904,7 @@ export function createMessagesGetDetailsAddressAddress<
           >,
           TError,
           TData,
-          ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+          ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
         >
       >,
       'queryKey' | 'queryFn'
@@ -13932,7 +13922,7 @@ export function createMessagesGetDetailsAddressAddress<
   }, queryClient)
 }
 
-export function getMessagesGetDetailsAddressAddressInfiniteQueryKey(
+export function getGetMessagesGetDetailsAddressAddressInfiniteKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", 'infinite', args] as const
@@ -13989,15 +13979,15 @@ export function getMessagesGetDetailsAddressAddressInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
     TPageParam
   >({
-    queryKey: getMessagesGetDetailsAddressAddressInfiniteQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
     }: QueryFunctionContext<
-      ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+      ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
       TPageParam
     >) {
       return parseResponse(
@@ -14066,7 +14056,7 @@ export function createInfiniteMessagesGetDetailsAddressAddress<
           >,
           TError,
           TData,
-          ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+          ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
           TPageParam
         >
       >,
@@ -14089,7 +14079,7 @@ export function createInfiniteMessagesGetDetailsAddressAddress<
   }, queryClient)
 }
 
-export function getDeleteMessagesGetDetailsAddressAddressMutationKey() {
+export function getDeleteMessagesGetDetailsAddressAddressKey() {
   return ['messages', "/messages/getDetails(address='{address}')", 'DELETE'] as const
 }
 
@@ -14112,7 +14102,7 @@ export function getDeleteMessagesGetDetailsAddressAddressMutationOptions<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteMessagesGetDetailsAddressAddressMutationKey(),
+    mutationKey: getDeleteMessagesGetDetailsAddressAddressKey(),
     async mutationFn(
       args: InferRequestType<
         (typeof client.messages)["getDetails(address='{address}')"]['$delete']
@@ -14170,7 +14160,7 @@ export function createDeleteMessagesGetDetailsAddressAddress<
   }, queryClient)
 }
 
-export function getPackagesIdIdQueryKey() {
+export function getGetPackagesIdIdKey() {
   return ["Packages(Id='{id}')", "/Packages(Id='{id}')"] as const
 }
 
@@ -14190,9 +14180,9 @@ export function getPackagesIdIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getPackagesIdIdQueryKey>
+    ReturnType<typeof getGetPackagesIdIdKey>
   >({
-    queryKey: getPackagesIdIdQueryKey(),
+    queryKey: getGetPackagesIdIdKey(),
     queryFn({ signal }) {
       return parseResponse(
         client["Packages(Id='{id}')"].$get(undefined, {
@@ -14225,7 +14215,7 @@ export function createPackagesIdId<
           >,
           TError,
           TData,
-          ReturnType<typeof getPackagesIdIdQueryKey>
+          ReturnType<typeof getGetPackagesIdIdKey>
         >
       >,
       'queryKey' | 'queryFn'
@@ -14267,7 +14257,7 @@ export function getMessagesKey() {
   return ['messages'] as const
 }
 
-export function getMessagesGetDetailsAddressAddressQueryKey(
+export function getGetMessagesGetDetailsAddressAddressKey(
   args: MaybeRefOrGetter<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>
   >,
@@ -14282,7 +14272,7 @@ export function getMessagesGetDetailsAddressAddressQueryOptions(
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getMessagesGetDetailsAddressAddressQueryKey(args)),
+    queryKey: computed(() => getGetMessagesGetDetailsAddressAddressKey(args)),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client.messages["getDetails(address='{address}')"].$get(toValue(args), {
@@ -14331,7 +14321,7 @@ export function useMessagesGetDetailsAddressAddress<
               >
             >
           >,
-          ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+          ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
         >,
         { queryKey: unknown }
       >,
@@ -14352,11 +14342,11 @@ export function useMessagesGetDetailsAddressAddress<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
   >(
     {
       ...queryOptions,
-      queryKey: computed(() => getMessagesGetDetailsAddressAddressQueryKey(args)),
+      queryKey: computed(() => getGetMessagesGetDetailsAddressAddressKey(args)),
       queryFn({ signal }) {
         return parseResponse(
           client.messages["getDetails(address='{address}')"].$get(toValue(args), {
@@ -14370,7 +14360,7 @@ export function useMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getMessagesGetDetailsAddressAddressInfiniteQueryKey(
+export function getGetMessagesGetDetailsAddressAddressInfiniteKey(
   args: MaybeRefOrGetter<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>
   >,
@@ -14396,7 +14386,7 @@ export function getMessagesGetDetailsAddressAddressInfiniteQueryOptions<TPagePar
   options?: ClientRequestOptions,
 ) {
   return {
-    queryKey: computed(() => getMessagesGetDetailsAddressAddressInfiniteQueryKey(args)),
+    queryKey: computed(() => getGetMessagesGetDetailsAddressAddressInfiniteKey(args)),
     queryFn({ pageParam, signal }: QueryFunctionContext<readonly unknown[], TPageParam>) {
       return parseResponse(
         client.messages["getDetails(address='{address}')"].$get(
@@ -14445,7 +14435,7 @@ export function useInfiniteMessagesGetDetailsAddressAddress<
           >,
           TError,
           TData,
-          ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+          ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
           TPageParam
         >,
         { queryKey: unknown }
@@ -14460,7 +14450,7 @@ export function useInfiniteMessagesGetDetailsAddressAddress<
   return useInfiniteQuery(
     {
       ...queryOptions,
-      queryKey: computed(() => getMessagesGetDetailsAddressAddressInfiniteQueryKey(args)),
+      queryKey: computed(() => getGetMessagesGetDetailsAddressAddressInfiniteKey(args)),
       queryFn({ pageParam, signal }) {
         return parseResponse(
           client.messages["getDetails(address='{address}')"].$get(
@@ -14474,7 +14464,7 @@ export function useInfiniteMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getDeleteMessagesGetDetailsAddressAddressMutationKey() {
+export function getDeleteMessagesGetDetailsAddressAddressKey() {
   return ['messages', "/messages/getDetails(address='{address}')", 'DELETE'] as const
 }
 
@@ -14497,7 +14487,7 @@ export function getDeleteMessagesGetDetailsAddressAddressMutationOptions<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteMessagesGetDetailsAddressAddressMutationKey(),
+    mutationKey: getDeleteMessagesGetDetailsAddressAddressKey(),
     async mutationFn(
       args: InferRequestType<
         (typeof client.messages)["getDetails(address='{address}')"]['$delete']
@@ -14557,13 +14547,13 @@ export function useDeleteMessagesGetDetailsAddressAddress<
   )
 }
 
-export function getPackagesIdIdQueryKey() {
+export function getGetPackagesIdIdKey() {
   return ["Packages(Id='{id}')", "/Packages(Id='{id}')"] as const
 }
 
 export function getPackagesIdIdQueryOptions(options?: ClientRequestOptions) {
   return {
-    queryKey: getPackagesIdIdQueryKey(),
+    queryKey: getGetPackagesIdIdKey(),
     queryFn({ signal }: QueryFunctionContext) {
       return parseResponse(
         client["Packages(Id='{id}')"].$get(undefined, {
@@ -14603,7 +14593,7 @@ export function usePackagesIdId<
               >
             >
           >,
-          ReturnType<typeof getPackagesIdIdQueryKey>
+          ReturnType<typeof getGetPackagesIdIdKey>
         >,
         { queryKey: unknown }
       >,
@@ -14622,11 +14612,11 @@ export function usePackagesIdId<
     >,
     TError,
     TData,
-    ReturnType<typeof getPackagesIdIdQueryKey>
+    ReturnType<typeof getGetPackagesIdIdKey>
   >(
     {
       ...queryOptions,
-      queryKey: getPackagesIdIdQueryKey(),
+      queryKey: getGetPackagesIdIdKey(),
       queryFn({ signal }) {
         return parseResponse(
           client["Packages(Id='{id}')"].$get(undefined, {
@@ -14672,7 +14662,7 @@ export function getMessagesKey() {
   return ['messages'] as const
 }
 
-export function getMessagesGetDetailsAddressAddressQueryKey(
+export function getGetMessagesGetDetailsAddressAddressKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", args] as const
@@ -14701,9 +14691,9 @@ export function getMessagesGetDetailsAddressAddressQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
   >({
-    queryKey: getMessagesGetDetailsAddressAddressQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.messages["getDetails(address='{address}')"].$get(args, {
@@ -14740,7 +14730,7 @@ export function createMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -14757,7 +14747,7 @@ export function createMessagesGetDetailsAddressAddress<
   }, queryClient)
 }
 
-export function getMessagesGetDetailsAddressAddressInfiniteQueryKey(
+export function getGetMessagesGetDetailsAddressAddressInfiniteKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", 'infinite', args] as const
@@ -14814,15 +14804,15 @@ export function getMessagesGetDetailsAddressAddressInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
     TPageParam
   >({
-    queryKey: getMessagesGetDetailsAddressAddressInfiniteQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
     }: QueryFunctionContext<
-      ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+      ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
       TPageParam
     >) {
       return parseResponse(
@@ -14890,7 +14880,7 @@ export function createInfiniteMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -14912,7 +14902,7 @@ export function createInfiniteMessagesGetDetailsAddressAddress<
   }, queryClient)
 }
 
-export function getDeleteMessagesGetDetailsAddressAddressMutationKey() {
+export function getDeleteMessagesGetDetailsAddressAddressKey() {
   return ['messages', "/messages/getDetails(address='{address}')", 'DELETE'] as const
 }
 
@@ -14935,7 +14925,7 @@ export function getDeleteMessagesGetDetailsAddressAddressMutationOptions<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteMessagesGetDetailsAddressAddressMutationKey(),
+    mutationKey: getDeleteMessagesGetDetailsAddressAddressKey(),
     async mutationFn(
       args: InferRequestType<
         (typeof client.messages)["getDetails(address='{address}')"]['$delete']
@@ -14989,7 +14979,7 @@ export function createDeleteMessagesGetDetailsAddressAddress<
   }, queryClient)
 }
 
-export function getPackagesIdIdQueryKey() {
+export function getGetPackagesIdIdKey() {
   return ["Packages(Id='{id}')", "/Packages(Id='{id}')"] as const
 }
 
@@ -15009,9 +14999,9 @@ export function getPackagesIdIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getPackagesIdIdQueryKey>
+    ReturnType<typeof getGetPackagesIdIdKey>
   >({
-    queryKey: getPackagesIdIdQueryKey(),
+    queryKey: getGetPackagesIdIdKey(),
     queryFn({ signal }) {
       return parseResponse(
         client["Packages(Id='{id}')"].$get(undefined, {
@@ -15043,7 +15033,7 @@ export function createPackagesIdId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPackagesIdIdQueryKey>
+        ReturnType<typeof getGetPackagesIdIdKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -15088,7 +15078,7 @@ export function getMessagesKey() {
   return ['messages'] as const
 }
 
-export function getMessagesGetDetailsAddressAddressQueryKey(
+export function getGetMessagesGetDetailsAddressAddressKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", args] as const
@@ -15117,9 +15107,9 @@ export function getMessagesGetDetailsAddressAddressQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
   >({
-    queryKey: getMessagesGetDetailsAddressAddressQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressKey(args),
     queryFn({ signal }) {
       return parseResponse(
         client.messages["getDetails(address='{address}')"].$get(args, {
@@ -15156,7 +15146,7 @@ export function injectMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressQueryKey>
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -15172,7 +15162,7 @@ export function injectMessagesGetDetailsAddressAddress<
   })
 }
 
-export function getMessagesGetDetailsAddressAddressInfiniteQueryKey(
+export function getGetMessagesGetDetailsAddressAddressInfiniteKey(
   args: InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$get']>,
 ) {
   return ['messages', "/messages/getDetails(address='{address}')", 'infinite', args] as const
@@ -15229,15 +15219,15 @@ export function getMessagesGetDetailsAddressAddressInfiniteQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+    ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
     TPageParam
   >({
-    queryKey: getMessagesGetDetailsAddressAddressInfiniteQueryKey(args),
+    queryKey: getGetMessagesGetDetailsAddressAddressInfiniteKey(args),
     queryFn({
       pageParam,
       signal,
     }: QueryFunctionContext<
-      ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+      ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
       TPageParam
     >) {
       return parseResponse(
@@ -15305,7 +15295,7 @@ export function injectInfiniteMessagesGetDetailsAddressAddress<
         >,
         TError,
         TData,
-        ReturnType<typeof getMessagesGetDetailsAddressAddressInfiniteQueryKey>,
+        ReturnType<typeof getGetMessagesGetDetailsAddressAddressInfiniteKey>,
         TPageParam
       >,
       'queryKey' | 'queryFn' | 'initialPageParam' | 'getNextPageParam'
@@ -15326,7 +15316,7 @@ export function injectInfiniteMessagesGetDetailsAddressAddress<
   })
 }
 
-export function getDeleteMessagesGetDetailsAddressAddressMutationKey() {
+export function getDeleteMessagesGetDetailsAddressAddressKey() {
   return ['messages', "/messages/getDetails(address='{address}')", 'DELETE'] as const
 }
 
@@ -15349,7 +15339,7 @@ export function getDeleteMessagesGetDetailsAddressAddressMutationOptions<
     InferRequestType<(typeof client.messages)["getDetails(address='{address}')"]['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteMessagesGetDetailsAddressAddressMutationKey(),
+    mutationKey: getDeleteMessagesGetDetailsAddressAddressKey(),
     async mutationFn(
       args: InferRequestType<
         (typeof client.messages)["getDetails(address='{address}')"]['$delete']
@@ -15402,7 +15392,7 @@ export function injectDeleteMessagesGetDetailsAddressAddress<
   })
 }
 
-export function getPackagesIdIdQueryKey() {
+export function getGetPackagesIdIdKey() {
   return ["Packages(Id='{id}')", "/Packages(Id='{id}')"] as const
 }
 
@@ -15422,9 +15412,9 @@ export function getPackagesIdIdQueryOptions<
     >,
     TError,
     TData,
-    ReturnType<typeof getPackagesIdIdQueryKey>
+    ReturnType<typeof getGetPackagesIdIdKey>
   >({
-    queryKey: getPackagesIdIdQueryKey(),
+    queryKey: getGetPackagesIdIdKey(),
     queryFn({ signal }) {
       return parseResponse(
         client["Packages(Id='{id}')"].$get(undefined, {
@@ -15456,7 +15446,7 @@ export function injectPackagesIdId<
         >,
         TError,
         TData,
-        ReturnType<typeof getPackagesIdIdQueryKey>
+        ReturnType<typeof getGetPackagesIdIdKey>
       >,
       'queryKey' | 'queryFn'
     >

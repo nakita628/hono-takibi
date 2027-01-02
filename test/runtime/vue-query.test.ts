@@ -16,8 +16,8 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, effectScope, nextTick, ref } from 'vue'
 
 import {
-  getPostUsersMutationKey,
-  getUsersIdQueryKey,
+  getGetUsersIdKey,
+  getPostUsersKey,
   usePostUsers,
   useUsersId,
 } from '../__generated__/vue-query/hooks'
@@ -91,12 +91,12 @@ describe('generated useQuery hooks (vue)', () => {
     // Both keys are cached side by side; the key getter itself stays a plain array.
     // 両方のキーが並んでキャッシュされる。キーの getter 自体は、通常の配列を返す。
     expect(
-      queryClient.getQueryData(getUsersIdQueryKey({ param: { id: '1' }, header: {} })),
+      queryClient.getQueryData(getGetUsersIdKey({ param: { id: '1' }, header: {} })),
     ).toStrictEqual({
       id: '1',
       name: 'Alice',
     })
-    expect(queryClient.getQueryData(getUsersIdQueryKey(args))).toStrictEqual({
+    expect(queryClient.getQueryData(getGetUsersIdKey(args))).toStrictEqual({
       id: '2',
       name: 'Bob',
     })
@@ -138,7 +138,7 @@ describe('generated useMutation hooks (vue)', () => {
     expect(requestLog).toStrictEqual(['POST /users'])
     const cached = queryClient
       .getMutationCache()
-      .find({ mutationKey: getPostUsersMutationKey(), exact: true })
+      .find({ mutationKey: getPostUsersKey(), exact: true })
     expect(cached?.state.data).toStrictEqual({ id: '99', name: 'Carol' })
     dispose()
   })

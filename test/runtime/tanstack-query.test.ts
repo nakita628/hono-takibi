@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   getDeleteUsersIdMutationOptions,
-  getItemsInfiniteQueryKey,
+  getGetItemsInfiniteKey,
   getItemsInfiniteQueryOptions,
   getItemsQueryOptions,
   getPostUsersMutationOptions,
@@ -167,7 +167,7 @@ describe('query key behavior (asserted through effects, not shapes)', () => {
     // 'infinite' は引数の前に置かれる。そのため ['items', '/items', 'infinite'] は、この
     // エンドポイントのすべての無限クエリにプレフィックス一致し、通常のクエリキーは無限クエリに
     // 一致しなくなる。
-    expect(getItemsInfiniteQueryKey({ query: { page: '0' } })).toStrictEqual([
+    expect(getGetItemsInfiniteKey({ query: { page: '0' } })).toStrictEqual([
       'items',
       '/items',
       'infinite',

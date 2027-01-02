@@ -7,8 +7,8 @@ import type { InferRequestType, parseResponse } from 'hono/client'
 import { ref } from 'vue'
 
 import {
+  getGetItemsKey,
   getItemsInfiniteQueryOptions,
-  getItemsQueryKey,
   useInfiniteItems,
   usePostUsers,
   useUsers,
@@ -154,7 +154,7 @@ export function infiniteAssertions() {
   // Key getters unwrap a Ref/getter argument once, so the key is a plain tuple for cache access.
   // キーの getter は、Ref や getter の引数を1度だけアンラップする。そのため、
   // キーはキャッシュへのアクセスに使えるプレーンなタプルになる。
-  const key = getItemsQueryKey(() => ({ query: { page: '0' } }))
+  const key = getGetItemsKey(() => ({ query: { page: '0' } }))
   assertType<Equal<(typeof key)[2], InferRequestType<typeof client.items.$get>>>(true)
 
   // The factory's key is a ComputedRef, which Vue Query cannot infer TQueryKey through; the

@@ -137,11 +137,16 @@ function firstSegment(route: string) {
   return /^\/?((?:\{[^{}]+\}|[^/])*)/u.exec(route)?.[1] ?? ''
 }
 
-// Mutations keep the method in their key — several methods share a path — and, like the query
-// side, expose the key through a getter so `useIsMutating` / `setMutationDefaults` callers do not
-// have to reach into the options factory for it.
-function makeMutationKeyGetterCode(keyGetterName: string, method: string, keyHead: string) {
-  return `export function ${keyGetterName}(){return[${keyHead},'${method.toUpperCase()}']as const}`
+// Only a collision with another key getter numbers the pair, e.g. GET /users/infinite
+// after a paginated GET /users. All adapters resolve these names in document order.
+function operationKeyNames(methodName: string, hasInfinite: boolean, taken: ReadonlySet<string>) {
+  for (let ordinal = 1; ; ordinal += 1) {
+    const stem = ordinal === 1 ? methodName : `${methodName}${ordinal}`
+    const keyGetterName = `get${stem}Key` as const
+    const infiniteKeyGetterName = `get${stem}InfiniteKey` as const
+    if (taken.has(keyGetterName) || (hasInfinite && taken.has(infiniteKeyGetterName))) continue
+    return { stem, keyGetterName, infiniteKeyGetterName } as const
+  }
 }
 
 // Vue hooks take `args` as `MaybeRefOrGetter`, so the key has to follow it: a plain getter call
@@ -789,8 +794,8 @@ function makeInfiniteQueryHookCode(
  * Extracts unique prefixes from OpenAPI paths and generates prefix key functions.
  *
  * A prefix getter shares the `get…Key` names with the operations' key getters, and two
- * prefixes can read as the same word: `GET /` names its query key getter `getQueryKey`,
- * the getter of a `/query` prefix, and `/_alias` and `/{alias}` both give `getAliasKey`.
+ * prefixes can read as the same word: `GET /` names its query key getter `getGetKey`,
+ * the getter of a `/get` prefix, and `/_alias` and `/{alias}` both give `getAliasKey`.
  * The operations keep their names, which every hook calls; a prefix getter whose name is
  * taken, by an operation or by an earlier prefix, is numbered (`getAliasKey2`), as
  * `routeName` numbers a path whose name is taken.
@@ -984,24 +989,33 @@ function makeHookCode(
   // Under a base path the client is handed out from below it, where the root of the
   // application is the client itself and not its `index`.
   hasBasePath: boolean,
-  // The operation's place among those whose names it would share, 0 for the first: see
-  // `makeHookCodes`.
+  taken: ReadonlySet<string>,
   ordinal: number,
 ) {
   const op = item[method]
   if (!isOperationLike(op)) return null
-  // Every name the operation declares is built on one of these, so a numbered operation is
-  // numbered in all of them: `usePostUsers2`, `getPostUsers2QueryKey`.
-  const numbered = (name: string) => (ordinal === 0 ? name : (`${name}${ordinal + 1}` as const))
-  const methodName = capitalize(numbered(routeName(method, pathStr, paths)))
-  const hookName = `${config.hookPrefix}${methodName}` as const
   const hasArgs = operationHasArgs(item, op, deps)
   // QUERY is safe and idempotent like GET (a read that carries its parameters in the body),
   // so it yields query hooks, not mutations; everything else mutates.
   const isQuery = method === 'get' || method === 'query'
   // Infinite hooks are emitted only when the operation declares `x-pagination: true`.
   // Generating Infinite for non-paginated GETs creates unusable code (no getNextPageParam).
-  const hasPagination = op['x-pagination'] === true
+  const { infiniteQueryFn = '', useInfiniteQueryOptionsType = '' } = config
+  const hasInfinite =
+    isQuery &&
+    op['x-pagination'] === true &&
+    (config.isSWR === true || (infiniteQueryFn !== '' && useInfiniteQueryOptionsType !== ''))
+  const baseName = capitalize(routeName(method, pathStr, paths))
+  const { stem, keyGetterName, infiniteKeyGetterName } = operationKeyNames(
+    baseName,
+    hasInfinite,
+    taken,
+  )
+  // SWR hooks follow the operation key name. TanStack hooks and options can collide
+  // independently because GET usually drops its method there.
+  const numbered = (name: string) => (ordinal === 1 ? name : (`${name}${ordinal}` as const))
+  const methodName = numbered(config.isSWR === true ? stem : baseName)
+  const hookName = `${config.hookPrefix}${methodName}` as const
   // The parts of the arguments the key leaves out, when the operation takes them.
   const params = [
     ...deps.toParameterLikes(item.parameters),
@@ -1020,11 +1034,10 @@ function makeHookCode(
   // Both literals can contain quotes, e.g. `/messages/getDetails(address='{address}')`.
   const keyHead =
     `${makeStringLiteral(firstSegment(pathStr))},${makeStringLiteral(pathStr)}` as const
-  // SWR: simpler pattern without options getter
-  if (config.isSWR === true) {
-    if (isQuery) {
-      const keyGetterName = `get${methodName}Key` as const
-      const keyGetterCode = makeQueryKeyGetterCode(
+  // Mutations include the method in the tuple so callers of useIsMutating and
+  // setMutationDefaults can distinguish operations on the same path.
+  const keyGetterCode = isQuery
+    ? makeQueryKeyGetterCode(
         keyGetterName,
         hasArgs,
         argsType,
@@ -1033,6 +1046,21 @@ function makeHookCode(
         excludedArgs,
         method,
       )
+    : `export function ${keyGetterName}(){return[${keyHead},'${method.toUpperCase()}']as const}`
+  const infiniteKeyGetterCode = hasInfinite
+    ? makeInfiniteQueryKeyGetterCode(
+        infiniteKeyGetterName,
+        hasArgs,
+        argsType,
+        keyHead,
+        config,
+        excludedArgs,
+        method,
+      )
+    : null
+  // SWR: simpler pattern without options getter
+  if (config.isSWR === true) {
+    if (isQuery) {
       const hookCode = makeSWRQueryHookCode(
         hookName,
         keyGetterName,
@@ -1059,20 +1087,8 @@ function makeHookCode(
             )
           : null
       // Infinite query support (only when x-pagination: true)
-      const infiniteKeyGetterName = `get${methodName}InfiniteKey` as const
-      const infiniteKeyGetterCode = hasPagination
-        ? makeInfiniteQueryKeyGetterCode(
-            infiniteKeyGetterName,
-            hasArgs,
-            argsType,
-            keyHead,
-            config,
-            excludedArgs,
-            method,
-          )
-        : null
       const infiniteHookName = `${config.hookPrefix}Infinite${methodName}` as const
-      const infiniteHookCode = hasPagination
+      const infiniteHookCode = hasInfinite
         ? makeSWRInfiniteHookCode(
             infiniteHookName,
             infiniteKeyGetterName,
@@ -1097,15 +1113,13 @@ function makeHookCode(
         code: parts.map(({ code }) => code).join('\n\n'),
         isQuery: true,
         hasArgs,
-        hasInfinite: hasPagination,
+        hasInfinite,
       } as const
     }
     // SWR mutation
-    const mutationKeyGetterName = `get${methodName}Key` as const
-    const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, keyHead)
     const hookCode = makeSWRMutationHookCode(
       hookName,
-      `${mutationKeyGetterName}()` as const,
+      `${keyGetterName}()` as const,
       hasArgs,
       argsType,
       responseType,
@@ -1114,8 +1128,8 @@ function makeHookCode(
       config.errorType,
     )
     return {
-      names: [mutationKeyGetterName, hookName],
-      code: `${mutationKeyGetterCode}\n\n${hookCode}` as const,
+      names: [keyGetterName, hookName],
+      code: `${keyGetterCode}\n\n${hookCode}` as const,
       isQuery: false,
       hasArgs,
       hasInfinite: false,
@@ -1123,12 +1137,8 @@ function makeHookCode(
   }
   // TanStack Query / Vue Query / Svelte Query
   if (isQuery) {
-    // GET is the resource's default read, so its query-side names carry only the path
-    // (`useUsers`, `getUsersQueryKey`). The other safe method that yields query hooks — QUERY
-    // (OpenAPI 3.2, `createRoute({ method: 'query' })`, `client.x.$query`) — keeps its method in
-    // the names (`useQueryUsers`, `getQueryUsersQueryKey`) so it can sit next to the GET on the
-    // same path, the way mutation names already do. Its keys carry the method too:
-    // `['users', '/users', 'QUERY', args]`.
+    // GET /users yields useUsers and getUsersQueryOptions. HTTP QUERY keeps its
+    // method in useQueryUsers and getQueryUsersQueryOptions even on the same path.
     const pathFuncName = numbered(routeName(method === 'get' ? '' : method, pathStr, paths))
     // The hook names, unless one of them would be a name the file imports from the library
     // (`GET /query` → `useQuery`, `useSuspenseQuery`): then all of them keep the method, the way
@@ -1136,17 +1146,7 @@ function makeHookCode(
     // path gives no name (`useGet`, `useSuspenseGet`).
     const hookStem = queryHookStem(method, pathFuncName, config)
     const queryHookName = `${config.hookPrefix}${hookStem}` as const
-    const keyGetterName = `get${capitalize(pathFuncName)}QueryKey` as const
     const optionsGetterName = `get${capitalize(pathFuncName)}QueryOptions`
-    const keyGetterCode = makeQueryKeyGetterCode(
-      keyGetterName,
-      hasArgs,
-      argsType,
-      keyHead,
-      config,
-      excludedArgs,
-      method,
-    )
     // TanStack Query treats a queryFn resolving undefined as failed; 204/205 queries return null.
     const queryResponseType = hasNoContent
       ? (`Exclude<${responseType},undefined>|null` as const)
@@ -1172,28 +1172,7 @@ function makeHookCode(
       config,
       hasNoContent,
     )
-    // Generate infinite query key getter (only when infinite query hooks are enabled
-    // AND endpoint declares `x-pagination: true`)
-    const infiniteKeyGetterName = `get${capitalize(pathFuncName)}InfiniteQueryKey` as const
     const infiniteOptionsGetterName = `get${capitalize(pathFuncName)}InfiniteQueryOptions` as const
-    const { infiniteQueryFn, useInfiniteQueryOptionsType } = config
-    const hasInfinite =
-      infiniteQueryFn !== undefined &&
-      infiniteQueryFn !== '' &&
-      useInfiniteQueryOptionsType !== undefined &&
-      useInfiniteQueryOptionsType !== '' &&
-      hasPagination
-    const infiniteKeyGetterCode = hasInfinite
-      ? makeInfiniteQueryKeyGetterCode(
-          infiniteKeyGetterName,
-          hasArgs,
-          argsType,
-          keyHead,
-          config,
-          excludedArgs,
-          method,
-        )
-      : null
     const infiniteOptionsGetterCode = hasInfinite
       ? makeInfiniteQueryOptionsGetterCode(
           infiniteOptionsGetterName,
@@ -1337,11 +1316,9 @@ function makeHookCode(
   }
   // Mutation: emit factory + hook
   const optionsGetterName = `get${methodName}MutationOptions` as const
-  const mutationKeyGetterName = `get${methodName}MutationKey` as const
-  const mutationKeyGetterCode = makeMutationKeyGetterCode(mutationKeyGetterName, method, keyHead)
   const optionsGetterCode = makeMutationOptionsGetterCode(
     optionsGetterName,
-    mutationKeyGetterName,
+    keyGetterName,
     hasArgs,
     argsType,
     runtimeAccess,
@@ -1359,8 +1336,8 @@ function makeHookCode(
     hasNoContent,
   )
   return {
-    names: [mutationKeyGetterName, optionsGetterName, hookName],
-    code: `${mutationKeyGetterCode}\n\n${optionsGetterCode}\n\n${hookCode}`,
+    names: [keyGetterName, optionsGetterName, hookName],
+    code: `${keyGetterCode}\n\n${optionsGetterCode}\n\n${hookCode}`,
     isQuery: false,
     hasArgs,
     hasInfinite: false,
@@ -1370,14 +1347,9 @@ function makeHookCode(
 /**
  * Generates the hooks of every operation, each under names no earlier operation declares.
  *
- * A GET leaves its method out of its names and a mutation keeps it, and a variant puts a word
- * before or after the path, so two operations can read as the same name: `GET /post/users`
- * and `POST /users` both give `usePostUsers`, `GET /suspense/users` gives the
- * `useSuspenseUsers` that is the suspense hook of `GET /users`, and `GET /users/infinite`
- * gives the `getUsersInfiniteQueryKey` that is the infinite key of a paginated `GET /users`.
- * The operations are read in document order and the first keeps its names; one that would
- * declare a name already taken is numbered in all of its names (`usePostUsers2`,
- * `getPostUsers2QueryKey`), as `routeName` numbers a path whose name is taken.
+ * The first operation in document order keeps its names. For example, after POST /users,
+ * GET /post/users may need usePostUsers2 and getPostUsers2QueryOptions. Its key getter
+ * stays getGetPostUsersKey because the POST getter is getPostUsersKey.
  */
 function makeHookCodes(
   paths: OpenAPIPaths,
@@ -1420,11 +1392,8 @@ function makeHookCodes(
           isOperationLike(operation) ? operationTags(operation) : undefined,
           method,
         )
-        let ordinal = 0
-        let result = makeHookCode(paths, p, method, pathItem, deps, config, client, hasBasePath, 0)
-        while (result?.names.some((name) => taken.has(name)) === true) {
-          ordinal += 1
-          result = makeHookCode(
+        const generate = (ordinal: number) =>
+          makeHookCode(
             paths,
             p,
             method,
@@ -1433,8 +1402,14 @@ function makeHookCodes(
             config,
             client,
             hasBasePath,
+            taken,
             ordinal,
           )
+        let ordinal = 1
+        let result = generate(ordinal)
+        while (result?.names.some((name) => taken.has(name)) === true) {
+          ordinal += 1
+          result = generate(ordinal)
         }
         if (result === null) return null
         for (const name of result.names) taken.add(name)
