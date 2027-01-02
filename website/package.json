@@ -18,7 +18,7 @@
     "@hono/zod-openapi": "catalog:",
     "@oxc-parser/binding-wasm32-wasip1": "catalog:",
     "@oxc-transform/binding-wasm32-wasip1": "catalog:",
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.66.1",
     "@scalar/api-reference": "catalog:",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",
