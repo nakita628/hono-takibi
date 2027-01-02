@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.10](https://github.com/nakita628/hono-takibi/compare/v0.38.9...v0.38.10) (2027-01-02)
+
+
+### Bug Fixes
+
+* **hooks:** return the Hono path segment from a prefix key getter ([#826](https://github.com/nakita628/hono-takibi/issues/826)) ([03c713a](https://github.com/nakita628/hono-takibi/commit/03c713a892e053daa8f4bf00610bc95393dc47ed))
+
 ## [0.38.9](https://github.com/nakita628/hono-takibi/compare/v0.38.8...v0.38.9) (2027-01-02)
 
 
