@@ -1251,6 +1251,8 @@ export function schemaToFaker(
 
 function schemaValue(schema: Schema, propertyName?: string, options: FakerOptions = {}): string {
   if (schema.const !== undefined) {
+    // `null as const` fails with TS1355, and `null` already has the literal type.
+    if (schema.const === null) return 'null'
     return `${JSON.stringify(schema.const)} as const`
   }
   if (options.useExamples === true) {
