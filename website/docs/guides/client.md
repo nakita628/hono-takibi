@@ -256,14 +256,6 @@ import { unstable_serialize } from 'swr/infinite'
 mutate(unstable_serialize((index) => [...getGetUsersInfiniteKey(args), index]))
 ```
 
-### Migrating hook keys
-
-**Breaking change.** Compared with 0.38.10, `/{tenant}/reports` changes both the prefix (`':tenant'` to `'{tenant}'`) and the path (`'/:tenant/reports'` to `'/{tenant}/reports'`). For `/users/{id}`, the prefix stays `['users']` but the full key changes from `['users', '/users/:id', args]` to `['users', '/users/{id}', args]`.
-
-1. Regenerate all hooks together, including any used for prefetching.
-2. Replace hard-coded keys with generated getters such as `getUsersIdQueryKey(args)` or `getGetUsersIdKey(args)`. Derive tuple types with `ReturnType<typeof getUsersIdQueryKey>` or `ReturnType<typeof getGetUsersIdKey>`.
-3. Version or clear affected persisted caches so old keys cannot be restored.
-
 ### A header that changes the response
 
 Because headers are left out of the key, two calls that differ only in a header share one cache entry. That is right for a credential, but not for a header such as `Accept-Language` or a tenant id: after its value changes, the hook returns the answer for the old value and sends no request. Put the value in the key yourself:
