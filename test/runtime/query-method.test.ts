@@ -20,12 +20,12 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { getUsers, queryUsers } from '../__generated__/query-method/rpc'
 import { getQueryUsersInfiniteKey, getQueryUsersKey } from '../__generated__/query-method/swr'
 import {
+  getGetUsersQueryKey,
   getQueryUsersInfiniteQueryKey,
   getQueryUsersInfiniteQueryOptions,
   getQueryUsersQueryKey,
   getQueryUsersQueryOptions,
-  getUsersKey,
-  getUsersQueryKey,
+  getUsersKeyPrefix,
 } from '../__generated__/query-method/tanstack-query'
 import { fetchOf } from '../hosts/fetch'
 import { app as host, requestLog } from '../hosts/query-method-app'
@@ -69,8 +69,8 @@ describe('generated outputs for an OpenAPI 3.2 query operation', () => {
   // TanStack Query と SWR のキーは、同じ構成である。
   it('keys: QUERY carries the method after the path, under the same resource prefix as GET', () => {
     const args = { json: { ids: ['1'] } }
-    expect(getUsersKey()).toStrictEqual(['users'])
-    expect(getUsersQueryKey()).toStrictEqual(['users', '/users'])
+    expect(getUsersKeyPrefix()).toStrictEqual(['users'])
+    expect(getGetUsersQueryKey()).toStrictEqual(['users', '/users'])
     expect(getQueryUsersQueryKey(args)).toStrictEqual(['users', '/users', 'QUERY', args])
     expect(getQueryUsersInfiniteQueryKey(args)).toStrictEqual([
       'users',

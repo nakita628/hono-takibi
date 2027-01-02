@@ -56,7 +56,7 @@ Per-request options (`headers`, `init`, `fetch`) go in the last argument, everyw
 ```ts
 await client.users.$get(undefined, { headers: { Authorization: `Bearer ${token}` } })
 await getUsers({ headers: { Authorization: `Bearer ${token}` } }) // rpc
-useUsers({ options: { headers: { Authorization: `Bearer ${token}` } } }) // hooks
+useGetUsers({ options: { headers: { Authorization: `Bearer ${token}` } } }) // hooks
 ```
 
 ### Base URL
@@ -179,7 +179,7 @@ Per-request options, headers for example, are passed to each generated function 
 
 Supported: `swr`, `tanstack-query`, `preact-query`, `solid-query`, `vue-query`, `svelte-query`, `angular-query`.
 
-`angular-query` generates for `@tanstack/angular-query`, the stable package that replaces `@tanstack/angular-query-experimental`. Its hooks take no `{ injector }` argument: call them in an injection context, or wrap the call in `runInInjectionContext(injector, () => injectUsers())`.
+`angular-query` generates for `@tanstack/angular-query`, the stable package that replaces `@tanstack/angular-query-experimental`. Its hooks take no `{ injector }` argument: call them in an injection context, or wrap the call in `runInInjectionContext(injector, () => injectGetUsers())`.
 
 ```ts
 export default defineConfig({
@@ -194,22 +194,74 @@ export default defineConfig({
 ```
 
 ```ts
-const { data } = useUsersId({ param: { id: '1' } })
+const { data } = useGetUsersId({ param: { id: '1' } })
 const { mutate } = usePostUsers()
 ```
 
-Add `x-pagination: true` to a GET operation to get an infinite query hook.
+Hooks keep the HTTP method and path from the generated RPC function. React, Preact, Vue and SWR use the `use` prefix. Solid and Svelte use `create`, and Angular uses `inject`.
 
-Every hook has a key factory, `getUsersQueryKey(args)` for TanStack Query and `getGetUsersKey(args)` for SWR, and the key is `['users', '/users/:id', args]`: the first segment of the path, the route, and the arguments. With TanStack Query, `invalidateQueries({ queryKey: ['users'] })` invalidates every query under `/users` and `['users', '/users/:id', { param: { id: '1' } }]` every query of one user, because TanStack Query matches a key by its prefix. A `header` or `cookie` argument is left out of the key: a credential says who asks, not what is asked for, and a persisted cache or the devtools would otherwise show the token.
+| Operation                              | TanStack Query (React) | SWR                   |
+| -------------------------------------- | ---------------------- | --------------------- |
+| `GET /users`                           | `useGetUsers`          | `useGetUsers`         |
+| `GET /users/{id}`                      | `useGetUsersId`        | `useGetUsersId`       |
+| `POST /users`                          | `usePostUsers`         | `usePostUsers`        |
+| `GET /users` with `x-pagination: true` | `useGetUsersInfinite`  | `useGetUsersInfinite` |
+
+React and Preact also generate `useGetUsersSuspense` and, for paginated operations, `useGetUsersSuspenseInfinite`. SWR provides `useImmutableGetUsers` for immutable data.
+
+TanStack Query options follow the same operation name. For example, `useGetUsers` uses `getGetUsersQueryOptions` and `usePostUsers` uses `getPostUsersMutationOptions` in React.
+
+### Query keys
+
+In `getGetUsersQueryKey()`, the first `get` means “return the key” and the second `Get` identifies the HTTP method. All six TanStack Query adapters use `QueryKey` for reads and `MutationKey` for mutations. SWR uses `Key` for both.
+
+In both clients, `getUsersKeyPrefix()` returns `['users']`. The keys for the user list, individual users and infinite lists all start with this prefix.
+
+| Target                                 | TanStack Query                  | SWR                        |
+| -------------------------------------- | ------------------------------- | -------------------------- |
+| Key prefix for `/users`                | `getUsersKeyPrefix()`           | `getUsersKeyPrefix()`      |
+| `GET /users`                           | `getGetUsersQueryKey()`         | `getGetUsersKey()`         |
+| `GET /users` with `x-pagination: true` | `getGetUsersInfiniteQueryKey()` | `getGetUsersInfiniteKey()` |
+| `QUERY /users` with a request body     | `getQueryUsersQueryKey(args)`   | `getQueryUsersKey(args)`   |
+| `POST /users`                          | `getPostUsersMutationKey()`     | `getPostUsersKey()`        |
+
+Each operation key starts with the first path segment and the full path from OpenAPI `paths`. You can copy the path from DevTools to find the operation in your spec. The generated fetcher still calls `client[':tenant'].reports.$get` for `GET /{tenant}/reports`.
+
+```ts
+const args = { param: { tenant: 'acme' } }
+
+getTenantKeyPrefix() // ['{tenant}'] in either library
+
+// TanStack Query
+getGetTenantReportsQueryKey(args) // ['{tenant}', '/{tenant}/reports', args]
+
+// SWR
+getGetTenantReportsKey(args) // ['{tenant}', '/{tenant}/reports', args]
+```
+
+The arguments keep the reports for `acme` and `beta` in separate cache entries. The key omits `header` and `cookie` so credentials stay out of DevTools and persisted caches. Mutation keys and HTTP `QUERY` keys include the method after the path. An infinite query adds `'infinite'` before the arguments.
+
+TanStack Query matches keys by prefix. The first call invalidates every query under `/{tenant}`, including the reports for both tenants, and leaves `/users` alone. The second targets only the reports for `acme`.
+
+```ts
+await queryClient.invalidateQueries({ queryKey: getTenantKeyPrefix() })
+
+const queryKey = getGetTenantReportsQueryKey(args)
+await queryClient.invalidateQueries({ queryKey })
+```
 
 ### SWR keys
 
-SWR matches a key exactly, so `mutate(['users'])` revalidates nothing: no query has that key. To revalidate every query under `/users`, pass a filter ([Mutate Multiple Items](https://swr.vercel.app/docs/mutation#mutate-multiple-items)):
+SWR matches an array key exactly. To revalidate mounted queries for all tenants, pass a [filter](https://swr.vercel.app/docs/mutation#mutate-multiple-items) to the cache's `mutate` function. This reaches both `acme` and `beta` and skips `/users`.
 
 ```ts
-import { mutate } from 'swr'
+import { useSWRConfig } from 'swr'
 
-mutate((key) => Array.isArray(key) && key[0] === getGetUsersKey()[0])
+function useRefreshTenantQueries() {
+  const { mutate } = useSWRConfig()
+  const [prefix] = getTenantKeyPrefix()
+  return () => mutate((key) => Array.isArray(key) && key[0] === prefix)
+}
 ```
 
 A mutation hook has a key of its own, such as `['posts', '/posts', 'POST']`, which no query has. `useSWRMutation` revalidates that key after `trigger`, and writes `optimisticData` and `populateCache` to it, so with the generated key no query is revalidated. Pass the key of the query the mutation changes:
@@ -232,4 +284,4 @@ mutate(unstable_serialize((index) => [...getGetUsersInfiniteKey(args), index]))
 Because headers are left out of the key, two calls that differ only in a header share one cache entry. That is right for a credential, but not for a header such as `Accept-Language` or a tenant id: after its value changes, the hook returns the answer for the old value and sends no request. Put the value in the key yourself:
 
 - SWR: `useGetUsersId(args, { swr: { swrKey: [...getGetUsersIdKey(args), lang] } })`.
-- TanStack Query: the hooks take no `queryKey`, so either write the `useQuery` call yourself with the key factory and the `rpc` function, adding the value to the key, or call `queryClient.invalidateQueries({ queryKey: getUsersIdQueryKey(args) })` when the value changes.
+- TanStack Query: the hooks take no `queryKey`, so either write the `useQuery` call yourself with the key factory and the `rpc` function, adding the value to the key, or call `queryClient.invalidateQueries({ queryKey: getGetUsersIdQueryKey(args) })` when the value changes.

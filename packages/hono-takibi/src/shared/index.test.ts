@@ -2122,18 +2122,18 @@ import type { ClientRequestOptions, InferRequestType } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { healthClient } from './client'
 
-export function getHealthKey() {
+export function getHealthKeyPrefix() {
   return ['health'] as const
 }
 
-export function getUsersKey() {
+export function getUsersKeyPrefix() {
   return ['users'] as const
 }
 
 export function getGetUsersIdKey(
   args: InferRequestType<(typeof healthClient.users)[':id']['$get']>,
 ) {
-  return ['users', '/users/:id', args] as const
+  return ['users', '/users/{id}', args] as const
 }
 
 export function useGetUsersId<TError = unknown>(

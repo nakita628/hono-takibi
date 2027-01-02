@@ -1239,7 +1239,7 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from './lib'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
@@ -1305,15 +1305,15 @@ import type { ClientRequestOptions } from 'hono/client'
 import { parseResponse } from 'hono/client'
 import { client } from '@packages/client'
 
-export function getItemsKey() {
+export function getItemsKeyPrefix() {
   return ['items'] as const
 }
 
-export function getItemsQueryKey() {
+export function getGetItemsQueryKey() {
   return ['items', '/items'] as const
 }
 
-export function getItemsQueryOptions<
+export function getGetItemsQueryOptions<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
   TError = DefaultError,
 >(options?: ClientRequestOptions) {
@@ -1321,9 +1321,9 @@ export function getItemsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getItemsQueryKey>
+    ReturnType<typeof getGetItemsQueryKey>
   >({
-    queryKey: getItemsQueryKey(),
+    queryKey: getGetItemsQueryKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.items.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -1332,7 +1332,7 @@ export function getItemsQueryOptions<
   })
 }
 
-export function useItems<
+export function useGetItems<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
   TError = DefaultError,
 >(
@@ -1342,7 +1342,7 @@ export function useItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsQueryKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -1352,12 +1352,12 @@ export function useItems<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useQuery(
-    { ...getItemsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetItemsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
 
-export function useSuspenseItems<
+export function useGetItemsSuspense<
   TData = Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
   TError = DefaultError,
 >(
@@ -1367,7 +1367,7 @@ export function useSuspenseItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getItemsQueryKey>
+        ReturnType<typeof getGetItemsQueryKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -1377,7 +1377,7 @@ export function useSuspenseItems<
 ) {
   const { query: queryOptions, options: clientOptions } = options ?? {}
   return useSuspenseQuery(
-    { ...getItemsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
+    { ...getGetItemsQueryOptions<TData, TError>(clientOptions), ...queryOptions },
     queryClient,
   )
 }
