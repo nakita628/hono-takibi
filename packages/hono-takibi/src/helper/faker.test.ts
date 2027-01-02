@@ -426,7 +426,7 @@ describe('schemaToFaker', () => {
 
   describe('const values (additional)', () => {
     it.concurrent('handles null const', () => {
-      expect(schemaToFaker({ const: null })).toBe('null as const')
+      expect(schemaToFaker({ const: null })).toBe('null')
     })
   })
 
