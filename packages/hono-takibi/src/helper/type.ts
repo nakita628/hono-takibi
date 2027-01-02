@@ -229,7 +229,7 @@ function makeBaseTypeString(schema: Schema, types: readonly string[], writer: Ty
   // No type but `null`: what `z.null()` outputs. No type at all: `z.unknown()` with the
   // checks of its keywords, or `z.any()` when there is nothing to check (#632).
   if (type === undefined) {
-    if (schema.type === 'null') return 'null'
+    if (normalizeType(schema).includes('null')) return 'null'
     // `not` is a refinement of `z.any()`, whatever stands beside it.
     return (schema.not === undefined || schema.not === null) && hasTypelessConstraint(schema)
       ? 'unknown'

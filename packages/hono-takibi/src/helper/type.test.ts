@@ -23,6 +23,7 @@ describe('makeTypeString', () => {
     it('should handle null type', () => {
       // `z.null()` outputs null
       expect(makeTypeString({ type: 'null' }, 'Test')).toBe('null')
+      expect(makeTypeString({ type: ['null'] }, 'Test')).toBe('null')
     })
   })
 

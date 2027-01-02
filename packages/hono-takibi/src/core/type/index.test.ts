@@ -847,6 +847,7 @@ export default routes
                         constObject: { const: { a: 1 } },
                         nullableStr: { type: 'string', nullable: true },
                         multiType: { type: ['string', 'null'] },
+                        nullOnly: { type: ['null'] },
                         enumMixed: { enum: ['a', 1, true] },
                       },
                     },
@@ -880,6 +881,7 @@ export default routes
           constObject?: { a: 1 }
           nullableStr?: string | null
           multiType?: string | null
+          nullOnly?: null
           enumMixed?: 'a' | 1 | true
         }
         outputFormat: 'json'
