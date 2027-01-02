@@ -231,7 +231,7 @@ describe('Query Hook Generation Shared Module', () => {
       expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
         "getAliasKey → ['_alias']",
         "getQueryKey2 → ['query']",
-        "getAliasKey2 → ['{alias}']",
+        "getAliasKey2 → [':alias']",
         "getQueryKey → ['', '/']",
         "getQueryAstQueryKey → ['query', '/query/ast']",
         "getAliasQueryKey → ['_alias', '/_alias']",
@@ -256,11 +256,120 @@ describe('Query Hook Generation Shared Module', () => {
       expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
         "getAliasKey → ['_alias']",
         "getQueryKey → ['query']",
-        "getAliasKey2 → ['{alias}']",
+        "getAliasKey2 → [':alias']",
         "getGetKey → ['', '/']",
         "getGetQueryAstKey → ['query', '/query/ast']",
         "getGetAliasKey → ['_alias', '/_alias']",
       ])
+    })
+  })
+
+  // #771: a prefix getter returns the first element of the keys under its path, which comes
+  // from the Hono path, so a path that opens with a parameter is keyed under `':tenant'`.
+  describe('makeQueryHooks - prefix key values', () => {
+    const testDir = 'test-query-hooks-prefix-values'
+    const openAPI = {
+      openapi: '3.1.0' as const,
+      info: { title: 'Test', version: '1.0.0' },
+      paths: {
+        '/{tenant}/reports': {
+          get: {
+            parameters: [
+              { name: 'tenant', in: 'path', required: true, schema: { type: 'string' } },
+            ],
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+        '/{section}.{format}': {
+          get: {
+            parameters: [
+              { name: 'section', in: 'path', required: true, schema: { type: 'string' } },
+              { name: 'format', in: 'path', required: true, schema: { type: 'string' } },
+            ],
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+        '/v{version}/items': {
+          get: {
+            parameters: [
+              { name: 'version', in: 'path', required: true, schema: { type: 'string' } },
+            ],
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+        '/users/{id}': {
+          get: {
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+            responses: { '200': { description: 'ok' } },
+          },
+        },
+      },
+    } as OpenAPI
+
+    beforeEach(() => {
+      fs.mkdirSync(testDir, { recursive: true })
+    })
+
+    afterEach(() => {
+      fs.rmSync(testDir, { recursive: true, force: true })
+    })
+
+    it('returns the head of the keys of the operations under it', async () => {
+      const output = `${testDir}/hooks.ts`
+      await Effect.runPromise(
+        Effect.provide(
+          makeQueryHooks(openAPI, output, './client', defaultConfig),
+          NodeFileSystem.layer,
+        ),
+      )
+      const code = fs.readFileSync(output, 'utf8')
+      expect(keyGetters(code)).toStrictEqual([
+        "getUsersKey → ['users']",
+        "getVVersionKey → ['v{version}']",
+        "getSectionFormatKey → [':section.{format}']",
+        "getTenantKey → [':tenant']",
+      ])
+      expect(
+        [...code.matchAll(/return \[('[^']*'), '\//gu)].map((match) => match[1]),
+      ).toStrictEqual(["':tenant'", "':section.{format}'", "'v{version}'", "'users'"])
+    })
+
+    it('takes the head from the whole path when a parameter holds a slash', async () => {
+      const output = `${testDir}/hooks.ts`
+      const slashOpenAPI = {
+        openapi: '3.1.0' as const,
+        info: { title: 'Test', version: '1.0.0' },
+        paths: {
+          '/{a/b}/c': {
+            get: {
+              parameters: [{ name: 'a/b', in: 'path', required: true, schema: { type: 'string' } }],
+              responses: { '200': { description: 'ok' } },
+            },
+          },
+          '/{a/d}/e': {
+            get: {
+              parameters: [{ name: 'a/d', in: 'path', required: true, schema: { type: 'string' } }],
+              responses: { '200': { description: 'ok' } },
+            },
+          },
+          '/{a': { get: { responses: { '200': { description: 'ok' } } } },
+        },
+      } as OpenAPI
+      await Effect.runPromise(
+        Effect.provide(
+          makeQueryHooks(slashOpenAPI, output, './client', defaultConfig),
+          NodeFileSystem.layer,
+        ),
+      )
+      const code = fs.readFileSync(output, 'utf8')
+      expect(keyGetters(code)).toStrictEqual([
+        "getAKey → [':a']",
+        "getAKey2 → ['{a']",
+        "getAQueryKey → ['{a', '/{a']",
+      ])
+      expect(
+        [...code.matchAll(/return \[('[^']*'), '\//gu)].map((match) => match[1]),
+      ).toStrictEqual(["':a'", "':a'", "'{a'"])
     })
   })
 
