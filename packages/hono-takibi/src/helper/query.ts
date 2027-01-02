@@ -137,13 +137,18 @@ function firstSegment(route: string) {
   return /^\/?((?:\{[^{}]+\}|[^/])*)/u.exec(route)?.[1] ?? ''
 }
 
-// Only a collision with another key getter numbers the pair, e.g. GET /users/infinite
-// after a paginated GET /users. All adapters resolve these names in document order.
-function operationKeyNames(methodName: string, hasInfinite: boolean, taken: ReadonlySet<string>) {
+// Resolve both getters together. GET /users/infinite can take the infinite getter
+// of GET /users, even when the hooks themselves have distinct names.
+function operationKeyNames(
+  methodName: string,
+  suffix: 'Key' | 'QueryKey' | 'MutationKey',
+  hasInfinite: boolean,
+  taken: ReadonlySet<string>,
+) {
   for (let ordinal = 1; ; ordinal += 1) {
     const stem = ordinal === 1 ? methodName : `${methodName}${ordinal}`
-    const keyGetterName = `get${stem}Key` as const
-    const infiniteKeyGetterName = `get${stem}InfiniteKey` as const
+    const keyGetterName = `get${stem}${suffix}` as const
+    const infiniteKeyGetterName = `get${stem}Infinite${suffix}` as const
     if (taken.has(keyGetterName) || (hasInfinite && taken.has(infiniteKeyGetterName))) continue
     return { stem, keyGetterName, infiniteKeyGetterName } as const
   }
@@ -793,9 +798,9 @@ function makeInfiniteQueryHookCode(
 /**
  * Extracts unique prefixes from OpenAPI paths and generates prefix key functions.
  *
- * A prefix getter shares the `get…Key` names with the operations' key getters, and two
- * prefixes can read as the same word: `GET /` names its query key getter `getGetKey`,
- * the getter of a `/get` prefix, and `/_alias` and `/{alias}` both give `getAliasKey`.
+ * GET / takes the name of the /get prefix in SWR (`getGetKey`) and the /get-query
+ * prefix in TanStack Query (`getGetQueryKey`). Two prefixes can also read as the
+ * same word, e.g. `/_alias` and `/{alias}` both give `getAliasKey`.
  * The operations keep their names, which every hook calls; a prefix getter whose name is
  * taken, by an operation or by an earlier prefix, is numbered (`getAliasKey2`), as
  * `routeName` numbers a path whose name is taken.
@@ -1006,8 +1011,10 @@ function makeHookCode(
     op['x-pagination'] === true &&
     (config.isSWR === true || (infiniteQueryFn !== '' && useInfiniteQueryOptionsType !== ''))
   const baseName = capitalize(routeName(method, pathStr, paths))
+  const keySuffix = config.isSWR === true ? 'Key' : isQuery ? 'QueryKey' : 'MutationKey'
   const { stem, keyGetterName, infiniteKeyGetterName } = operationKeyNames(
     baseName,
+    keySuffix,
     hasInfinite,
     taken,
   )
@@ -1349,7 +1356,7 @@ function makeHookCode(
  *
  * The first operation in document order keeps its names. For example, after POST /users,
  * GET /post/users may need usePostUsers2 and getPostUsers2QueryOptions. Its key getter
- * stays getGetPostUsersKey because the POST getter is getPostUsersKey.
+ * stays getGetPostUsersQueryKey because the POST getter is getPostUsersMutationKey.
  */
 function makeHookCodes(
   paths: OpenAPIPaths,

@@ -30,8 +30,14 @@ paths:
       responses:
         '200':
           description: ok
-  # #536, #829: GET / already declares getGetKey, so the /get prefix takes getGetKey2.
+  # #536, #829: GET / takes getGetKey in SWR and getGetQueryKey in TanStack Query.
+  # The colliding prefix getter takes the next number in each library.
   /get:
+    get:
+      responses:
+        '200':
+          description: ok
+  /get-query:
     get:
       responses:
         '200':
@@ -100,8 +106,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/Event'
   # #596, #829: usePostUsers and useSuspenseUsers collide with hooks of /users.
-  # Only /users/infinite needs a numbered key getter, because the paginated GET /users
-  # already declares getGetUsersInfiniteKey.
+  # Only /users/infinite needs a numbered key getter, because its name is already
+  # taken by the infinite key getter of the paginated GET /users.
   /users:
     get:
       x-pagination: true

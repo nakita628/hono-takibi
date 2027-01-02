@@ -202,22 +202,27 @@ Add `x-pagination: true` to a GET operation to get an infinite query hook.
 
 ### Query keys
 
-SWR and all six TanStack Query adapters use the same key getter names. In `getGetUsersKey()`, the first `get` means “return the key” and the second `Get` identifies the HTTP method. Omit the method to get the prefix for the whole resource.
+In `getGetUsersQueryKey()`, the first `get` means “return the key” and the second `Get` identifies the HTTP method. All six TanStack Query adapters use `QueryKey` for reads and `MutationKey` for mutations. SWR uses `Key` for both. In either library, `getUsersKey()` returns the resource prefix `['users']`.
 
-```ts
-getUsersKey() // ['users']
-getGetUsersKey() // ['users', '/users']
-getPostUsersKey() // ['users', '/users', 'POST']
-```
+| Target                                 | TanStack Query                  | SWR                        |
+| -------------------------------------- | ------------------------------- | -------------------------- |
+| `GET /users`                           | `getGetUsersQueryKey()`         | `getGetUsersKey()`         |
+| `GET /users` with `x-pagination: true` | `getGetUsersInfiniteQueryKey()` | `getGetUsersInfiniteKey()` |
+| `QUERY /users` with a request body     | `getQueryUsersQueryKey(args)`   | `getQueryUsersKey(args)`   |
+| `POST /users`                          | `getPostUsersMutationKey()`     | `getPostUsersKey()`        |
 
-Each operation key starts with the first path segment and the full path from OpenAPI `paths`. You can copy the path from DevTools to find the operation in your spec. The generated fetcher still calls `client[':tenant'].reports.$get` for `GET /{tenant}/reports`. With `x-pagination: true`, the operation also gets an `InfiniteKey` getter.
+Each operation key starts with the first path segment and the full path from OpenAPI `paths`. You can copy the path from DevTools to find the operation in your spec. The generated fetcher still calls `client[':tenant'].reports.$get` for `GET /{tenant}/reports`.
 
 ```ts
 const args = { param: { tenant: 'acme' } }
 
-getTenantKey() // ['{tenant}']
+getTenantKey() // ['{tenant}'] in either library
+
+// TanStack Query
+getGetTenantReportsQueryKey(args) // ['{tenant}', '/{tenant}/reports', args]
+
+// SWR
 getGetTenantReportsKey(args) // ['{tenant}', '/{tenant}/reports', args]
-getGetTenantReportsInfiniteKey(args) // ['{tenant}', '/{tenant}/reports', 'infinite', args]
 ```
 
 The arguments keep the reports for `acme` and `beta` in separate cache entries. The key omits `header` and `cookie` so credentials stay out of DevTools and persisted caches. Mutation keys and HTTP `QUERY` keys include the method after the path. An infinite query adds `'infinite'` before the arguments.
@@ -227,7 +232,7 @@ TanStack Query matches keys by prefix. The first call invalidates every query un
 ```ts
 await queryClient.invalidateQueries({ queryKey: getTenantKey() })
 
-const queryKey = getGetTenantReportsKey(args)
+const queryKey = getGetTenantReportsQueryKey(args)
 await queryClient.invalidateQueries({ queryKey })
 ```
 
@@ -265,4 +270,4 @@ mutate(unstable_serialize((index) => [...getGetUsersInfiniteKey(args), index]))
 Because headers are left out of the key, two calls that differ only in a header share one cache entry. That is right for a credential, but not for a header such as `Accept-Language` or a tenant id: after its value changes, the hook returns the answer for the old value and sends no request. Put the value in the key yourself:
 
 - SWR: `useGetUsersId(args, { swr: { swrKey: [...getGetUsersIdKey(args), lang] } })`.
-- TanStack Query: the hooks take no `queryKey`, so either write the `useQuery` call yourself with the key factory and the `rpc` function, adding the value to the key, or call `queryClient.invalidateQueries({ queryKey: getGetUsersIdKey(args) })` when the value changes.
+- TanStack Query: the hooks take no `queryKey`, so either write the `useQuery` call yourself with the key factory and the `rpc` function, adding the value to the key, or call `queryClient.invalidateQueries({ queryKey: getGetUsersIdQueryKey(args) })` when the value changes.

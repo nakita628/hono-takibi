@@ -221,6 +221,7 @@ describe('Query Hook Generation Shared Module', () => {
       paths: {
         '/': { get: { responses: { '200': { description: 'ok' } } } },
         '/get/ast': { get: { responses: { '200': { description: 'ok' } } } },
+        '/get-query/ast': { get: { responses: { '200': { description: 'ok' } } } },
         '/query/ast': { get: { responses: { '200': { description: 'ok' } } } },
         '/_alias': { get: { responses: { '200': { description: 'ok' } } } },
         '/{alias}/settings': {
@@ -250,15 +251,18 @@ describe('Query Hook Generation Shared Module', () => {
             NodeFileSystem.layer,
           ),
         )
+        const suffix = library === 'swr' ? 'Key' : 'QueryKey'
         expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
           "getAliasKey → ['_alias']",
-          "getGetKey2 → ['get']",
+          library === 'swr' ? "getGetKey2 → ['get']" : "getGetKey → ['get']",
+          library === 'swr' ? "getGetQueryKey → ['get-query']" : "getGetQueryKey2 → ['get-query']",
           "getQueryKey → ['query']",
           "getAliasKey2 → ['{alias}']",
-          "getGetKey → ['', '/']",
-          "getGetGetAstKey → ['get', '/get/ast']",
-          "getGetQueryAstKey → ['query', '/query/ast']",
-          "getGetAliasKey → ['_alias', '/_alias']",
+          `getGet${suffix} → ['', '/']`,
+          `getGetGetAst${suffix} → ['get', '/get/ast']`,
+          `getGetGetQueryAst${suffix} → ['get-query', '/get-query/ast']`,
+          `getGetQueryAst${suffix} → ['query', '/query/ast']`,
+          `getGetAlias${suffix} → ['_alias', '/_alias']`,
         ])
       },
     )
@@ -369,7 +373,7 @@ describe('Query Hook Generation Shared Module', () => {
         "getAKey → ['{a']",
         "getABKey → ['{a/b}']",
         "getADKey → ['{a/d}']",
-        "getGetAKey → ['{a', '/{a']",
+        "getGetAQueryKey → ['{a', '/{a']",
       ])
       expect(operationKeyHeads(code)).toStrictEqual([
         ['{a/b}', '/{a/b}/c'],
@@ -404,7 +408,7 @@ describe('Query Hook Generation Shared Module', () => {
     })
 
     it.each(hookLibraries)(
-      '%s exports the same keys even when hook names collide',
+      '%s keeps the HTTP method and key suffix even when hook names collide',
       async (library) => {
         const output = `${testDir}/hooks.ts`
         await Effect.runPromise(
@@ -413,17 +417,19 @@ describe('Query Hook Generation Shared Module', () => {
             NodeFileSystem.layer,
           ),
         )
+        const query = library === 'swr' ? 'Key' : 'QueryKey'
+        const mutation = library === 'swr' ? 'Key' : 'MutationKey'
         expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
           "getPostKey → ['post']",
           "getSuspenseKey → ['suspense']",
           "getUsersKey → ['users']",
-          "getGetUsersKey → ['users', '/users']",
-          "getGetUsersInfiniteKey → ['users', '/users', 'infinite']",
-          "getPostUsersKey → ['users', '/users', 'POST']",
-          "getGetPostUsersKey → ['post', '/post/users']",
-          "getGetSuspenseUsersKey → ['suspense', '/suspense/users']",
-          "getGetUsersInfinite2Key → ['users', '/users/infinite']",
-          "getGetUsersInfinite2InfiniteKey → ['users', '/users/infinite', 'infinite']",
+          `getGetUsers${query} → ['users', '/users']`,
+          `getGetUsersInfinite${query} → ['users', '/users', 'infinite']`,
+          `getPostUsers${mutation} → ['users', '/users', 'POST']`,
+          `getGetPostUsers${query} → ['post', '/post/users']`,
+          `getGetSuspenseUsers${query} → ['suspense', '/suspense/users']`,
+          `getGetUsersInfinite2${query} → ['users', '/users/infinite']`,
+          `getGetUsersInfinite2Infinite${query} → ['users', '/users/infinite', 'infinite']`,
         ])
       },
     )
@@ -443,14 +449,16 @@ describe('Query Hook Generation Shared Module', () => {
         await Effect.runPromise(
           Effect.provide(hooks(spec, output, './client', library), NodeFileSystem.layer),
         )
+        const query = library === 'swr' ? 'Key' : 'QueryKey'
+        const mutation = library === 'swr' ? 'Key' : 'MutationKey'
         expect(keyGetters(fs.readFileSync(output, 'utf8'))).toStrictEqual([
           "getPostKey → ['post']",
           "getUsersKey → ['users']",
-          "getGetUsersInfiniteKey → ['users', '/users/infinite']",
-          "getGetPostUsersKey → ['post', '/post/users']",
-          "getGetUsers2Key → ['users', '/users']",
-          "getGetUsers2InfiniteKey → ['users', '/users', 'infinite']",
-          "getPostUsersKey → ['users', '/users', 'POST']",
+          `getGetUsersInfinite${query} → ['users', '/users/infinite']`,
+          `getGetPostUsers${query} → ['post', '/post/users']`,
+          `getGetUsers2${query} → ['users', '/users']`,
+          `getGetUsers2Infinite${query} → ['users', '/users', 'infinite']`,
+          `getPostUsers${mutation} → ['users', '/users', 'POST']`,
         ])
       },
     )
@@ -473,29 +481,29 @@ describe('Query Hook Generation Shared Module', () => {
         'getPostKey',
         'getSuspenseKey',
         'getUsersKey',
-        'getGetUsersKey',
+        'getGetUsersQueryKey',
         'getUsersQueryOptions',
         'useUsers',
         'useSuspenseUsers',
-        'getGetUsersInfiniteKey',
+        'getGetUsersInfiniteQueryKey',
         'getUsersInfiniteQueryOptions',
         'useInfiniteUsers',
-        'getPostUsersKey',
+        'getPostUsersMutationKey',
         'getPostUsersMutationOptions',
         'usePostUsers',
-        'getGetPostUsersKey',
+        'getGetPostUsersQueryKey',
         'getPostUsers2QueryOptions',
         'usePostUsers2',
         'useSuspensePostUsers2',
-        'getGetSuspenseUsersKey',
+        'getGetSuspenseUsersQueryKey',
         'getSuspenseUsers2QueryOptions',
         'useSuspenseUsers2',
         'useSuspenseSuspenseUsers2',
-        'getGetUsersInfinite2Key',
+        'getGetUsersInfinite2QueryKey',
         'getUsersInfinite2QueryOptions',
         'useUsersInfinite2',
         'useSuspenseUsersInfinite2',
-        'getGetUsersInfinite2InfiniteKey',
+        'getGetUsersInfinite2InfiniteQueryKey',
         'getUsersInfinite2InfiniteQueryOptions',
         'useInfiniteUsersInfinite2',
       ])
@@ -604,7 +612,7 @@ export function getStarredKey() {
   return ['starred'] as const
 }
 
-export function getGetStarredRepoKey(
+export function getGetStarredRepoQueryKey(
   args: InferRequestType<(typeof client.starred)[':repo']['$get']>,
 ) {
   return ['starred', '/starred/{repo}', args] as const
@@ -635,9 +643,9 @@ export function getStarredRepoQueryOptions<
     > | null,
     TError,
     TData,
-    ReturnType<typeof getGetStarredRepoKey>
+    ReturnType<typeof getGetStarredRepoQueryKey>
   >({
-    queryKey: getGetStarredRepoKey(args),
+    queryKey: getGetStarredRepoQueryKey(args),
     async queryFn({ signal }) {
       return (
         (await parseResponse(
@@ -673,7 +681,7 @@ export function useStarredRepo<
         > | null,
         TError,
         TData,
-        ReturnType<typeof getGetStarredRepoKey>
+        ReturnType<typeof getGetStarredRepoQueryKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -687,7 +695,7 @@ export function useStarredRepo<
   })
 }
 
-export function getDeleteStarredRepoKey() {
+export function getDeleteStarredRepoMutationKey() {
   return ['starred', '/starred/{repo}', 'DELETE'] as const
 }
 
@@ -705,7 +713,7 @@ export function getDeleteStarredRepoMutationOptions<TError = unknown, TOnMutateR
     InferRequestType<(typeof client.starred)[':repo']['$delete']>,
     TOnMutateResult
   >({
-    mutationKey: getDeleteStarredRepoKey(),
+    mutationKey: getDeleteStarredRepoMutationKey(),
     async mutationFn(args: InferRequestType<(typeof client.starred)[':repo']['$delete']>) {
       return parseResponse(client.starred[':repo'].$delete(args, options))
     },
@@ -740,7 +748,7 @@ export function useDeleteStarredRepo<TError = unknown, TOnMutateResult = unknown
   })
 }
 
-export function getGetResetKey() {
+export function getGetResetQueryKey() {
   return ['reset', '/reset'] as const
 }
 
@@ -758,9 +766,9 @@ export function getResetQueryOptions<
     > | null,
     TError,
     TData,
-    ReturnType<typeof getGetResetKey>
+    ReturnType<typeof getGetResetQueryKey>
   >({
-    queryKey: getGetResetKey(),
+    queryKey: getGetResetQueryKey(),
     async queryFn({ signal }) {
       return (
         (await parseResponse(
@@ -786,7 +794,7 @@ export function useReset<
       > | null,
       TError,
       TData,
-      ReturnType<typeof getGetResetKey>
+      ReturnType<typeof getGetResetQueryKey>
     >,
     'queryKey' | 'queryFn'
   >
@@ -833,7 +841,7 @@ export function getStarredKey() {
   return ['starred'] as const
 }
 
-export function getGetStarredRepoKey(
+export function getGetStarredRepoQueryKey(
   args: MaybeRefOrGetter<InferRequestType<(typeof client.starred)[':repo']['$get']>>,
 ) {
   return ['starred', '/starred/{repo}', toValue(args)] as const
@@ -844,7 +852,7 @@ export function getStarredRepoQueryOptions(
   options?: ClientRequestOptions,
 ) {
   return queryOptions({
-    queryKey: computed(() => getGetStarredRepoKey(args)),
+    queryKey: computed(() => getGetStarredRepoQueryKey(args)),
     async queryFn({ signal }) {
       return (
         (await parseResponse(
@@ -892,7 +900,7 @@ export function useStarredRepo<
             >,
             undefined
           > | null,
-          ReturnType<typeof getGetStarredRepoKey>
+          ReturnType<typeof getGetStarredRepoQueryKey>
         >,
         { queryKey: unknown }
       >,
@@ -913,10 +921,10 @@ export function useStarredRepo<
     > | null,
     TError,
     TData,
-    ReturnType<typeof getGetStarredRepoKey>
+    ReturnType<typeof getGetStarredRepoQueryKey>
   >({
     ...queryOptions,
-    queryKey: computed(() => getGetStarredRepoKey(args)),
+    queryKey: computed(() => getGetStarredRepoQueryKey(args)),
     async queryFn({ signal }) {
       return (
         (await parseResponse(
@@ -930,13 +938,13 @@ export function useStarredRepo<
   })
 }
 
-export function getDeleteStarredRepoKey() {
+export function getDeleteStarredRepoMutationKey() {
   return ['starred', '/starred/{repo}', 'DELETE'] as const
 }
 
 export function getDeleteStarredRepoMutationOptions(options?: ClientRequestOptions) {
   return {
-    mutationKey: getDeleteStarredRepoKey(),
+    mutationKey: getDeleteStarredRepoMutationKey(),
     async mutationFn(args: InferRequestType<(typeof client.starred)[':repo']['$delete']>) {
       return parseResponse(client.starred[':repo'].$delete(args, options))
     },
@@ -972,13 +980,13 @@ export function useDeleteStarredRepo<TError = unknown, TOnMutateResult = unknown
   })
 }
 
-export function getGetResetKey() {
+export function getGetResetQueryKey() {
   return ['reset', '/reset'] as const
 }
 
 export function getResetQueryOptions(options?: ClientRequestOptions) {
   return queryOptions({
-    queryKey: getGetResetKey(),
+    queryKey: getGetResetQueryKey(),
     async queryFn({ signal }) {
       return (
         (await parseResponse(
@@ -1009,7 +1017,7 @@ export function useReset<
           Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.reset.$get>>>>>,
           undefined
         > | null,
-        ReturnType<typeof getGetResetKey>
+        ReturnType<typeof getGetResetQueryKey>
       >,
       { queryKey: unknown }
     >,
@@ -1025,10 +1033,10 @@ export function useReset<
     > | null,
     TError,
     TData,
-    ReturnType<typeof getGetResetKey>
+    ReturnType<typeof getGetResetQueryKey>
   >({
     ...queryOptions,
-    queryKey: getGetResetKey(),
+    queryKey: getGetResetQueryKey(),
     async queryFn({ signal }) {
       return (
         (await parseResponse(

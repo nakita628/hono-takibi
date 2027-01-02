@@ -1309,7 +1309,7 @@ export function getItemsKey() {
   return ['items'] as const
 }
 
-export function getGetItemsKey() {
+export function getGetItemsQueryKey() {
   return ['items', '/items'] as const
 }
 
@@ -1321,9 +1321,9 @@ export function getItemsQueryOptions<
     Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
     TError,
     TData,
-    ReturnType<typeof getGetItemsKey>
+    ReturnType<typeof getGetItemsQueryKey>
   >({
-    queryKey: getGetItemsKey(),
+    queryKey: getGetItemsQueryKey(),
     queryFn({ signal }) {
       return parseResponse(
         client.items.$get(undefined, { ...options, init: { ...options?.init, signal } }),
@@ -1342,7 +1342,7 @@ export function useItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getGetItemsKey>
+        ReturnType<typeof getGetItemsQueryKey>
       >,
       'queryKey' | 'queryFn'
     >
@@ -1367,7 +1367,7 @@ export function useSuspenseItems<
         Awaited<ReturnType<typeof parseResponse<Awaited<ReturnType<typeof client.items.$get>>>>>,
         TError,
         TData,
-        ReturnType<typeof getGetItemsKey>
+        ReturnType<typeof getGetItemsQueryKey>
       >,
       'queryKey' | 'queryFn'
     >
