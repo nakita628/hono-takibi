@@ -675,6 +675,8 @@ components:
           else:
             type: array
             items: { $ref: '#/components/schemas/FamilyName' }
+    Word: { type: string }
+    IntegerRow: { type: array, maxItems: 1, items: { type: integer } }
     MockArrays:
       type: object
       required:
@@ -716,6 +718,10 @@ components:
         - bothMatches
         - requiredMatch
         - nullableIntsReversed
+        - nullOnly
+        - words
+        - rows
+        - integers
       properties:
         either:
           type: array
@@ -985,6 +991,42 @@ components:
                 items: { type: [number, 'null'], minimum: 2, maximum: 4, multipleOf: 1.5 },
               }
             - { type: array, items: { type: [integer, 'null'] } }
+        nullOnly:
+          type: array
+          items: true
+          minItems: 1
+          maxItems: 1
+          allOf:
+            - { type: array, items: { type: [integer, 'null'] } }
+            - {
+                type: array,
+                items: { type: [number, 'null'], minimum: 2, maximum: 2, multipleOf: 1.5 },
+              }
+        words:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items: true
+          allOf:
+            - { type: array, items: { $ref: '#/components/schemas/Word' } }
+            - { type: array, items: { minLength: 1 } }
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items: true
+          allOf:
+            - { type: array, items: { $ref: '#/components/schemas/IntegerRow' } }
+            - { type: array, items: { type: array, minItems: 1 } }
+        integers:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items: { type: integer }
+          allOf:
+            - type: array
+              items:
+                anyOf: [{ type: string }, { type: integer }]
     Constraints:
       type: object
       required:
