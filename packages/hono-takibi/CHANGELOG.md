@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.39.0](https://github.com/nakita628/hono-takibi/compare/v0.38.10...v0.39.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **hooks:** use OpenAPI path templates in SWR and TanStack Query keys ([#830](https://github.com/nakita628/hono-takibi/issues/830))
+
+### Features
+
+* **hooks:** use OpenAPI path templates in SWR and TanStack Query keys ([#830](https://github.com/nakita628/hono-takibi/issues/830)) ([dff1b2f](https://github.com/nakita628/hono-takibi/commit/dff1b2f28f99c16e381f92fece84bbe6fcc5ad67))
+
 ## [0.38.10](https://github.com/nakita628/hono-takibi/compare/v0.38.9...v0.38.10) (2027-01-02)
 
 
