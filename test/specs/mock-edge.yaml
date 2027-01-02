@@ -996,6 +996,7 @@ components:
         - localTime
         - tags
         - kind
+        - tier
         - locale
         - payload
       properties:
@@ -1010,6 +1011,10 @@ components:
           items: { type: string }
           contains: { const: important }
         kind: { type: string, enum: [premium, basic] }
+        tier:
+          allOf:
+            - { type: string, enum: [free, team] }
+            - { type: string, enum: [team, enterprise] }
         locale: { type: string, pattern: '^[a-z]{2}(-[A-Z]{2})?$' }
         payload:
           type: string

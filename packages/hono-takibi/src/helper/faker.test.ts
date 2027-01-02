@@ -180,6 +180,33 @@ describe('schemaToFaker', () => {
       )
     })
 
+    it.concurrent('draws an enum value that every member accepts', () => {
+      const ab = { type: 'string', enum: ['a', 'bb'] } as const
+      const bc = { type: 'string', enum: ['bb', 'c'] } as const
+      const schemas = {
+        Kind: ab,
+        Alias: { allOf: [{ $ref: '#/components/schemas/Kind' }, { type: 'string', maxLength: 9 }] },
+      } as const
+      const expected = 'faker.helpers.arrayElement(["bb"] as const)'
+      for (const [left, right] of [
+        [ab, bc],
+        [{ $ref: '#/components/schemas/Alias' }, bc],
+        [ab, { type: 'string', minLength: 2 }],
+      ] as const) {
+        expect(schemaToFaker({ allOf: [left, right] }, undefined, { schemas })).toBe(expected)
+        expect(schemaToFaker({ allOf: [right, left] }, undefined, { schemas })).toBe(expected)
+      }
+    })
+
+    // The route reads the second member as `z.enum(['a', 'bb'])` and drops its minLength.
+    it.concurrent('still draws from an enum whose own bounds exclude every value', () => {
+      expect(
+        schemaToFaker({
+          allOf: [{ type: 'string' }, { type: 'string', enum: ['a', 'bb'], minLength: 10 }],
+        }),
+      ).toBe('faker.helpers.arrayElement(["a", "bb"] as const)')
+    })
+
     it.concurrent('spreads only the object members of a mixed allOf, dropping scalars', () => {
       expect(
         schemaToFaker(
