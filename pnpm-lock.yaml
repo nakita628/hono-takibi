@@ -193,8 +193,8 @@ catalogs:
       specifier: ^0.163.0
       version: 0.163.0
     '@oxc-transform/binding-wasm32-wasip1':
-      specifier: ^0.163.0
-      version: 0.163.0
+      specifier: ^0.164.0
+      version: 0.164.0
     '@scalar/api-reference':
       specifier: ^1.77.0
       version: 1.85.0
@@ -448,7 +448,7 @@ importers:
         version: 0.163.0
       '@oxc-transform/binding-wasm32-wasip1':
         specifier: 'catalog:'
-        version: 0.163.0
+        version: 0.164.0
       '@playwright/test':
         specifier: 1.65.0
         version: 1.65.0
@@ -2452,8 +2452,8 @@ packages:
     cpu: [arm64]
     os: [openharmony]
 
-  '@oxc-transform/binding-wasm32-wasip1@0.163.0':
-    resolution: {integrity: sha512-lygFGHImr0i/ommPnaDHGwObmNMNnU+PLfUbsq7CXAdk/5nExqNuFnSz57Biqf6JjR9yyZ3mCuQArrRZ2ycNFg==}
+  '@oxc-transform/binding-wasm32-wasip1@0.164.0':
+    resolution: {integrity: sha512-oZwVm6AFVL9ZNsopOLGHWXPCuGw/02aFcKqC8lyg92dvCDflasknWwyP9T6LoSsSrRChProzbvVSCrkiMWvOAg==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
 
   '@oxc-transform/binding-win32-arm64-msvc@0.163.0':
@@ -8410,7 +8410,7 @@ snapshots:
   '@oxc-transform/binding-openharmony-arm64@0.163.0':
     optional: true
 
-  '@oxc-transform/binding-wasm32-wasip1@0.163.0':
+  '@oxc-transform/binding-wasm32-wasip1@0.164.0':
     dependencies:
       '@emnapi/core': 2.0.0-alpha.6
       '@emnapi/runtime': 2.0.0-alpha.6
