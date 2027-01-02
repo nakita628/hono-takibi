@@ -7,7 +7,7 @@ import {
   isUntypedObject,
 } from '../guard/index.js'
 import type { Schema, Type } from '../openapi/index.js'
-import { ensureSuffix, makeStringLiteral, normalizeTypes } from '../utils/index.js'
+import { canonicalJson, ensureSuffix, makeStringLiteral, normalizeTypes } from '../utils/index.js'
 import { makeSafeKey, toIdentifierPascalCase } from './identifier.js'
 
 const FORMAT_TO_FAKER: { [k: string]: string } = {
@@ -625,6 +625,29 @@ function isKnownScalar(
     return false
   }
   return types.length > 0
+}
+
+// The enum values that every member of a scalar `allOf` accepts. A member can be an `allOf`
+// itself, so its parts are listed beside the others.
+function sharedEnum(
+  allOf: readonly Schema[],
+  schemas: { readonly [k: string]: Schema } | undefined,
+) {
+  const parts = (schema: Schema): readonly Schema[] => {
+    const resolved = resolveRef(schema, schemas)
+    return [resolved, ...(resolved.allOf ?? []).flatMap(parts)]
+  }
+  const members = allOf.flatMap(parts)
+  const enums = members.map((member) => member.enum).filter(isPresent)
+  const consts = members.filter((member) => member.const !== undefined).map((m) => [m.const])
+  const allowed = [...enums, ...consts].map((values) => new Set(values.map(canonicalJson)))
+  const shared = enums[0]?.filter((value) =>
+    allowed.every((jsons) => jsons.has(canonicalJson(value))),
+  )
+  const accepted = shared?.filter((value) => members.every((member) => acceptsItem(member, value)))
+  // The route checks an enum without the bounds beside it, so bounds that exclude every
+  // value leave the enum as it is.
+  return [accepted, shared].find((values) => values !== undefined && values.length > 0)
 }
 
 const HASH_BYTES: { readonly [k: string]: number } = {
@@ -1470,7 +1493,12 @@ function schemaValue(schema: Schema, propertyName?: string, options: FakerOption
       const mergedScalar = schema.allOf
         .map((s) => resolveRef(s, options.schemas))
         .reduce<Schema>((acc, s) => Object.assign(acc, s), {})
-      return schemaToFaker(mergedScalar, propertyName, options)
+      const values = sharedEnum(schema.allOf, options.schemas)
+      return schemaToFaker(
+        values === undefined ? mergedScalar : { ...mergedScalar, enum: values },
+        propertyName,
+        options,
+      )
     }
     const members = schema.allOf.filter((s) => !isKnownScalar(s, options.schemas))
     const spreads = members
