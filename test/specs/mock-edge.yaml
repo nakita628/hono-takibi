@@ -323,6 +323,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Account'
+  # A response fixed to null: the mock must return a value tsc accepts.
+  /nothing:
+    get:
+      operationId: getNothing
+      security: []
+      responses:
+        '200':
+          description: Always null
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Nothing'
 components:
   pathItems:
     Status:
@@ -354,6 +366,8 @@ components:
       type: http
       scheme: bearer
   schemas:
+    Nothing:
+      const: null
     User-Profile:
       type: object
       required:
