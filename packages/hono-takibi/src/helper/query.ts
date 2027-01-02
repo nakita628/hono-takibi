@@ -136,8 +136,11 @@ function queryHookStem(
 // `/messages/getDetails(address='{address}')` carries a `'`, so they are written as escaped
 // literals rather than between bare quotes.
 function makeKeyHead(honoPath: string) {
-  const prefix = honoPath.replace(/^\//u, '').split('/')[0] ?? ''
-  return `${makeStringLiteral(prefix)},${makeStringLiteral(honoPath)}` as const
+  return `${makeStringLiteral(firstSegment(honoPath))},${makeStringLiteral(honoPath)}` as const
+}
+
+function firstSegment(route: string) {
+  return route.replace(/^\//u, '').split('/')[0] ?? ''
 }
 
 // Mutations keep the method in their key — several methods share a path — and, like the query
@@ -799,13 +802,23 @@ function makeInfiniteQueryHookCode(
  * `routeName` numbers a path whose name is taken.
  */
 function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): readonly string[] {
-  const prefixes = new Set<string>()
+  // A getter is named after the first segment of the OpenAPI path and returns the head of the
+  // keys under it, the first segment of the Hono path (`/{tenant}/reports` → `:tenant`). The
+  // head is taken from the whole path, since a parameter may hold a `/` (`/{a/b}/c` → `:a`), and
+  // so one segment can open paths with different heads (`/{a` → `{a`).
+  const heads = new Map<string, Set<string>>()
   for (const p of Object.keys(paths)) {
-    const prefix = p.replace(/^\//u, '').split('/')[0]
-    if (prefix !== undefined && prefix !== '') prefixes.add(prefix)
+    const prefix = firstSegment(p)
+    if (prefix === '') continue
+    heads.set(prefix, (heads.get(prefix) ?? new Set<string>()).add(firstSegment(toHonoPath(p))))
   }
+  const pairs = [...heads.keys()]
+    .toSorted()
+    .flatMap((prefix) =>
+      [...(heads.get(prefix) ?? [])].toSorted().map((head) => [prefix, head] as const),
+    )
   const used = new Set(taken)
-  return [...prefixes].toSorted().map((prefix) => {
+  return pairs.map(([prefix, head]) => {
     const base = `get${toIdentifierPascalCase(prefix)}Key` as const
     let funcName: string = base
     let ordinal = 1
@@ -817,7 +830,7 @@ function makePrefixKeyCodes(paths: OpenAPIPaths, taken: ReadonlySet<string>): re
     // The getter of a prefix key, `['prefix']`: one key for broad cache invalidation across all
     // methods and paths of a resource, `invalidateQueries({ queryKey: getTodosKey() })`.
     // https://tkdodo.eu/blog/effective-react-query-keys
-    return `export function ${funcName}(){return[${makeStringLiteral(prefix)}]as const}` as const
+    return `export function ${funcName}(){return[${makeStringLiteral(head)}]as const}` as const
   })
 }
 
