@@ -80,7 +80,7 @@
   "devDependencies": {
     "@faker-js/faker": "10.6.0",
     "@hono/zod-openapi": "1.6.3",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.12",
     "@typespec/http": "catalog:",
     "@typespec/rest": "catalog:",
     "hono": "^4.13.23",
