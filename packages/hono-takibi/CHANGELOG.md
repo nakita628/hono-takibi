@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.8](https://github.com/nakita628/hono-takibi/compare/v0.38.7...v0.38.8) (2027-01-02)
+
+
+### Bug Fixes
+
+* **type:** preserve null-only type arrays in generated clients ([#817](https://github.com/nakita628/hono-takibi/issues/817)) ([bdad1f9](https://github.com/nakita628/hono-takibi/commit/bdad1f97e18d635ac6cccff32685ad1a478cd1ff))
+
 ## [0.38.7](https://github.com/nakita628/hono-takibi/compare/v0.38.6...v0.38.7) (2027-01-01)
 
 
