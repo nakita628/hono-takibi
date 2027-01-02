@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.40.0](https://github.com/nakita628/hono-takibi/compare/v0.39.0...v0.40.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **hooks:** align hook names with HTTP methods and distinguish key prefixes ([#838](https://github.com/nakita628/hono-takibi/issues/838))
+
+### Features
+
+* **hooks:** align hook names with HTTP methods and distinguish key prefixes ([#838](https://github.com/nakita628/hono-takibi/issues/838)) ([955a282](https://github.com/nakita628/hono-takibi/commit/955a282787bc82ae1aec6dc7b1463a5dbf75ee58))
+
 ## [0.39.0](https://github.com/nakita628/hono-takibi/compare/v0.38.10...v0.39.0) (2027-01-02)
 
 
