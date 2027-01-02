@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.9](https://github.com/nakita628/hono-takibi/compare/v0.38.8...v0.38.9) (2027-01-02)
+
+
+### Bug Fixes
+
+* **mock:** return a bare null for const: null ([#814](https://github.com/nakita628/hono-takibi/issues/814)) ([48a279c](https://github.com/nakita628/hono-takibi/commit/48a279c5d0bcdd86e190e2fe3cbc105d240390a8))
+
 ## [0.38.8](https://github.com/nakita628/hono-takibi/compare/v0.38.7...v0.38.8) (2027-01-02)
 
 
